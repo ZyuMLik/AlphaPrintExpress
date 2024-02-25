@@ -7,5 +7,5 @@ import java.util.List;
 
 public interface PaperRepository extends JpaRepository<Paper, Integer> {
 
-    public List<Paper> findAllByDensity(int d);
+    public List<Paper> findAllBy();
 }
