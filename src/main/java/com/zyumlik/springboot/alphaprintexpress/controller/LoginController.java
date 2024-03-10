@@ -24,19 +24,19 @@ public class LoginController {
     public String addUser (Model model) {
         MyUser user = new MyUser();
         model.addAttribute("user", user);
+        model.addAttribute("usernameError", "");
 //        loginService.addUser(user);
-        return "add-user";
+        return "adminPanel/add-user";
     }
-    @RequestMapping("/saveUser")
+    @PostMapping("/saveUser")
     public String saveUser (@Valid @ModelAttribute("user") MyUser user, BindingResult bindingResult, Model model) {
-        if (bindingResult.hasErrors()) return "add-user";
+        if (bindingResult.hasErrors()) return "adminPanel/add-user";
         if (userRepository.findByName(user.getName()).isPresent()) {
             model.addAttribute("usernameError", "Пользователь с таким именем уже существует");
-            return "add-user";
+            return "adminPanel/add-user";
         }
         user.setRoles("ROLE_USER");
         loginService.addUser(user);
-        System.out.println(user);
         return "redirect:/";
 
     }

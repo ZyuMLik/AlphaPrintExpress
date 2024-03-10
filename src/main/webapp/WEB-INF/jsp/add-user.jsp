@@ -17,7 +17,11 @@
 
 </head>
 <body>
-    <div class="container " >
+
+
+
+
+    <div class="container" >
         <h2>Регистрация</h2>
 
 

@@ -1,0 +1,65 @@
+<div th:fragment="header">
+
+    <div class="container">
+        <div class="d-flex flex-wrap align-items-center justify-content-center justify-content-lg-start">
+            <a href="/" class="d-flex align-items-center mb-2 mb-lg-0 link-body-emphasis text-decoration-none">
+<!--                <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="currentColor" class="bi bi-printer-fill" viewBox="0 0 16 16">-->
+<!--                    <path d="M5 1a2 2 0 0 0-2 2v1h10V3a2 2 0 0 0-2-2zm6 8H5a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1"/>-->
+<!--                    <path d="M0 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-1v-2a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2H2a2 2 0 0 1-2-2zm2.5 1a.5.5 0 1 0 0-1 .5.5 0 0 0 0 1"/>-->
+<!--                </svg>-->
+
+                <svg xmlns="http://www.w3.org/2000/svg" xml:space="preserve" width="35px" height="35px"
+                     style="shape-rendering:geometricPrecision; text-rendering:geometricPrecision; image-rendering:optimizeQuality; fill-rule:evenodd; clip-rule:evenodd"
+                     viewBox="0 0 218.74 276.04">
+                     <defs>
+                      <style type="text/css">
+                       <![CDATA[
+                       .fil2 {fill:#5B5B5B}
+                       .fil0 {fill:#2BA8E0}
+                       .fil1 {fill:#097CBA}
+                       ]]>
+                      </style>
+                     </defs>
+                            <path class="fil0" d="M13.35 140.62l4.28 -3.47c33.93,57.4 71.22,107.45 137.89,119.52l50.81 -76.5 -7.94 -2.97 4.1 -6.68 16.25 4.14 -55.08 101.38c-60.42,-10.01 -119.7,-71.46 -150.31,-135.42z"/>
+                            <path class="fil1" d="M5.7 97.32l4.78 -3.44c26.76,56.86 66.41,112.42 132.17,124.42l58.58 -72.81c-2.66,-0.95 -5.28,-1.92 -7.87,-2.93l5.61 -6.33c5.47,2.13 11.06,4.15 16.78,6.09l-67.4 95.16c-59.72,-9.96 -120.1,-76.82 -142.65,-140.16z"/>
+                            <path class="fil2" d="M7.45 54.84l78.08 -47.89c27.75,57.48 61.6,87.75 110.46,108.94l-67.94 68.13c-54.69,-13.61 -103.98,-72.6 -120.6,-129.18zm-7.45 -3.15l87.81 -51.69c28.79,62.34 69.37,91.35 123.15,113.69l-79.58 89.63c-58.76,-13.66 -116.62,-87.64 -131.38,-151.63z"/>
+                </svg>
+                <use xlink:href="/"></use>
+            </a>
+
+            <ul class="nav col-12 col-lg-auto me-lg-auto mb-2 justify-content-center mb-md-0">
+                <li><a href="/papers" class="nav-link px-2 link-secondary">Бумага</a></li>
+
+            </ul>
+
+            <div class="me-2">
+                <div sec:authorize="isAuthenticated()">
+                    <div sec:authentication="name"/>
+                </div>
+
+            </div>
+
+            <div sec:authorize="isAnonymous()" class="dropdown text-end">
+                <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    Вход
+                </a>
+                <ul class="dropdown-menu">
+                    <li><a class="dropdown-item" href="/login">Войти</a></li>
+                    <li><a class="dropdown-item" href="/addUser">Регистрация</a></li>
+
+                </ul>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+
+<div th:fragment="bootstrap">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+            integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+
+</div>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.w3.org/1999/xhtml" >
+<head>
+    <meta charset="UTF-8">
+    <title>Регистрация пользователя</title>
+
+    <span th:insert="~{blocks :: bootstrap}"/>
+</head>
+<body>
+<header th:insert="~{blocks :: header}" class="p-3 mb-3 border-bottom"></header>
+
+<div class="container" >
+
+    <br>
+    <h2>Регистрация пользователя</h2>
+
+    <form th:action="@{saveUser}" th:object="${user}" class="row g-1 align-items-centert" method="post">
+
+<!--        <p id="id" th:value="*{id}"/><br>-->
+        <div class="w-100"></div>
+        <br>
+
+
+        <div class="form-floating col-auto">
+            <input name="name" th:value="*{name}" class="form-control" id="floatingName" placeholder="Логин" />
+            <label for="floatingName">Логин</label>
+            <p th:errors="*{name}" class="text-danger"/>
+            <p th:if="${!usernameError.isEmpty()}" th:text="${usernameError}" class="text-danger"/>
+
+        </div>
+
+        <div class="w-100"></div>
+
+        <div class="form-floating col-auto">
+            <input name="password" th:value="*{password}"  type="password" class="form-control" id="floatingPass" placeholder="Пароль" />
+            <label for="floatingPass">Пароль</label>
+            <p th:errors="*{password}" class="text-danger"/>
+        </div>
+
+        <div class="w-100"></div>
+
+
+
+        <input type="submit" value="Сохранить" class="btn btn-primary col-auto" > <br><br>
+
+    </form>
+</div>
+</body>
+</html>
