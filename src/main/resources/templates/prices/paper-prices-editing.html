@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.w3.org/1999/xhtml" >
+<head>
+  <meta charset="UTF-8">
+  <title>Изменение цен бумаги></title>
+
+  <span th:insert="~{blocks :: bootstrap}"/>
+
+
+
+</head>
+
+<body>
+
+<th:block th:insert="~{blocks :: header}" ></th:block>
+<div class="container ">
+
+
+  <form th:action="@{paperPricesEditingSave}" th:object="${paperPrices}" class="row g-1 align-items-centert col-8">
+
+    <h2 th:if="${paperPrices.name != null}" th:utext="${title} + *{name}"></h2>
+    <h2 th:if="${paperPrices.name == null}" th:utext="${title}"></h2>
+    <br>
+
+
+    <div class="form-floating col-5" data-bs-theme="blue">
+      <input type="text" name="name" th:value="*{name}" class="form-control" id="name" />
+      <label for="name">Наименование</label>
+      <p th:errors="*{name}" class="text-danger"/>
+    </div>
+    <div class="form-floating col-2" data-bs-theme="blue">
+      <input type="number"  name="density" th:value="*{density}" class="form-control" id="density" />
+      <label for="density">г/м2</label>
+      <p th:errors="*{density}" class="text-danger"/>
+    </div>
+    <div class="form-floating col-2" data-bs-theme="blue">
+      <input type="text" name="format" th:value="*{format}" class="form-control" id="format" />
+      <label for="format">Формат</label>
+      <p th:errors="*{format}" class="text-danger"/>
+    </div>
+    <div class="form-floating col-2" data-bs-theme="blue">
+      <input type="number"  name="price" th:value="*{price}" class="form-control" id="price" />
+      <label for="price">Цена</label>
+      <p th:errors="*{price}" class="text-danger"/>
+    </div>
+
+
+
+    <div class="w-100"></div>
+
+    <button type="submit" name="id" th:value="*{id}" class="btn btn-primary col-2">Сохранить</button>
+
+  </form>
+
+
+  <br>
+  <div class="col-auto">
+    <input type="button" value="Назад"
+           onclick="window.location.href = 'prices'" />
+  </div>
+</div>
+</body>
+</html>

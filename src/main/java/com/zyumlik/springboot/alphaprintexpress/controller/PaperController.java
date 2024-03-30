@@ -7,16 +7,13 @@ import com.zyumlik.springboot.alphaprintexpress.service.PaperService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
-
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Comparator;
-import java.util.Date;
-import java.util.List;
+import java.util.*;
+import java.util.stream.Stream;
 
 @Controller
 //@RequestMapping("/test")
@@ -25,23 +22,23 @@ public class PaperController {
     @Autowired
     private PaperService paperService;
 
-
-    private final Comparator<Paper> paperComparator = Comparator.comparing(Paper::getCell).reversed();
+//    private final Comparator<Paper> paperComparator = Comparator.comparing(Paper::getDateOfChanges).reversed();
+    private final List<Comparator<Paper>> comparatorList =
+            new ArrayList<>(List.of(
+                    Comparator.comparing(Paper::getDateOfChanges).reversed(),
+                    Comparator.comparing(Paper::getName),
+                    Comparator.comparing(Paper::getCell),
+                    Comparator.comparing(Paper::getSheets),
+                    Comparator.comparing(Paper::getDensity)
+            ));
 
     @GetMapping({"/papers", "/"})
     public String paperSearch(Model model){
-//        List<Paper> papers = paperService.getAllPapers().stream().sorted(Comparator.comparing(Paper::getDateOfChanges).reversed()).toList();
-        List<Paper> papers = paperService.getAllPapers().stream().sorted(paperComparator).toList();
-//        List<Paper> papers = paperService.getAllPapers();
+        List<Paper> papers = paperService.getAllPapers().stream().sorted(comparatorList.get(0)).toList();
         model.addAttribute("allPapers", papers);
-//        String name = "";
-//        model.addAttribute("nameSearch", new Paper());
-
-//        model.addAttribute("nameLogin", SecurityContextHolder.getContext().getAuthentication().getName());
-
-
         return "papers/papers";
     }
+
     @GetMapping("/addNewPaper")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public String addNewPaper(Model model){
@@ -51,28 +48,42 @@ public class PaperController {
         paper.setDensity(300);
         paper.setSheets(1);
         model.addAttribute("paper", paper);
-        model.addAttribute("title", "Дабавление бумаги");
+        model.addAttribute("title", "Добавление бумаги");
         return "papers/paper-editing";
     }
 
     @RequestMapping("/searchPapers")
-    public String searchPapers(@RequestParam String name, Model model) {
+    public String searchPapers(@RequestParam String name,
+                               @RequestParam int sort,
+                               Model model) {
+
+        String[] names = name.strip().toLowerCase().replace("ё", "е").split(" ");
 
         List<Paper> searchPapers = paperService.getAllPapers().stream()
-                .filter(n -> n.getName().toLowerCase().contains(name.strip().toLowerCase()))
-                .sorted(paperComparator)
+                .filter(paper ->
+                        Arrays.stream(names).allMatch(n ->
+                                paper.getName().toLowerCase().replace("ё", "е").contains(n))
+                )
+                .sorted(comparatorList.get(sort))
                 .toList();
 
         model.addAttribute("allPapers", searchPapers);
-//        if (searchPapers.isEmpty()) searchPapers = paperService.getAllPapers().stream().sorted(paperComparator).toList();
-//        model.addAttribute("nameSearch", new Paper());
         return "papers/papers";
     }
     @RequestMapping("/savePaper")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
-    public String savePaper(@Valid @ModelAttribute("paper") Paper paper, BindingResult bindingResult) {
-        if (bindingResult.hasErrors()) return "papers/paper-editing";
+    public String savePaper(@RequestParam("addSheets") int addSheets,
+                            Model model,
+                            @RequestParam String title,
+                            @Valid @ModelAttribute("paper") Paper paper,
+                            BindingResult bindingResult) {
+
+        if (bindingResult.hasErrors()) {
+            model.addAttribute("title", title);
+            return "papers/paper-editing";
+        }
         paper.setDateOfChanges(new Date());
+        paper.setSheets(paper.getSheets() + addSheets);
         paperService.savePaper(paper);
         return "redirect:/";
     }
@@ -85,14 +96,6 @@ public class PaperController {
         model.addAttribute("title", "Редактирование бумаги");
         return "papers/paper-editing";
     }
-
-//    @RequestMapping("/updateSheetsOnPaper")
-//    public String updateSheetsOnPaper(@RequestParam("paperID") int id, @RequestParam("sheets") int sheets, Model model){
-//        sheets = paperService.getPaper(id).getSheets() + sheets;
-//        if (sheets < 0 ) sheets = -1;
-//        model.addAttribute("sheets", sheets);
-//        return "paper-editing";
-//    }
 
     @RequestMapping("/deletePaper")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")

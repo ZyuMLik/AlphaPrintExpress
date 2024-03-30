@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.w3.org/1999/xhtml" >
+<head>
+    <meta charset="UTF-8">
+    <title>Изменение цен бумаги></title>
+
+    <span th:insert="~{blocks :: bootstrap}"/>
+
+
+
+</head>
+
+<body>
+<th:block th:insert="~{blocks :: header}" ></th:block>
+<div class="container ">
+    <form th:action="@{priceOfLaminationSave}" th:object="${priceOfLamination}" class="row g-1 align-items-centert col-8">
+
+        <h2 th:if="${priceOfLamination.name != null}" th:utext="${title} + *{name}"></h2>
+        <h2 th:if="${priceOfLamination.name == null}" th:utext="${title}"></h2>
+        <br>
+
+        <div class="form-floating col-5" data-bs-theme="blue">
+            <input type="text" name="name" th:value="*{name}" class="form-control" id="name" />
+            <label for="name">Наименование</label>
+            <p th:errors="*{name}" class="text-danger"/>
+        </div>
+
+        <div class="form-floating col-3" data-bs-theme="blue">
+            <input type="number" name="microns" th:value="*{microns}" class="form-control" id="microns" />
+            <label for="microns">мкн</label>
+            <p th:errors="*{microns}" class="text-danger"/>
+        </div>
+
+        <div class="form-floating col-3" data-bs-theme="blue">
+            <input type="number" name="circulationUpTo1" th:value="*{circulationUpTo1}" class="form-control" id="1" />
+            <label for="1">от 1 листа</label>
+            <p th:errors="*{circulationUpTo1}" class="text-danger"/>
+        </div>
+
+        <div class="form-floating col-3" data-bs-theme="blue">
+            <input type="number"  name="circulationUpTo10" th:value="*{circulationUpTo10}" class="form-control" id="10" />
+            <label for="10">от 10 листов</label>
+            <p th:errors="*{circulationUpTo10}" class="text-danger"/>
+        </div>
+        <div class="form-floating col-3" data-bs-theme="blue">
+            <input type="number"  name="circulationUpTo25" th:value="*{circulationUpTo25}" class="form-control" id="25" />
+            <label for="25">от 25 листов</label>
+            <p th:errors="*{circulationUpTo25}" class="text-danger"/>
+        </div>
+
+        <div class="form-floating col-3" data-bs-theme="blue">
+            <input type="number"  name="circulationUpTo50" th:value="*{circulationUpTo50}" class="form-control" id="50" />
+            <label for="50">от 50 листов</label>
+            <p th:errors="*{circulationUpTo50}" class="text-danger"/>
+        </div>
+        <div class="form-floating col-3" data-bs-theme="blue">
+            <input type="number"  name="circulationUpTo100" th:value="*{circulationUpTo100}" class="form-control" id="100" />
+            <label for="100">от 100 листов</label>
+            <p th:errors="*{circulationUpTo100}" class="text-danger"/>
+        </div>
+        <div class="form-floating col-3" data-bs-theme="blue">
+            <input type="number"  name="circulationUpTo250" th:value="*{circulationUpTo250}" class="form-control" id="250" />
+            <label for="250">от 250 листов</label>
+            <p th:errors="*{circulationUpTo250}" class="text-danger"/>
+        </div>
+
+        <div class="form-floating col-3" data-bs-theme="blue">
+            <input type="number"  name="circulationUpTo500" th:value="*{circulationUpTo500}" class="form-control" id="500" />
+            <label for="500">от 500 листов</label>
+            <p th:errors="*{circulationUpTo500}" class="text-danger"/>
+        </div>
+
+
+        <div class="w-100"></div>
+
+        <button type="submit" name="id" th:value="*{id}" class="btn btn-primary col-3">Сохранить</button>
+
+    </form>
+
+    <br>
+    <div class="col-auto">
+        <input type="button" value="Назад"
+               onclick="window.location.href = 'prices'" />
+    </div>
+
+</div>
+
+</body>
+</html>

@@ -1,3 +1,4 @@
+<!DOCTYPE html>
 <html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.w3.org/1999/xhtml" >
 <head>
     <meta charset="UTF-8">
@@ -5,26 +6,32 @@
 
     <span th:insert="~{blocks :: bootstrap}"/>
 
+
+
 </head>
 
 
 <body>
-<header th:insert="~{blocks :: header}" class="p-3 mb-3 border-bottom"></header>
+<th:block th:insert="~{blocks :: header}" ></th:block>
 
 
-
-<!--<h2 class="text-center text-primary">Бумага АльфаПринт Экспресс</h2>-->
-<img src="img/logoAPE.png" class="rounded mx-auto d-block" alt="логотип не найден">
-
-
-
-
+<a href="/"><img src="img/logoAPE.png" class="rounded mx-auto d-block" alt="логотип не найден"></a>
 
 
 <div class="container">
     <form th:action="@{searchPapers}"  class="row g-2 align-items-center">
         <div class="col-5">
-            <input type="text" name="name"  class="form-control" placeholder="Введите наименование для поиска бумаги..." />
+            <input type="search" name="name"  class="form-control" placeholder="Введите наименование для поиска бумаги..." />
+        </div>
+        <div class="col-auto">
+            <select th:name="sort" class="form-select" aria-label="Default select example">
+                <option selected th:value="1">Сортировать по</option>
+                <option th:value="0">дате</option>
+                <option th:value="1">имени</option>
+                <option th:value="2">ячейке</option>
+                <option th:value="3">количеству</option>
+                <option th:value="4">плотности</option>
+            </select>
         </div>
         <div class="col-auto">
             <input type="submit" value="Искать" >
@@ -50,16 +57,12 @@
             <th></th>
         </tr>
 
-
-
-<!--        <c:url var="updateButton" value="updatePaper">-->
-<!--            <c:param name="paperID" value="${paper.id}"/>-->
-<!--        </c:url>-->
         <tr th:each="paper : ${allPapers}">
 
             <td th:text="${paper.cell}"/>
             <td align="left" th:text="${paper.name}"/>
-            <td th:utext="${paper.density} + ' г/м2'"></td>
+            <td th:if="${paper.name.toLowerCase().contains('пластик')}" th:utext="${paper.density} + ' мкн'"></td>
+            <td th:if="${!paper.name.toLowerCase().contains('пластик')}" th:utext="${paper.density} + ' г/м2'"></td>
             <td th:utext="${paper.width} + 'х' + ${paper.height} + ' мм'"/>
 
             <td th:if="${paper.sheets >= 20}" th:text="${paper.sheets}"/>
@@ -67,11 +70,8 @@
             <td th:if="${paper.sheets < 20 && paper.sheets >= 0}" th:text="${paper.sheets}" class="text-bg-info"/>
             <form th:action="@{updatePaper}">
                 <td>
-    <!--                <form th:action="@{updatePaper}">-->
-    <!--                    <hidden type="submit" name="paperID" th:value="${paper.id}" th:text="изминить"/>-->
                         <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="paperID" th:value="${paper.id}" class="btn btn-secondary btn-sm">Изменить</button>
 
-    <!--                </form>-->
                 </td>
             </form>
         </tr>

@@ -3,7 +3,6 @@ package com.zyumlik.springboot.alphaprintexpress.model;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotEmpty;
 import lombok.Data;
-
 import java.util.Date;
 
 
@@ -29,10 +28,9 @@ public class Paper {
     private int height;
     @Column(name = "sheets")
     private int sheets;
-//    @Column(name = "price")
-//    private int price;
     @Column(name = "date_of_changes")
     private Date DateOfChanges;
+
 
 //    public Paper(String name, String cell, int width, int height, int density, int sheets, int price) {
 //        this.name = name;
