@@ -23,7 +23,7 @@
     <br>
 
 
-    <div class="form-floating col-5" data-bs-theme="blue">
+    <div class="form-floating col-4" data-bs-theme="blue">
       <input type="text" name="name" th:value="*{name}" class="form-control" id="name" />
       <label for="name">Наименование</label>
       <p th:errors="*{name}" class="text-danger"/>
@@ -43,7 +43,11 @@
       <label for="price">Цена</label>
       <p th:errors="*{price}" class="text-danger"/>
     </div>
-
+    <div class="form-floating col-2" data-bs-theme="blue">
+      <input type="number"  name="priceAgency" th:value="*{priceAgency}" class="form-control" id="priceAgency" />
+      <label for="price">Цена РА</label>
+      <p th:errors="*{priceAgency}" class="text-danger"/>
+    </div>
 
 
     <div class="w-100"></div>

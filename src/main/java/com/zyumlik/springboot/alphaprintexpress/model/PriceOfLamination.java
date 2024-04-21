@@ -19,7 +19,7 @@ public class PriceOfLamination {
 
     @Column
     @Min(value = 1, message = "Не может быть меньше микрона!")
-    private String microns;
+    private int microns;
 
     @Column
     @Min(value = 1, message = "Не может быть бесплатным!")

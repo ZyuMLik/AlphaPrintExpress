@@ -29,4 +29,8 @@ public class PaperPrices {
     @Column(name = "price")
     @Min(value = 1, message = "Не может быть бесплатным!")
     private int price;
+
+    @Column(name = "price_agency")
+    @Min(value = 1, message = "Не может быть бесплатным!")
+    private int priceAgency;
 }

@@ -18,7 +18,7 @@ import java.util.List;
 public class PricesController {
 
     @Autowired
-    PricesService<PriceOfPrinting> printingPricesService;
+    private PricesService<PriceOfPrinting> printingPricesService;
 
     @Autowired
     private PricesService<PaperPrices> paperPricesService;

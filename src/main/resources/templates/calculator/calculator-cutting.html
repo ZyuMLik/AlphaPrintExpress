@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.w3.org/1999/xhtml" >
+<head>
+    <meta charset="UTF-8">
+    <title>Калькулятор резки АльфаПринт Экспресс</title>
+
+    <span th:insert="~{blocks :: bootstrap}"/>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
+
+</head>
+<body>
+<th:block th:insert="~{blocks :: header}" ></th:block>
+
+<a href="/"><img src="img/logoAPEcalculator.png" class="rounded mx-auto d-block" alt="логотип не найден"></a>
+
+<div class="container ">
+    <p> Расчет количества изделий на листе: </p>
+
+    <form th:action="@{calculatorCuttingResult}" th:object="${calculator}" class="row g-1 align-items-center col-8">
+        <div class="row g-1 align-items-center col-6">
+            <p> Введите размер изделия: </p>
+            <select class="form-select" id = "dimensionsProduct" aria-label="Default select example" th:onchange="">
+                <option selected value="0x0">Произвольный размер</option>
+                <option value="74x105">A7</option>
+                <option value="105x148">A6</option>
+                <option value="148x210">A5</option>
+                <option value="210x297">A4</option>
+                <option value="297x420">A3</option>
+                <option value="90x50">Визитка</option>
+                <option value="100x70">Карманный календарик</option>
+            </select>
+            <div class="w-100"></div>
+            <div class="form-floating col-6" data-bs-theme="blue">
+                <input type="number" min="10" name="widthProduct" th:value="*{widthProduct}" class="form-control" id="widthProduct" />
+                <label for="widthProduct">Ширина (мм)</label>
+            </div>
+            <div class="form-floating col-6" data-bs-theme="blue">
+                <input type="number" min="10" name="heightProduct" th:value="*{heightProduct}" class="form-control" id="heightProduct" />
+                <label for="heightProduct">Высота (мм)</label>
+            </div>
+            <div class="form-floating col-6" data-bs-theme="blue">
+                <input type="number" min="0" name="quantityOfProduct" th:value="*{quantityOfProduct}" class="form-control" id="numberOfProducts" />
+                <label for="numberOfProducts">Тираж</label>
+            </div>
+
+        </div>
+
+        <div class="w-100"></div>
+
+        <div class="row g-1 align-items-center col-6">
+            <p> Введите размер листа: </p>
+            <select class="form-select" id = "dimensionsPaper" aria-label="Default select example" th:onchange="">
+                <option selected value="0x0">Произвольный размер</option>
+                <option value="320x450">320x450</option>
+                <option value="324x470">324x470</option>
+                <option value="324x487">324x487</option>
+                <option value="324x650">324x650</option>
+            </select>
+            <div class="    form-floating col-6" data-bs-theme="blue">
+                <input type="number" min="10" name="widthPaper" th:value="*{widthPaper}" class="form-control" id="widthPaper" />
+                <label for="widthPaper">Ширина листа (мм)</label>
+            </div>
+            <div class="form-floating col-6" data-bs-theme="blue">
+                <input type="number" min="10"  name="heightPaper" th:value="*{heightPaper}" class="form-control" id="heightPaper" />
+                <label for="heightPaper">Высота листа (мм)</label>
+            </div>
+            <div class="form-floating col-6" data-bs-theme="blue">
+                <input type="number" step="0.1" min="0" name="cutMarksDistance" th:value="*{cutMarksDistance}" class="form-control" id="cutMarksDistance" />
+                <label for="cutMarksDistance">Метки (мм)</label>
+            </div>
+        </div>
+
+        <div class="w-100"></div>
+
+        <button type="submit" class="btn btn-primary col-3">Посчитать</button>
+
+        <div class="w-100"></div>
+
+        <p th:if="${cuttingResult != null}"
+           th:utext="'На листе ' + ${calculator.widthPaper} + 'х' + ${calculator.heightPaper} +' мм помещается ' +
+           ${cuttingResult} + ' шт <br>  Потребуется ' + ${calculator.quantityOfSheets()} + ' л'"></p>
+
+    </form>
+</div>
+
+<script>
+    $("#dimensionsProduct").change(function(e) {
+        $("input[name='widthProduct']").val(e.target.value.split("x").at(0));
+        $("input[name='heightProduct']").val(e.target.value.split("x").at(1));
+        if (e.target.value == "90x50") {
+            $("input[name='cutMarksDistance']").val("2.5")
+        }
+        else {$("input[name='cutMarksDistance']").val("3")}
+    });
+
+    $("#dimensionsPaper").change(function(e) {
+        $("input[name='widthPaper']").val(e.target.value.split("x").at(0));
+        $("input[name='heightPaper']").val(e.target.value.split("x").at(1));
+        if ((e.target.value == "324x470" && (dimensionsProduct.value == "90x50")) ||
+            (e.target.value == "324x487" && (dimensionsProduct.value == "90x50"))) {
+            $("input[name='cutMarksDistance']").val("2.5")
+        }
+        else {$("input[name='cutMarksDistance']").val("3")}
+    });
+</script>
+
+
+</body>
+
+
+</html>

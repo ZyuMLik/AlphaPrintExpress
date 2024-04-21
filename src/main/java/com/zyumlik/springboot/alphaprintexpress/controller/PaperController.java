@@ -57,7 +57,7 @@ public class PaperController {
                                @RequestParam int sort,
                                Model model) {
 
-        String[] names = name.strip().toLowerCase().replace("ё", "е").split(" ");
+        String[] names = name.strip().toLowerCase().replace("ё", "е").split("[ |-]");
 
         List<Paper> searchPapers = paperService.getAllPapers().stream()
                 .filter(paper ->
