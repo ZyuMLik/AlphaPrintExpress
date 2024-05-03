@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.w3.org/1999/xhtml" >
+<head>
+    <meta charset="UTF-8">
+    <title>Калькулятор цен на брошюры АльфаПринт Экспресс</title>
+
+    <span th:insert="~{blocks :: bootstrap}"/>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
+
+</head>
+<body>
+<th:block th:insert="~{blocks :: header}" ></th:block>
+
+<a href="/"><img src="img/logoAPEcalculator_156.png" class="rounded mx-auto d-block" alt="логотип не найден"></a>
+
+<div class="container ">
+    <p> Расчет стоимости брошюры: </p>
+
+
+
+    <form th:action="@{calculatorPricesResultBrochures}" th:object="${calculatorBrochures}" class="row g-1 align-items-baseline col-8" method="post">
+
+        <div class="form-floating col-6" data-bs-theme="blue">
+            <select class="form-select" th:name="priceType" aria-label="Default select example" id="priceType" >
+                <option th:if="*{priceType.equals('general')}" selected th:value="'general'">Стандартный прайс</option>
+                <option th:if="*{priceType.equals('agency')}"  selected th:value="'agency'">Прайс для рекламных агентств</option>
+                <option th:if="*{!priceType.equals('general')}" th:value="'general'">Стандартный прайс</option>
+                <option th:if="*{!priceType.equals('agency')}" th:value="'agency'">Прайс для рекламных агентств</option>
+            </select>
+            <label for="priceType">Тип прайса</label>
+        </div>
+        <div class="col-6">
+            <input type="button" class="btn btn-outline-secondary" value="Сброс"
+                   onclick="window.location.href = 'calculatorPricesBrochures'" />
+        </div>
+
+        <div class="row g-1 p-2 align-items-center col-6">
+            <p> Введите характиристики брошюры в готовом виде: </p>
+            <select class="form-select" id = "dimensionsProduct" aria-label="Default select example" th:onchange="">
+                <option selected value="0x0">Выберите размер брошюры в готовом виде</option>
+                <option value="74x105">A7</option>
+                <option value="105x148">A6</option>
+                <option value="148x210">A5</option>
+                <option value="210x297">A4</option>
+                <option value="297x420">A3</option>
+            </select>
+            <div class="form-floating col-6" data-bs-theme="blue">
+                <input type="number" min="10" name="widthProduct" th:value="*{widthProduct}" class="form-control" id="widthProduct" />
+                <label for="widthProduct">Ширина (мм)</label>
+            </div>
+            <div class="form-floating col-6" data-bs-theme="blue">
+                <input type="number" min="10" name="heightProduct" th:value="*{heightProduct}" class="form-control" id="heightProduct" />
+                <label for="heightProduct">Высота (мм)</label>
+            </div>
+            <div class="form-floating col-6" data-bs-theme="blue">
+                <input type="number" min="0" name="quantityOfProduct" th:value="*{quantityOfProduct}" class="form-control" id="quantityOfProduct" />
+                <label for="quantityOfProduct">Тираж</label>
+            </div>
+            <div class="form-floating col-6" data-bs-theme="blue">
+                <select class="form-select" th:name="methodOfAssembly" aria-label="Default select example" id="methodOfAssembly" >
+                    <option selected th:text="*{methodOfAssembly}"></option>
+                    <option th:if="*{!methodOfAssembly.equals('Переплет скобой')}" th:value="'Переплет скобой'">Переплет скобой</option>
+                    <option th:if="*{!methodOfAssembly.equals('Переплет мет. пруж')}"  th:value="'Переплет мет. пруж'">Переплет мет. пруж</option>
+                    <option th:if="*{!methodOfAssembly.equals('Без сборки')}"  th:value="'Без сборки'">Без сборки</option>
+                 </select>
+                <label for="methodOfAssembly">Переплет</label>
+            </div>
+
+            <div class="row g-1 align-items-center col-6">
+                <label>Сборка по</label>
+                <div class="form-check form-check-inline">
+                    <input th:if="*{sideOfAssembly.equals('longSide')}" class="form-check-input" type="radio" name="sideOfAssembly" id="longSide" value="longSide" checked>
+                    <input th:if="*{!sideOfAssembly.equals('longSide')}" class="form-check-input" type="radio" name="sideOfAssembly" id="longSide" value="longSide">
+                    <label class="form-check-label" for="longSide">длинной стороне</label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <input th:if="*{sideOfAssembly.equals('shortSide')}" class="form-check-input" type="radio" name="sideOfAssembly" id="shortSide" value="shortSide" checked>
+                    <input th:if="*{!sideOfAssembly.equals('shortSide')}" class="form-check-input" type="radio" name="sideOfAssembly" id="shortSide" value="shortSide">
+                    <label class="form-check-label" for="shortSide">короткой стороне</label>
+                </div>
+
+                <div class="form-check">
+                    <input th:if="*{!postPrintingProcessing.contains('Квадрачение корешка')}" class="form-check-input" type="checkbox" name="postPrintingProcessing" value="Квадрачение корешка" id="Quadrature of the spine">
+                    <input th:if="*{postPrintingProcessing.contains('Квадрачение корешка')}" class="form-check-input" type="checkbox" name="postPrintingProcessing" value="Квадрачение корешка" id="Quadrature of the spine" checked>
+                    <label class="form-check-label" for="Quadrature of the spine">
+                        Квадрачение корешка
+                    </label>
+                </div>
+
+                <div class="form-check">
+                    <input class="form-check-input" type="hidden" name="postPrintingProcessing" value="endList">
+
+                </div>
+            </div>
+
+        </div>
+        <div class="row g-1 p-2 align-items-center col-6">
+        </div>
+
+
+        <div class="row g-1 p-2 align-items-center col-6">
+
+
+            <p> Введите характиристики обложки: </p>
+
+
+            <div class="form-floating col-6" data-bs-theme="blue">
+                <select class="form-select" th:name="chromaCover" aria-label="Default select example" id="chromaCover" >
+                    <option selected th:text="*{chromaCover}"></option>
+                    <option th:if="*{!chromaCover.equals('4+0')}" th:value="'4+0'">4+0</option>
+                    <option th:if="*{!chromaCover.equals('4+4')}"  th:value="'4+4'">4+4</option>
+                    <option th:if="*{!chromaCover.equals('4+1')}"  th:value="'4+1'">4+1</option>
+                    <option th:if="*{!chromaCover.equals('1+0')}"  th:value="'1+0'">1+0</option>
+                    <option th:if="*{!chromaCover.equals('1+1')}"  th:value="'1+1'">1+1</option>
+                </select>
+                <label for="chromaCover">Цветность обложки</label>
+            </div>
+
+
+            <div class="form-floating col-9" data-bs-theme="blue">
+                <select class="form-select" th:name="namePaperCover" aria-label="Default select example" id="paperCover" th:onchange="">
+                    <option th:value="*{namePaperCover}" th:text="*{namePaperCover}"/>
+                    <th:block th:each="paperCover : ${papersNamesDensity}">
+                        <option th:if="${!paperCover.equals(calculatorBrochures.getNamePaperCover())}" th:value="${paperCover}" th:text="${paperCover}"/>
+                    </th:block>
+
+                </select>
+                <label for="paperCover">Наименование бумаги обложки</label>
+            </div>
+
+
+            <div class="form-floating col-3" data-bs-theme="blue">
+                <input type="number" min="50" name="densityCover" th:value="*{densityCover}" class="form-control" id="densityCover" />
+                <label for="densityCover">Плотность</label>
+            </div>
+            <div class="form-floating col-6" data-bs-theme="blue">
+                <input type="number" min="10" max="324" name="widthPaperCover" th:value="*{widthPaperCover}" class="form-control" id="widthPaperCover" />
+                <label for="widthPaperCover">Ширина листа (мм)</label>
+            </div>
+            <div class="form-floating col-6" data-bs-theme="blue">
+                <input type="number" min="10" max="487" name="heightPaperCover" th:value="*{heightPaperCover}" class="form-control" id="heightPaperCover" />
+                <label for="heightPaperCover">Высота листа (мм)</label>
+            </div>
+
+            <div class="form-floating col-9" data-bs-theme="blue">
+                <select class="form-select" th:name="nameLaminationCover" aria-label="Default select example" id="nameLaminationCover">
+                    <option th:value="*{nameLaminationCover}" th:text="*{nameLaminationCover}"></option>
+                    <option th:if="*{!nameLaminationCover.equals('Без ламинации')}" th:value="'Без ламинации'">Без ламинации</option>
+                    <option th:value="'Глянцевая рулонная'">Глянцевая рулонная</option>
+                    <option th:value="'Глянцевая пакетная'">Глянцевая пакетная</option>
+                    <option th:value="'Матовая рулонная'">Матовая рулонная</option>
+                    <option th:value="'Матовая пакетная'">Матовая пакетная</option>
+                    <option th:value="'Рулонная Silk Feel'">Рулонная Silk Feel</option>
+                    <option th:value="'Рулонная Silk Feel Ultra Bond'">Рулонная Silk Feel Ultra Bond</option>
+                    <option th:value="'Рулонная голографическая'">Рулонная голографическая</option>
+                </select>
+                <label for="nameLaminationCover">Ламинация</label>
+            </div>
+            <div class="form-floating col-3" data-bs-theme="blue">
+                <select class="form-select" th:name="micronsCover" aria-label="Default select example" id="micronsCover">
+                    <option th:value="*{micronsCover}" th:text="*{micronsCover}"></option>
+                    <option th:if="*{micronsCover != 28}" th:value="28">28</option>
+                    <option th:if="*{micronsCover != 32}" th:value="32">32</option>
+                    <option th:if="*{micronsCover != 42}" th:value="42">42</option>
+                    <option th:if="*{micronsCover != 75}" th:value="75">75</option>
+                    <option th:if="*{micronsCover != 125}" th:value="125">125</option>
+                    <option th:if="*{micronsCover != 250}" th:value="250">250</option>
+                </select>
+                <label for="micronsCover">мкн</label>
+            </div>
+
+        </div>
+
+        <div class="row g-1 p-2 align-items-center col-6">
+
+
+            <p> Введите характиристики блока: </p>
+
+
+            <div class="form-floating col-8" data-bs-theme="blue">
+                <select class="form-select" th:name="chromaBlock" aria-label="Default select example" id="chromaBlock" >
+                    <option selected th:text="*{chromaBlock}"></option>
+                    <option th:if="*{!chromaBlock.equals('4+4')}"  th:value="'4+4'">4+4</option>
+                    <option th:if="*{!chromaBlock.equals('1+1')}"  th:value="'1+1'">1+1</option>
+                </select>
+                <label for="chromaBlock">Цветность блока</label>
+            </div>
+            <div class="form-floating col-4" data-bs-theme="blue">
+                <input type="number" min="2" name="quantityPagesOfBlock" th:value="*{quantityPagesOfBlock}" class="form-control" id="quantityPagesOfBlock" />
+                <label for="quantityPagesOfBlock">Страниц в блоке</label>
+            </div>
+
+
+            <div class="form-floating col-9" data-bs-theme="blue">
+                <select class="form-select" th:name="namePaperBlock" aria-label="Default select example" id="paperBlock" th:onchange="">
+                    <option th:value="*{namePaperBlock}" th:text="*{namePaperBlock}"/>
+                    <th:block th:each="paperBlock : ${papersNamesDensity}">
+                        <option th:if="${!paperBlock.equals(calculatorBrochures.getNamePaperBlock())}" th:value="${paperBlock}" th:text="${paperBlock}"/>
+                    </th:block>
+
+                </select>
+                <label for="paperBlock">Наименование бумаги блока</label>
+            </div>
+
+            <div class="form-floating col-3" data-bs-theme="blue">
+                <input type="number" min="50" name="densityBlock" th:value="*{densityBlock}" class="form-control" id="densityBlock" />
+                <label for="densityBlock">Плотность</label>
+            </div>
+            <div class="form-floating col-6" data-bs-theme="blue">
+                <input type="number" min="10" max="324" name="widthPaperBlock" th:value="*{widthPaperBlock}" class="form-control" id="widthPaperBlock" />
+                <label for="widthPaperBlock">Ширина листа (мм)</label>
+            </div>
+            <div class="form-floating col-6" data-bs-theme="blue">
+                <input type="number" min="10" max="487" name="heightPaperBlock" th:value="*{heightPaperBlock}" class="form-control" id="heightPaperBlock" />
+                <label for="heightPaperBlock">Высота листа (мм)</label>
+            </div>
+
+            <div class="form-floating col-9" data-bs-theme="blue">
+                <select class="form-select" th:name="nameLaminationBlock" aria-label="Default select example" id="nameLaminationBlock">
+                    <option th:value="*{nameLaminationBlock}" th:text="*{nameLaminationBlock}"></option>
+                    <option th:if="*{!nameLaminationBlock.equals('Без ламинации')}" th:value="'Без ламинации'">Без ламинации</option>
+                    <option th:value="'Глянцевая рулонная'">Глянцевая рулонная</option>
+                    <option th:value="'Глянцевая пакетная'">Глянцевая пакетная</option>
+                    <option th:value="'Матовая рулонная'">Матовая рулонная</option>
+                    <option th:value="'Матовая пакетная'">Матовая пакетная</option>
+                    <option th:value="'Рулонная Silk Feel'">Рулонная Silk Feel</option>
+                    <option th:value="'Рулонная Silk Feel Ultra Bond'">Рулонная Silk Feel Ultra Bond</option>
+                    <option th:value="'Рулонная голографическая'">Рулонная голографическая</option>
+                </select>
+                <label for="nameLaminationBlock">Ламинация</label>
+            </div>
+            <div class="form-floating col-3" data-bs-theme="blue">
+                <select class="form-select" th:name="micronsBlock" aria-label="Default select example" id="micronsBlock">
+                    <option th:value="*{micronsBlock}" th:text="*{micronsBlock}"></option>
+                    <option th:if="*{micronsBlock != 28}" th:value="28">28</option>
+                    <option th:if="*{micronsBlock != 32}" th:value="32">32</option>
+                    <option th:if="*{micronsBlock != 42}" th:value="42">42</option>
+                    <option th:if="*{micronsBlock != 75}" th:value="75">75</option>
+                    <option th:if="*{micronsBlock != 125}" th:value="125">125</option>
+                    <option th:if="*{micronsBlock != 250}" th:value="250">250</option>
+                </select>
+                <label for="micronsBlock">мкн</label>
+            </div>
+
+        </div>
+
+
+
+
+        <div class="w-100"></div>
+
+        <button type="submit" class="btn btn-primary col-4">Посчитать</button>
+
+        <div class="w-100"></div>
+
+        <p th:if="${price != null}"
+           th:utext="
+            'Стоимость тиража - ' + ${price} + ' руб<br>' +
+            'Стоимость одного изделия - ' + ${pricePerProduct} + ' руб<br>'"></p>
+
+<!--        <div th:if="${cuttingResult != null}">-->
+<!--            <b th:utext="*{widthProduct} + 'х' + *{heightProduct} +' мм, ' + *{chroma} + ', ' + *{namePaper} + ' ' + *{density} + ' г,'" />-->
+<!--            <b th:if="*{!nameLamination.equals('Без ламинации')}" th:utext="'ламинация ' + *{nameLamination.toLowerCase()} + ' ' + *{microns} + ' мкн,'"/>-->
+<!--            <br>-->
+<!--            <b th:if="*{bendingQuantity > 0}" th:utext="*{bendingQuantity} + ' биг.,'"/>-->
+<!--            <b th:if="*{foldingQuantity > 0}" th:utext="*{foldingQuantity} + ' фальц.,'"/>-->
+<!--            <b th:if="*{perforationQuantity > 0}" th:utext="*{perforationQuantity} + ' перф.,'"/>-->
+<!--            <b th:if="*{drillingQuantity > 0}" th:utext="*{drillingQuantity} + ' отвер.,'"/>-->
+<!--            <b th:if="*{postPrintingProcessing.contains('Скругление углов')}"> cкругление углов, </b>-->
+<!--            <b th:if="*{postPrintingProcessing.contains('Вырубка отверстия на бейдж')}"> вырубка отверстия на бейдж, </b>-->
+<!--            &lt;!&ndash;            <br>&ndash;&gt;-->
+<!--            <b th:if="*{postPrintingProcessing.contains('Резка')}"> резка </b>-->
+<!--            <b th:if="*{!postPrintingProcessing.contains('Резка')}"> без резки </b>-->
+<!--            <br>-->
+
+
+<!--        </div>-->
+    </form>
+</div>
+
+
+
+
+
+<script>
+
+    $("#dimensionsProduct").change(function(e) {
+        $("input[name='widthProduct']").val(e.target.value.split("x").at(0));
+        $("input[name='heightProduct']").val(e.target.value.split("x").at(1));
+    });
+
+    $("#paperCover").change(function(e) {
+        // $("input[name='widthProduct']").val(e.target.value.split("x").at(0));
+        // $("input[name='heightProduct']").val(e.target.value.split("x").at(1));
+        if (e.target.value == "Color Copy/Colotech" || e.target.value == "С/к плёнка белая и прозрачная"
+            || e.target.value == "Пластик белый Синк" || e.target.value == "Пластик прозрачный Кернау") {
+            $("input[name='widthPaperCover']").val("320")
+            $("input[name='heightPaperCover']").val("450")
+        } else {
+            $("input[name='widthPaperCover']").val("324")
+            $("input[name='heightPaperCover']").val("487")
+        }
+
+
+    });
+    $("#paperBlock").change(function(e) {
+        // $("input[name='widthProduct']").val(e.target.value.split("x").at(0));
+        // $("input[name='heightProduct']").val(e.target.value.split("x").at(1));
+        if (e.target.value == "Color Copy/Colotech" || e.target.value == "С/к плёнка белая и прозрачная"
+            || e.target.value == "Пластик белый Синк" || e.target.value == "Пластик прозрачный Кернау") {
+            $("input[name='widthPaperBlock']").val("320")
+            $("input[name='heightPaperBlock']").val("450")
+        } else {
+            $("input[name='widthPaperBlock']").val("324")
+            $("input[name='heightPaperBlock']").val("487")
+        }
+
+
+    });
+
+</script>
+
+
+</body>
+
+
+</html>

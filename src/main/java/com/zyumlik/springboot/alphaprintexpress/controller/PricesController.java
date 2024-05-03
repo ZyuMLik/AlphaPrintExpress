@@ -164,4 +164,36 @@ public class PricesController {
         laminationPricesService.savePrice(priceOfLamination);
         return "redirect:prices";
     }
+
+    @RequestMapping("/postPrintingProcessingPricesEditing")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public String postPrintingProcessingPricesEditing(@RequestParam int priceID, Model model) {
+        model.addAttribute("postPrintingProcessingPrices", postPrintingProcessingPricesService.getPrice(priceID));
+        model.addAttribute("title", "Изменение цены на ");
+        return "prices/post-printing-processing-prices-editing";
+    }
+
+
+    @RequestMapping("/addPostPrintingProcessingPrices")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public String addPostPrintingProcessingPrices(Model model) {
+        PostPrintingProcessing postPrintingProcessing = new PostPrintingProcessing();
+        postPrintingProcessing.setServiceType("руб./шт");
+
+        model.addAttribute("postPrintingProcessingPrices", postPrintingProcessing);
+        model.addAttribute("title", "Добавление новой цены на бумагу");
+        return "prices/post-printing-processing-prices-editing";
+    }
+
+    @RequestMapping("/postPrintingProcessingPricesEditingSave")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public String postPrintingProcessingPricesEditingSave(@Valid @ModelAttribute("postPrintingProcessingPrices") PostPrintingProcessing postPrintingProcessing,
+                                         BindingResult bindingResult, Model model) {
+        if (bindingResult.hasErrors()) {
+            model.addAttribute("title", "Ошибка сохранения ");
+            return "prices/post-printing-processing-prices-editing";
+        }
+        postPrintingProcessingPricesService.savePrice(postPrintingProcessing);
+        return "redirect:prices";
+    }
 }

@@ -98,7 +98,7 @@ public class PaperController {
     }
 
     @RequestMapping("/deletePaper")
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
     public String deletePaper(@RequestParam("paperID") int id) {
         paperService.deletePaper(id);
         return "redirect:/";

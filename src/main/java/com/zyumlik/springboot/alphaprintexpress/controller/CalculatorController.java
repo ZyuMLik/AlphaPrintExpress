@@ -1,6 +1,7 @@
 package com.zyumlik.springboot.alphaprintexpress.controller;
 
 import com.zyumlik.springboot.alphaprintexpress.model.Calculator.Calculator;
+import com.zyumlik.springboot.alphaprintexpress.model.Calculator.CalculatorBrochures;
 import com.zyumlik.springboot.alphaprintexpress.model.PaperPrices;
 import com.zyumlik.springboot.alphaprintexpress.model.PostPrintingProcessing;
 import com.zyumlik.springboot.alphaprintexpress.model.PriceOfLamination;
@@ -85,6 +86,7 @@ public class CalculatorController {
         calculator.setHeightPaper(487);
         calculator.setDensity(300);
         calculator.setCutMarksDistance(3);
+        calculator.setMultiplicationFactorForLongSheets(2);
 
 
         calculator.setQuantityOfProduct(0);
@@ -110,7 +112,7 @@ public class CalculatorController {
     @PostMapping("/calculatorPricesResult")
     public String calculatorPricesResult(@ModelAttribute Calculator calculator,
                                           Model model) {
-        int price = calculator.price(
+        double price = calculator.price(
                 printingPricesService.getAllPrice(),
                 paperPricesService.getAllPrice(),
                 laminationPricesService.getAllPrice(),
@@ -120,7 +122,8 @@ public class CalculatorController {
         if (calculator.getQuantityOfProduct() != 0)  pricePerProduct = (double) price / calculator.getQuantityOfProduct();
         else pricePerProduct = 0;
 
-        model.addAttribute("price", price);
+//        model.addAttribute("price", price);
+        model.addAttribute("price", String.format(new Locale("ru", "RU"), "%.2f", price));
         model.addAttribute("pricePerProduct", String.format("%.2f", pricePerProduct));
         model.addAttribute("calculator", calculator);
         model.addAttribute("papersNamesDensity", papersNames());
@@ -129,35 +132,59 @@ public class CalculatorController {
         return "calculator/calculator-prices";
     }
 
-//    @GetMapping("/calculatorPricesResult")
-//    public String calculatorPricesResultNull(Model model) {
-//        Calculator calculator = new Calculator();
-//        calculator.setWidthProduct(55);
-//        calculator.setHeightProduct(85);
-//        calculator.setWidthPaper(324);
-//        calculator.setHeightPaper(487);
-//        calculator.setDensity(300);
-//        calculator.setCutMarksDistance(3);
-//
-//
-//        calculator.setQuantityOfProduct(0);
-//
-//        calculator.setBendingQuantity(0);
-//        calculator.setFoldingQuantity(0);
-//        calculator.setPerforationQuantity(0);
-//        calculator.setDrillingQuantity(0);
-//
-//        calculator.setPostPrintingProcessing(List.of("Резка"));
-//
-//        calculator.setChroma("4+0");
-//        calculator.setNamePaper("Titan, мел. SILK, GLOSS");
-//        calculator.setNameLamination("Без ламинации");
-//        calculator.setMicrons(32);
-//
-//
-//        model.addAttribute("calculator", calculator);
-//        model.addAttribute("papersNamesDensity", papersNames());
-//        return "calculator/calculator-prices";
-//    }
+    @GetMapping({"/calculatorPricesBrochures", "/calculatorPricesResultBrochures"})
+    public String calculatorPricesBrochures(Model model) {
+
+        CalculatorBrochures calculatorBrochures = new CalculatorBrochures();
+
+        calculatorBrochures.setPriceType("general");
+        calculatorBrochures.setWidthProduct(210);
+        calculatorBrochures.setHeightProduct(297);
+        calculatorBrochures.setQuantityOfProduct(1);
+        calculatorBrochures.setMethodOfAssembly("Переплет скобой");
+        calculatorBrochures.setSideOfAssembly("longSide");
+
+        calculatorBrochures.setChromaCover("4+0");
+        calculatorBrochures.setWidthPaperCover(324);
+        calculatorBrochures.setHeightPaperCover(487);
+        calculatorBrochures.setDensityCover(300);
+        calculatorBrochures.setNamePaperCover("Titan, мел. SILK, GLOSS");
+        calculatorBrochures.setNameLaminationCover("Без ламинации");
+        calculatorBrochures.setMicronsCover(32);
+
+        calculatorBrochures.setChromaBlock("4+4");
+        calculatorBrochures.setQuantityPagesOfBlock(4);
+        calculatorBrochures.setWidthPaperBlock(324);
+        calculatorBrochures.setHeightPaperBlock(487);
+        calculatorBrochures.setDensityBlock(300);
+        calculatorBrochures.setNamePaperBlock("Titan, мел. SILK, GLOSS");
+        calculatorBrochures.setNameLaminationBlock("Без ламинации");
+        calculatorBrochures.setMicronsBlock(32);
+
+
+        model.addAttribute("calculatorBrochures", calculatorBrochures);
+        model.addAttribute("papersNamesDensity", papersNames());
+        return "calculator/calculator-prices-brochures";
+    }
+
+    @PostMapping("/calculatorPricesResultBrochures")
+    public String calculatorPricesResultBrochures(@ModelAttribute CalculatorBrochures calculatorBrochures,
+                                         Model model) {
+        double price = calculatorBrochures.price(
+                printingPricesService.getAllPrice(),
+                paperPricesService.getAllPrice(),
+                laminationPricesService.getAllPrice(),
+                postPrintingProcessingPricesService.getAllPrice()
+        );
+        double pricePerProduct;
+        if (calculatorBrochures.getQuantityOfProduct() != 0)  pricePerProduct = (double) price / calculatorBrochures.getQuantityOfProduct();
+        else pricePerProduct = 0;
+
+        model.addAttribute("price", String.format(new Locale("ru", "RU"), "%.2f", price));
+        model.addAttribute("pricePerProduct", String.format("%.2f", pricePerProduct));
+        model.addAttribute("calculatorBrochures", calculatorBrochures);
+        model.addAttribute("papersNamesDensity", papersNames());
+        return "calculator/calculator-prices-brochures";
+    }
 
 }

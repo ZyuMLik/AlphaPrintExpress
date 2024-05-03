@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.w3.org/1999/xhtml" >
+<head>
+    <meta charset="UTF-8">
+    <title>Админка</title>
+
+    <span th:insert="~{blocks :: bootstrap}"/>
+</head>
+<body>
+<th:block th:insert="~{blocks :: header}" ></th:block>
+
+<div class="container" >
+
+    <br>
+    <h1 class="text-center text-dark">Панель администратора</h1>
+    <h2 class="text-center text-primary"><b>СПИСОК ВСЕХ ПОЛЬЗОВАТЕЛЕЙ</b></h2>
+    <table class="table table-striped table-hover text-center mx-auto p-3 m-3 table-bordered">
+        <tr>
+            <th>Логин</th>
+            <th>Роли</th>
+            <th></th>
+        </tr>
+        <tr th:each="user : ${userList}">
+            <td th:text="${user.name}"/>
+            <td th:text="${user.getRoles()}"/>
+            <form th:action="@{userEditing}" >
+                <td>
+                    <button type="submit" th:name="userID" th:value="${user.id}" class="btn btn-secondary btn-sm">Изменить</button>
+                </td>
+            </form>
+        </tr>
+
+
+    </table>
+
+
+</div>
+</body>
+</html>

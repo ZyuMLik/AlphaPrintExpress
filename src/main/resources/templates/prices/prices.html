@@ -251,16 +251,26 @@
     </table>
     <br>
     <p class="bg-info text-light text-center h4 col-7 "><b> ПОСЛЕПЕЧАТНАЯ ОБРАБОТКА И ДОП. МАТЕРИАЛЫ </b></p>
+    <div class="col-auto">
+        <input sec:authorize="hasRole('ROLE_ADMIN')" type="button" value="Добавить"
+               onclick="window.location.href = 'addPostPrintingProcessingPrices'" />
+    </div>
     <div class="row g-3 align-items-baseline">
         <div class="col-6 ">
             <table class="table table-striped table-hover text-center mx-auto p-3 m-3 table-bordered ">
                 <tr>
                     <th class="text-start">Наименование</th>
                     <th>Цена</th>
+                    <th sec:authorize="hasRole('ROLE_ADMIN')"></th>
                 </tr>
                 <tr th:each="postPrintingProcessings : ${allPostPrintingProcessingsLeft}">
                     <td class="text-start" th:utext="'<b>' + ${postPrintingProcessings.name} + '</b>, ' + ${postPrintingProcessings.serviceType}"/>
                     <td th:text="${postPrintingProcessings.price}"/>
+                    <form th:action="@{postPrintingProcessingPricesEditing}" sec:authorize="hasRole('ROLE_ADMIN')">
+                        <td>
+                            <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="${postPrintingProcessings.id}" class="btn btn-secondary btn-sm">Изменить</button>
+                        </td>
+                    </form>
                 </tr>
             </table>
         </div>
@@ -269,10 +279,16 @@
                 <tr>
                     <th class="text-start">Наименование</th>
                     <th>Цена</th>
+                    <th sec:authorize="hasRole('ROLE_ADMIN')"></th>
                 </tr>
                 <tr th:each="postPrintingProcessings : ${allPostPrintingProcessingsRight}">
                     <td class="text-start" th:utext="'<b>' + ${postPrintingProcessings.name} + '</b>, ' + ${postPrintingProcessings.serviceType}"/>
                     <td th:text="${postPrintingProcessings.price}"/>
+                    <form th:action="@{postPrintingProcessingPricesEditing}" sec:authorize="hasRole('ROLE_ADMIN')">
+                        <td>
+                            <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="${postPrintingProcessings.id}" class="btn btn-secondary btn-sm">Изменить</button>
+                        </td>
+                    </form>
                 </tr>
             </table>
         </div>

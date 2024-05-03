@@ -5,12 +5,14 @@ import com.zyumlik.springboot.alphaprintexpress.repository.UserRepository;
 import com.zyumlik.springboot.alphaprintexpress.service.LoginService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 
 import java.sql.SQLIntegrityConstraintViolationException;
+import java.util.List;
 
 @Controller
 public class LoginController {
@@ -38,6 +40,49 @@ public class LoginController {
         user.setRoles("ROLE_USER");
         loginService.addUser(user);
         return "redirect:/";
+
+    }
+
+    @RequestMapping("/adminPanel")
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
+    public String adminPanel (Model model) {
+        List<MyUser> userList = userRepository.findAll();
+        model.addAttribute("userList", userList);
+
+        return "adminPanel/admin-panel";
+    }
+
+    @RequestMapping("/userEditing")
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
+    public String userEditing(@RequestParam long userID, Model model) {
+
+        model.addAttribute("user", userRepository.getReferenceById(userID));
+        model.addAttribute("usernameError", "");
+        return "adminPanel/user-editing";
+    }
+
+    @PostMapping("/saveEditUser")
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
+    public String saveEditUser (@Valid @ModelAttribute("user") MyUser user, BindingResult bindingResult, Model model) {
+
+        if (bindingResult.hasErrors()) return "adminPanel/user-editing";
+        if (userRepository.findByName(user.getName()).isPresent()
+                && userRepository.findByName(user.getName()).get().getId() != user.getId()) {
+            model.addAttribute("usernameError", "Пользователь с таким именем уже существует");
+            return "adminPanel/user-editing";
+        }
+
+        userRepository.save(user);
+        return "redirect:/adminPanel";
+
+    }
+
+    @PostMapping("/deleteUser")
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
+    public String deleteUser (@RequestParam("userID") long id) {
+
+        userRepository.deleteById(id);
+        return "redirect:/adminPanel";
 
     }
 }

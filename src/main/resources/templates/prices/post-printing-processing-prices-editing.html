@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.w3.org/1999/xhtml" >
+<head>
+    <meta charset="UTF-8">
+    <title>Изменение цен постпечатной обрабтки></title>
+
+    <span th:insert="~{blocks :: bootstrap}"/>
+
+
+
+</head>
+
+<body>
+
+<th:block th:insert="~{blocks :: header}" ></th:block>
+<div class="container ">
+
+
+    <form th:action="@{postPrintingProcessingPricesEditingSave}" th:object="${postPrintingProcessingPrices}" class="row g-1 align-items-centert col-8">
+
+        <h2 th:if="${postPrintingProcessingPrices.name != null}" th:utext="${title} + *{name}"></h2>
+        <h2 th:if="${postPrintingProcessingPrices.name == null}" th:utext="${title}"></h2>
+        <br>
+
+
+        <div class="form-floating col-4" data-bs-theme="blue">
+            <input type="text" name="name" th:value="*{name}" class="form-control" id="name" />
+            <label for="name">Наименование услуги</label>
+            <p th:errors="*{name}" class="text-danger"/>
+        </div>
+        <div class="form-floating col-2" data-bs-theme="blue">
+            <input type="text"  name="serviceType" th:value="*{serviceType}" class="form-control" id="serviceType" />
+            <label for="serviceType">тип услуги</label>
+            <p th:errors="*{serviceType}" class="text-danger"/>
+        </div>
+        <div class="form-floating col-2" data-bs-theme="blue">
+            <input type="number" step="0.1"  name="price" th:value="*{price}" class="form-control" id="price" />
+            <label for="price">Цена</label>
+            <p th:errors="*{price}" class="text-danger"/>
+        </div>
+
+
+        <div class="w-100"></div>
+
+        <button type="submit" name="id" th:value="*{id}" class="btn btn-primary col-2">Сохранить</button>
+
+    </form>
+
+
+    <br>
+    <div class="col-auto">
+        <input type="button" value="Назад"
+               onclick="window.location.href = 'prices'" />
+    </div>
+</div>
+</body>
+</html>

@@ -95,7 +95,7 @@
     <form th:action="@{deletePaper}" th:object="${paper}">
 
         <!-- Button trigger modal -->
-        <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deletePaper">
+        <button sec:authorize="hasRole('ROLE_SUPER_ADMIN')" type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deletePaper">
             Удалить
         </button>
 

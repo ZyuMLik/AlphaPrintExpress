@@ -108,16 +108,20 @@
                 <option value="324x650">324x650</option>
             </select>
             <div class="form-floating col-6" data-bs-theme="blue">
-                <input type="number" min="10" name="widthPaper" th:value="*{widthPaper}" class="form-control" id="widthPaper" />
+                <input type="number" min="10" max="324" name="widthPaper" th:value="*{widthPaper}" class="form-control" id="widthPaper" />
                 <label for="widthPaper">Ширина листа (мм)</label>
             </div>
             <div class="form-floating col-6" data-bs-theme="blue">
-                <input type="number" min="10"  name="heightPaper" th:value="*{heightPaper}" class="form-control" id="heightPaper" />
+                <input type="number" min="10" max="650"  name="heightPaper" th:value="*{heightPaper}" class="form-control" id="heightPaper" />
                 <label for="heightPaper">Высота листа (мм)</label>
             </div>
             <div class="form-floating col-6" data-bs-theme="blue">
                 <input type="number" step="0.1" min="0" name="cutMarksDistance" th:value="*{cutMarksDistance}" class="form-control" id="cutMarksDistance" />
                 <label for="cutMarksDistance">Метки (мм)</label>
+            </div>
+            <div class="form-floating col-6" data-bs-theme="blue">
+                <input type="number" step="0.1" min="1" name="multiplicationFactorForLongSheets" th:value="*{multiplicationFactorForLongSheets}" class="form-control" id="multiplicationFactorForLongSheets" />
+                <label for="multiplicationFactorForLongSheets">для длинных листов</label>
             </div>
         </div>
 
@@ -211,7 +215,6 @@
         <p th:if="${cuttingResult != null}"
            th:utext="'На листе ' + ${calculator.widthPaper} + 'х' + ${calculator.heightPaper} + ' мм помещается ' +
            ${cuttingResult} + ' шт <br>  Листов на тираж потребуется - ' + ${quantityOfSheets} + ' л <br> ' +
-           'Итоговый тираж - ' + ${calculator.quantityOfProduct} + ' шт<br>' +
             'Стоимость тиража - ' + ${price} + ' руб<br>' +
             'Стоимость одного изделия - ' + ${pricePerProduct} + ' руб<br>'"></p>
 

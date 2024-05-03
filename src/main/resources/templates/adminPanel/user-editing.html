@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.w3.org/1999/xhtml" >
+<head>
+    <meta charset="UTF-8">
+    <title>Редактирование пользователя</title>
+
+    <span th:insert="~{blocks :: bootstrap}"/>
+</head>
+<body>
+<th:block th:insert="~{blocks :: header}" ></th:block>
+
+    <div class="container" >
+
+
+        <h1 class="text-center text-danger">Редактирование пользователя</h1>
+
+        <br>
+        <br>
+
+        <form th:action="@{saveEditUser}" th:object="${user}" class="row g-1 align-items-centert" method="post">
+            <div class="form-floating col-2" data-bs-theme="blue">
+                <input name="name" th:value="*{name}" class="form-control" id="name" />
+                <label for="name">Логин</label>
+                <p th:errors="*{name}" class="text-danger"/>
+                <p th:if="${!usernameError.isEmpty()}" th:text="${usernameError}" class="text-danger"/>
+            </div>
+
+            <div class="form-floating col-auto">
+                <input name="password" th:value="*{password}"  type="hidden" class="form-control" id="floatingPass"/>
+            </div>
+
+
+
+            <div class="form-check">
+                <input th:if="*{!roles.contains('ROLE_USER')}" class="form-check-input" type="checkbox" name="roles" value="ROLE_USER" id="user">
+                <input th:if="*{roles.contains('ROLE_USER')}" class="form-check-input" type="checkbox" name="roles" value="ROLE_USER" id="user" checked>
+                <label class="form-check-label" for="user">
+                    Пользователь
+                </label>
+            </div>
+            <div class="form-check">
+                <input th:if="*{!roles.contains('ROLE_MANAGER')}" class="form-check-input" type="checkbox" name="roles" value="ROLE_MANAGER" id="manager">
+                <input th:if="*{roles.contains('ROLE_MANAGER')}" class="form-check-input" type="checkbox" name="roles" value="ROLE_MANAGER" id="manager" checked>
+                <label class="form-check-label" for="manager">
+                    Менеджер
+                </label>
+            </div>
+            <div class="form-check">
+                <input th:if="*{!roles.contains('ROLE_ADMIN')}" class="form-check-input" type="checkbox" name="roles" value="ROLE_ADMIN" id="admin">
+                <input th:if="*{roles.contains('ROLE_ADMIN')}" class="form-check-input" type="checkbox" name="roles" value="ROLE_ADMIN" id="admin" checked>
+                <label class="form-check-label" for="admin">
+                    Администратор
+                </label>
+            </div>
+            <div class="form-check">
+                <input th:if="*{!roles.contains('ROLE_SUPER_ADMIN')}" class="form-check-input" type="checkbox" name="roles" value="ROLE_SUPER_ADMIN" id="superAdmin">
+                <input th:if="*{roles.contains('ROLE_SUPER_ADMIN')}" class="form-check-input" type="checkbox" name="roles" value="ROLE_SUPER_ADMIN" id="superAdmin" checked>
+                <label class="form-check-label" for="superAdmin">
+                    Старший администратор
+                </label>
+            </div>
+            <br><br><br>
+            <button type="submit" th:name="id" th:value="*{id}" class="btn btn-primary col-2">Сохранить</button>
+
+        </form>
+
+        <br><br><br>
+
+        <form th:action="@{deleteUser}" th:object="${user}" method="post">
+
+            <!-- Button trigger modal -->
+            <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteUser">
+                Удалить
+            </button>
+
+            <!-- Modal -->
+            <div class="modal fade" id="deleteUser" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <!--                        <h1 class="modal-title fs-5" id="staticBackdropLabel">Modal title</h1>-->
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body" th:utext="'Удалить ' + *{name} + ' из базы?'">
+
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                            <button type="submit" th:name="userID" th:value="*{id}" class="btn btn-danger">УДАЛИТЬ</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </form>
+
+
+
+    </div>
+</body>
+</html>

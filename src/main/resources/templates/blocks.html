@@ -38,6 +38,7 @@
                         <ul class="dropdown-menu">
                             <li><a class="dropdown-item" href="/calculatorCutting">Калькулятор резки</a></li>
                             <li><a class="dropdown-item" href="/calculatorPrices">Калькулятор цен</a></li>
+                            <li><a class="dropdown-item" href="/calculatorPricesBrochures">Калькулятор цен на брошюры</a></li>
 
                         </ul>
 
@@ -46,8 +47,18 @@
             </ul>
 
             <div class="me-2">
-                <div sec:authorize="isAuthenticated()">
-                    <div sec:authentication="name"/>
+                <div sec:authorize="hasRole('ROLE_SUPER_ADMIN')">
+                    <a href="/adminPanel" class="nav-link px-2 link-secondary">Админка</a>
+                </div>
+
+            </div>
+            <div class="me-2">
+                <div sec:authorize="isAuthenticated()" class="dropdown text-end">
+                    <a  sec:authentication="name" class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"/>
+                    <ul class="dropdown-menu">
+                    <li><a class="dropdown-item" href="/logout">Выйти</a></li>
+                    </ul>
+
                 </div>
 
             </div>

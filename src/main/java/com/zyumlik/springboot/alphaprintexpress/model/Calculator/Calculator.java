@@ -6,17 +6,15 @@ package com.zyumlik.springboot.alphaprintexpress.model.Calculator;
 import com.zyumlik.springboot.alphaprintexpress.model.*;
 import lombok.Data;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
+
 
 
 @Data
 public class Calculator {
 
 
-    private String priceType;
+    protected String priceType;
 
     private int widthProduct;
     private int heightProduct;
@@ -28,6 +26,7 @@ public class Calculator {
     private int widthPaper;
     private int heightPaper;
     private double cutMarksDistance;
+    private double multiplicationFactorForLongSheets;
 
     private String nameLamination;
     private int microns;
@@ -36,10 +35,6 @@ public class Calculator {
     private int foldingQuantity;
     private int perforationQuantity;
     private int drillingQuantity;
-
-
-
-
 
 
     public int cutting() {
@@ -59,35 +54,25 @@ public class Calculator {
         else return quantityOfProduct / cuttingResult + 1;
     }
 
-    public int price(List<PriceOfPrinting> priceOfPrintings,
+    public double price(List<PriceOfPrinting> priceOfPrintings,
                             List<PaperPrices> paperPrices,
                             List<PriceOfLamination> priceOfLaminations,
                             List<PostPrintingProcessing> postPrintingProcessings ) {
 
-        int resultPrice;
-        int cuttingResult = cutting(); //Изделий на листе
         int quantityOfSheets = quantityOfSheets(); //Количество листов
-        this.quantityOfProduct = cuttingResult * quantityOfSheets; // Новый тираж!
-        int pricePrinting;
-        int paperPrice;
-        int priceLamination = 0;
+//        this.quantityOfProduct = cuttingResult * quantityOfSheets; // Новый тираж!
+        double pricePrinting;
+        double paperPrice;
+        double priceLamination = 0.0;
         double pricePostPrintingProcessings = 0.0;
 
         PriceOfPrinting priceOfPrinting_4_0 = priceOfPrintings.get(0);
         PriceOfPrinting priceOfPrinting_1_0 = priceOfPrintings.get(1);
 
-        pricePrinting = switch (chroma) {
-            case "4+0" -> pricePrinting(priceOfPrinting_4_0, quantityOfSheets);
-            case "4+4" -> pricePrinting(priceOfPrinting_4_0, quantityOfSheets) * 2;
-            case "4+1" ->
-                    pricePrinting(priceOfPrinting_4_0, quantityOfSheets) + pricePrinting(priceOfPrinting_1_0, quantityOfSheets);
-            case "1+0" -> pricePrinting(priceOfPrinting_1_0, quantityOfSheets);
-            case "1+1" -> pricePrinting(priceOfPrinting_1_0, quantityOfSheets) * 2;
-            default -> 0;
-        };
+        pricePrinting = pricePrinting(chroma, priceOfPrinting_4_0, priceOfPrinting_1_0, quantityOfSheets);
+
 
         // Стоимость бумаги
-
         paperPrices = paperPrices.stream().filter(paper -> paper.getName().equals(namePaper)).toList();
         List<Integer> paperDensity = paperPrices.stream().map(PaperPrices::getDensity).toList();
         this.density = closestValue(paperDensity, density);
@@ -103,16 +88,12 @@ public class Calculator {
             priceLamination = priceLamination(priceOfLaminations.get(0), quantityOfSheets);
         }
 
-        if ((widthPaper > 487 || heightPaper > 487) && quantityOfSheets >= 50) {
-            System.out.println(pricePrinting + " " + paperPrice + " " + priceLamination);
-            pricePrinting *= 1.5;
-            paperPrice *= 1.5;
-            priceLamination *= 1.5;
-        } else if (widthPaper > 487 || heightPaper > 487) {
-            pricePrinting *= 2;
-            paperPrice *= 2;
-            priceLamination *= 2;
+        if (widthPaper > 487 || heightPaper > 487) {
+            pricePrinting *= multiplicationFactorForLongSheets;
+            paperPrice *= multiplicationFactorForLongSheets;
+            priceLamination *= multiplicationFactorForLongSheets;
         }
+
 
         // Стоимость постпечатной обработки
         if (postPrintingProcessing.contains("Резка")) pricePostPrintingProcessings +=
@@ -133,10 +114,23 @@ public class Calculator {
 
 
 //        return (pricePrinting + paperPrice + priceLamination + (int) Math.round(pricePostPrintingProcessings * cuttingResult)) * quantityOfSheets;
-        return (int) Math.round((pricePrinting + paperPrice + priceLamination + pricePostPrintingProcessings * cuttingResult) * quantityOfSheets);
+//        return (int) Math.round((pricePrinting + paperPrice + priceLamination + pricePostPrintingProcessings * cuttingResult) * quantityOfSheets);
+        return (pricePrinting + paperPrice + priceLamination) * quantityOfSheets + pricePostPrintingProcessings * quantityOfProduct;
     }
 
-    private int pricePrinting ( PriceOfPrinting priceOfPrinting, int quantityOfSheets) {
+    protected double pricePrinting (String chroma, PriceOfPrinting priceOfPrinting_4_0, PriceOfPrinting priceOfPrinting_1_0, int quantityOfSheets){
+        return switch (chroma) {
+            case "4+0" -> pricePrintingOneSheet(priceOfPrinting_4_0, quantityOfSheets);
+            case "4+4" -> pricePrintingOneSheet(priceOfPrinting_4_0, quantityOfSheets) * 2;
+            case "4+1" ->
+                    pricePrintingOneSheet(priceOfPrinting_4_0, quantityOfSheets) + pricePrintingOneSheet(priceOfPrinting_1_0, quantityOfSheets);
+            case "1+0" -> pricePrintingOneSheet(priceOfPrinting_1_0, quantityOfSheets);
+            case "1+1" -> pricePrintingOneSheet(priceOfPrinting_1_0, quantityOfSheets) * 2;
+            default -> 0;
+        };
+    }
+
+    private int pricePrintingOneSheet (PriceOfPrinting priceOfPrinting, int quantityOfSheets) {
         if (priceType.equals("agency")) return priceOfPrinting.getCirculationUpTo1000();
         if (quantityOfSheets < 5) return priceOfPrinting.getCirculationUpTo1();
         else if (quantityOfSheets < 10) return priceOfPrinting.getCirculationUpTo5();
@@ -152,7 +146,7 @@ public class Calculator {
 
     }
 
-    private int priceLamination ( PriceOfLamination priceOfLamination, int quantityOfSheets) {
+    protected int priceLamination ( PriceOfLamination priceOfLamination, int quantityOfSheets) {
         if (quantityOfSheets < 10) return priceOfLamination.getCirculationUpTo1();
         else if (quantityOfSheets < 25) return priceOfLamination.getCirculationUpTo10();
         else if (quantityOfSheets < 50) return priceOfLamination.getCirculationUpTo25();
@@ -163,16 +157,38 @@ public class Calculator {
 
     }
 
-    private int closestValue (List<Integer> listValue, int value) {
+    protected int closestValue (List<Integer> listValue, int value) {
         int min = Integer.MAX_VALUE;
         int res = 0;
         for (int v: listValue) {
             if (Math.abs(value - v)  <= min) {
-                min = value - v;
+                min = Math.abs(value - v);
                 res = v;
             }
         }
         return res;
+    }
+    protected double pricePostPrintingProcessings(List<PostPrintingProcessing> postPrintingProcessings, String postPrintingName) {
+        return postPrintingProcessings.stream().filter(post -> post.getName().equals(postPrintingName)).toList().get(0).getPrice();
+    }
+    protected double pricePostPrintingProcessings(List<PostPrintingProcessing> postPrintingProcessings, String postPrintingName, int quantityPages) {
+
+        String postPrintingNameNew;
+        if (quantityPages <= 50) postPrintingNameNew = postPrintingName + " №6";
+        else if (quantityPages <= 70) postPrintingNameNew = postPrintingName + " №9";
+        else if (quantityPages <= 100) postPrintingNameNew = postPrintingName + " №12";
+        else if (quantityPages <= 120) postPrintingNameNew = postPrintingName + " №14";
+        else if (quantityPages <= 165) postPrintingNameNew = postPrintingName + " №19";
+        else if (quantityPages <= 180) postPrintingNameNew = postPrintingName + " №22";
+        else if (quantityPages <= 200) postPrintingNameNew = postPrintingName + " №25";
+        else if (quantityPages <= 250) postPrintingNameNew = postPrintingName + " №28";
+        else if (quantityPages <= 280) postPrintingNameNew = postPrintingName + " №32";
+        else if (quantityPages <= 330) postPrintingNameNew = postPrintingName + " №38";
+        else postPrintingNameNew = postPrintingName;
+//        System.out.println(postPrintingNameNew);
+
+
+        return postPrintingProcessings.stream().filter(post -> post.getName().equals(postPrintingNameNew)).toList().get(0).getPrice();
     }
 
 }

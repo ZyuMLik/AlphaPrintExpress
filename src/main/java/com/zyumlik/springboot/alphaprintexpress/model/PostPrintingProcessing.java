@@ -19,9 +19,9 @@ public class PostPrintingProcessing {
 
     @Column(name = "service_type")
     @NotEmpty(message = "Это обязательное поле!")
-    private String serviceType; // плотность
+    private String serviceType;
 
     @Column(name = "price")
-    @NotEmpty(message = "Это обязательное поле!")
+//    @NotEmpty(message = "Это обязательное поле!")
     private double price;
 }
