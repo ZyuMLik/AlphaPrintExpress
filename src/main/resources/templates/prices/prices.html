@@ -5,6 +5,7 @@
     <title>Цены АльфаПринт Экспресс</title>
 
     <span th:insert="~{blocks :: bootstrap}"/>
+    <script defer src="js/prices.js"></script>
 
 </head>
 <body>
@@ -218,7 +219,7 @@
                onclick="window.location.href = 'addPriceOfLamination'" />
     </div>
     <table class="table table-striped table-hover text-center mx-auto p-3 m-3 table-bordered">
-        <tr>
+        <tr class="table-header-laminations">
             <th>Наименование / тираж ОТ</th>
             <th>мкн</th>
             <th>1</th>
@@ -230,7 +231,7 @@
             <th>500...</th>
             <th sec:authorize="hasRole('ROLE_ADMIN')"></th>
         </tr>
-        <tr th:each="priceOfLaminations : ${allPriceOfLaminations}">
+        <tr class="laminations" th:each="priceOfLaminations : ${allPriceOfLaminations}">
             <td th:utext="${priceOfLaminations.name}"/>
             <td th:utext="'<b>' + ${priceOfLaminations.microns} + '</b>'"/>
             <td th:text="${priceOfLaminations.circulationUpTo1}"/>

@@ -7,6 +7,7 @@
     <span th:insert="~{blocks :: bootstrap}"/>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
+<!--    <script defer src="js/calculator/calculatorPrices.js"></script>-->
 
 </head>
 <body>
@@ -208,7 +209,7 @@
 
         <div class="w-100"></div>
 
-        <button type="submit" class="btn btn-primary col-4">Посчитать</button>
+        <button type="submit" class="btn btn-primary col-4" id="result">Посчитать</button>
 
         <div class="w-100"></div>
 
@@ -218,7 +219,7 @@
             'Стоимость тиража - ' + ${price} + ' руб<br>' +
             'Стоимость одного изделия - ' + ${pricePerProduct} + ' руб<br>'"></p>
 
-        <div th:if="${cuttingResult != null}">
+        <div class="cutting-result" th:if="${cuttingResult != null}">
             <b th:utext="*{widthProduct} + 'х' + *{heightProduct} +' мм, ' + *{chroma} + ', ' + *{namePaper} + ' ' + *{density} + ' г,'" />
             <b th:if="*{!nameLamination.equals('Без ламинации')}" th:utext="'ламинация ' + *{nameLamination.toLowerCase()} + ' ' + *{microns} + ' мкн,'"/>
             <br>
@@ -228,7 +229,6 @@
             <b th:if="*{drillingQuantity > 0}" th:utext="*{drillingQuantity} + ' отвер.,'"/>
             <b th:if="*{postPrintingProcessing.contains('Скругление углов')}"> cкругление углов, </b>
             <b th:if="*{postPrintingProcessing.contains('Вырубка отверстия на бейдж')}"> вырубка отверстия на бейдж, </b>
-<!--            <br>-->
             <b th:if="*{postPrintingProcessing.contains('Резка')}"> резка </b>
             <b th:if="*{!postPrintingProcessing.contains('Резка')}"> без резки </b>
             <br>
@@ -236,6 +236,13 @@
 
         </div>
     </form>
+<!--    <br>-->
+<!--    <br>-->
+<!--    <div>-->
+<!--        <b> История расчетов: </b>-->
+<!--        <div class="cutting-result-history"></div>-->
+
+<!--    </div>-->
 </div>
 
 

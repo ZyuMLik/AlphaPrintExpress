@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>О компании</title>
+    <span th:insert="~{blocks :: bootstrap}"/>
+
+    <script defer src="https://api-maps.yandex.ru/v3/?apikey=350be6a8-04ee-44d2-aba3-ec3a814432be&lang=ru_RU"></script>
+    <script defer src="js/aboutCompany.js"></script>
+</head>
+<body>
+<th:block th:insert="~{blocks :: header}" ></th:block>
+
+<a href="/"><img src="img/logoAPEprices.png" class="rounded mx-auto d-block" alt="логотип не найден"></a>
+<div class="container">
+
+    <p class="lead">
+        <strong>Типография "АльфаПринт Экспресс"</strong><br>
+        <strong>Время работы: с 9 до 18</strong><br>
+        <strong>Адрес:</strong> ул. Крылова, 36, офис 82, этаж 8<br>
+        <strong>Контакты:</strong><br>
+            тел. +7 (383) 201-22-88<br>
+            e-mail: ap-express@mail.ru<br>
+    </p>
+    <br>
+    <div id="map" style="width: 600px; height: 400px"></div>
+    <hr>
+</div>
+
+
+</body>
+</html>

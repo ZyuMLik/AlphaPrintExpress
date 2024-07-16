@@ -61,8 +61,8 @@
                 <select class="form-select" th:name="methodOfAssembly" aria-label="Default select example" id="methodOfAssembly" >
                     <option selected th:text="*{methodOfAssembly}"></option>
                     <option th:if="*{!methodOfAssembly.equals('Переплет скобой')}" th:value="'Переплет скобой'">Переплет скобой</option>
-                    <option th:if="*{!methodOfAssembly.equals('Переплет мет. пруж')}"  th:value="'Переплет мет. пруж'">Переплет мет. пруж</option>
-                    <option th:if="*{!methodOfAssembly.equals('Без сборки')}"  th:value="'Без сборки'">Без сборки</option>
+<!--                    <option th:if="*{!methodOfAssembly.equals('Переплет мет. пруж')}"  th:value="'Переплет мет. пруж'">Переплет мет. пруж</option>-->
+<!--                    <option th:if="*{!methodOfAssembly.equals('Без сборки')}"  th:value="'Без сборки'">Без сборки</option>-->
                  </select>
                 <label for="methodOfAssembly">Переплет</label>
             </div>

@@ -10,7 +10,7 @@
     </parent>
     <groupId>com.zyumlik.springboot</groupId>
     <artifactId>AlphaPrintExpress</artifactId>
-    <version>1.0.2</version>
+    <version>1.1.2</version>
     <name>AlphaPrintExpress</name>
     <description>AlphaPrintExpress</description>
     <properties>

@@ -4,7 +4,12 @@
     <meta charset="UTF-8">
     <title>Бумага АльфаПринт Экспресс</title>
 
+
     <span th:insert="~{blocks :: bootstrap}"/>
+    <link href="css/css.css" rel="stylesheet" type="text/css">
+
+    <script defer src="js/papersSort.js"></script>
+    <script sec:authorize="hasRole('ROLE_ADMIN')" defer src="js/papersEditing.js"></script>
 
 
 
@@ -19,6 +24,10 @@
 
 
 <div class="container">
+
+    <div class="col-auto"><p class="lead facts-about-cats">...</p></div>
+
+
     <form th:action="@{searchPapers}"  class="row g-2 align-items-center">
         <div class="col-5">
             <input type="search" name="name"  class="form-control" placeholder="Введите наименование для поиска бумаги..." />
@@ -48,16 +57,16 @@
 
 
     <table class="table table-striped table-hover text-center mx-auto p-3 m-3">
-        <tr>
-            <th>Ячейка</th>
-            <th>Наименование</th>
-            <th>Плотность</th>
-            <th>Формат</th>
-            <th>Остаток</th>
+        <tr class="table-header">
+            <th class="table-header-cell">Ячейка</th>
+            <th class="table-header-name">Наименование</th>
+            <th class="table-header-density">Плотность</th>
+            <th class="table-header-sheet-format">Формат</th>
+            <th class="table-header-sheets">Остаток</th>
             <th></th>
         </tr>
 
-        <tr th:each="paper : ${allPapers}">
+        <tr class="table-row" th:each="paper : ${allPapers}" th:id="${paper.id}">
 
             <td th:text="${paper.cell}"/>
             <td align="left" th:text="${paper.name}"/>
@@ -70,20 +79,81 @@
             <td th:if="${paper.sheets < 20 && paper.sheets >= 0}" th:text="${paper.sheets}" class="text-bg-info"/>
             <form th:action="@{updatePaper}">
                 <td>
-                        <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="paperID" th:value="${paper.id}" class="btn btn-secondary btn-sm">Изменить</button>
+                        <button sec:authorize="hasRole('ROLE_SUPER_ADMIN')" type="submit" th:name="paperID" th:value="${paper.id}" class="btn btn-secondary btn-sm">Изменить</button>
 
                 </td>
             </form>
         </tr>
-
-
-
-
 
     </table>
 
     <input sec:authorize="hasRole('ROLE_ADMIN')" type="button" value="Добавить" onclick="window.location.href = 'addNewPaper'" />
 </div>
 <br>
+
+<!--Модальное окно-->
+<div class="modal-window hidden">
+    <button class="btn--close-modal">&times;</button>
+    <h3 >
+        Редактирование бумаги
+    </h3>
+    <br>
+    <form class="row g-1 align-items-center">
+<!--        <label>Имя</label>-->
+<!--        <input type="text" />-->
+<!--        <label>Фамилия</label>-->
+<!--        <input type="text" />-->
+<!--        <label>Email</label>-->
+<!--        <input type="email" />-->
+<!--        <button class="btn">Вперед &rarr;</button>-->
+        <div class="form-floating col-3" data-bs-theme="blue">
+            <input name="cell" value="" class="form-control" id="paperCell" />
+            <label for="paperCell">Ячейка</label>
+        </div>
+
+        <div class="form-floating col-10">
+            <input name="name" value="" class="form-control" id="paperName" />
+            <label for="paperName">Наименование бумаги</label>
+        </div>
+
+        <div class="w-100"></div>
+
+        <div class="form-floating col-5">
+            <input type="number" name="density" value="" class="form-control" id="paperDensity"/>
+            <label for="paperDensity">Плотность бумаги</label>
+        </div>
+
+        <div class="w-100"></div>
+
+        <div class="row g-1 align-items-center" id="floatingSize">
+            <label for="floatingSize" class="form-text">Размер листа в мм</label>
+            <div class="col-3" id="floatingSizeW"><input type="number" name="width" value="324" class="form-control" id="paperWidth"/></div>
+            <div class="col-3"><input type="number" name="height" value="487" class="form-control" id="paperHeight"/></div>
+        </div>
+
+        <div class="w-100"></div>
+
+        <div class="form-floating col-4">
+            <input type="number" name="sheets" value="0" class="form-control" id="paperSheets" disabled/>
+            <label for="paperSheets">Листов</label>
+        </div>
+
+
+        <div class="form-floating col-6">
+            <input type="number" name="addSheets" value="0" class="form-control" id="addSheets"/>
+            <label for="addSheets">Добавить/убавить</label>
+        </div>
+
+        <div class="w-100"></div>
+        <br>
+        <p class="text-danger hidden" id="validFormModal">валидация</p>
+
+        <button type="submit" class="btn btn-primary col-4" id="btnPaperSave">Сохранить</button>
+
+    </form>
+
+</div>
+<div class="overlay hidden"></div>
+
 </body>
 </html>

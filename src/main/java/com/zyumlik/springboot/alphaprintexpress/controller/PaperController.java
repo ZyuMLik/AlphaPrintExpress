@@ -85,6 +85,14 @@ public class PaperController {
         paper.setDateOfChanges(new Date());
         paper.setSheets(paper.getSheets() + addSheets);
         paperService.savePaper(paper);
+
+        // Переписать когда разделю создание бумаги и редакирование бумаги!!!!
+//        Paper paperSQL = paperService.getPaper(paperEdit.getId());
+//        paperSQL.setDateOfChanges(new Date());
+//        paperSQL.setSheets(paperSQL.getSheets() + addSheets);
+//
+//        paperService.savePaper(paperSQL);
+
         return "redirect:/";
     }
 

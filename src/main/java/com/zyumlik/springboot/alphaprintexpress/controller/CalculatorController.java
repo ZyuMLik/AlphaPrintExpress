@@ -80,8 +80,8 @@ public class CalculatorController {
     public String calculatorPrices(Model model) {
         Calculator calculator = new Calculator();
         calculator.setPriceType("general");
-        calculator.setWidthProduct(55);
-        calculator.setHeightProduct(85);
+        calculator.setWidthProduct(210);
+        calculator.setHeightProduct(297);
         calculator.setWidthPaper(324);
         calculator.setHeightPaper(487);
         calculator.setDensity(300);
@@ -89,7 +89,7 @@ public class CalculatorController {
         calculator.setMultiplicationFactorForLongSheets(2);
 
 
-        calculator.setQuantityOfProduct(0);
+        calculator.setQuantityOfProduct(2);
 
         calculator.setBendingQuantity(0);
         calculator.setFoldingQuantity(0);
@@ -119,8 +119,11 @@ public class CalculatorController {
                 postPrintingProcessingPricesService.getAllPrice()
         );
         double pricePerProduct;
-        if (calculator.getQuantityOfProduct() != 0)  pricePerProduct = (double) price / calculator.getQuantityOfProduct();
+        if (calculator.getQuantityOfProduct() != 0)  pricePerProduct =
+                Math.round( (double) price / calculator.getQuantityOfProduct() * 10) / 10.0;
         else pricePerProduct = 0;
+//        pricePerProduct = Math.round(pricePerProduct * 10) / 10.0;
+        price = pricePerProduct * calculator.getQuantityOfProduct();
 
 //        model.addAttribute("price", price);
         model.addAttribute("price", String.format(new Locale("ru", "RU"), "%.2f", price));
