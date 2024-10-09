@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.w3.org/1999/xhtml" >
+<head>
+    <meta charset="UTF-8">
+    <title>Калькулятор резки АльфаПринт Экспресс</title>
+
+    <span th:insert="~{blocks :: bootstrap}"/>
+    <script defer src="js/calculator/plotterCircles.js"></script>
+
+</head>
+<body>
+<th:block th:insert="~{blocks :: header}" ></th:block>
+
+<div class="container">
+
+    <div class="row justify-content-center gy-2">
+        <div class="col-10 col-lg-8">
+            <a href="/"><img src="img/logoAPEcalculator.png" class="img-fluid rounded mx-auto d-block" alt="логотип не найден"></a>
+        </div>
+    </div>
+
+    <div class="row g-2  col-12 col-lg-8 mb-3">
+        <p> Расчет количества изделий на листе: </p>
+        <div class="col-10 col-lg-4">
+            <input type="number" name="diameter"  class="form-control diameter" placeholder="Введите диаметр изделия..." />
+        </div>
+        <div class="col-10 col-lg-4 d-flex justify-content-between">
+            <button type="submit" class="btn btn-primary calculate">Посчитать</button>
+            <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" class="btn btn-secondary add">Добавить/Изменить</button>
+        </div>
+
+    </div>
+    <div class="result col-12">
+        <table class="table table-hover text-center table-active hidden">
+            <thead>
+            <tr>
+                <th scope="col" class="bg-primary-subtle"> Диаметр</th>
+                <th scope="col" class="bg-info-subtle">ск бумага 320х450 (до подложки)</th>
+                <th scope="col" class="bg-info-subtle">ск бумага 324х470 (до подложки)</th>
+                <th scope="col" class="bg-info-subtle">ск бумага 324х487 (до подложки)</th>
+                <th scope="col" class="bg-warning-subtle">ск пленка 320х450 (до подложки)</th>
+                <th scope="col" class="bg-success-subtle">бумага 320х450 (без ламинации)</th>
+                <th scope="col" class="bg-success-subtle">бумага 324х470 (без ламинации)</th>
+                <th scope="col" class="bg-success-subtle">бумага 324х487 (без ламинации)</th>
+
+
+            </tr>
+            </thead>
+        </table>
+    </div>
+
+
+
+
+</div>
+
+
+
+</body>
+</html>

@@ -1,13 +1,14 @@
 "use strict"
-// сортировка столбцов
+// сортировка столбцов и динамический список
 
 const tableRow = document.querySelectorAll(".table-row");
 const tableHeader = document.querySelector(".table-header");
-const tableHeaderCell = document.querySelector(".table-header-cell")
-const tableHeaderName = document.querySelector(".table-header-name")
-const tableHeaderDensity = document.querySelector(".table-header-density")
-const tableHeaderSheetFormat = document.querySelector(".table-header-sheet-format")
-const tableHeaderSheets = document.querySelector(".table-header-sheets")
+const tableHeaderCell = document.querySelector(".table-header-cell");
+const tableHeaderName = document.querySelector(".table-header-name");
+const tableHeaderDensity = document.querySelector(".table-header-density");
+const tableHeaderSheetFormat = document.querySelector(".table-header-sheet-format");
+const tableHeaderSheets = document.querySelector(".table-header-sheets");
+const search = document.querySelector(".search");
 
 
 function sortPaper(papers = [], column = 0) {
@@ -58,6 +59,34 @@ tableHeaderSheets.addEventListener("click", () => {
     sortPaper(tableRow, 4)
 
 });
+
+search.addEventListener("keyup", () => {
+    // if (search.value.length >= 3) {
+        const seachValueArr = search.value
+            .trim().toLowerCase()
+            .replaceAll("ё", "е").replaceAll("-", " ")
+            .split( " ");
+        // const papers = Array.from(tableRow);
+
+        tableRow.forEach(paper => {
+            // console.log(paper.children[1].textContent.toLowerCase().replaceAll("ё", "е").includes(search.value));
+
+            if (seachValueArr.every(v=> paper.children[1].textContent.toLowerCase().replaceAll("ё", "е").includes(v))) {
+                tableHeader.insertAdjacentElement("afterend", paper);
+            }
+            else paper.remove();
+        })
+
+
+    // }
+    // List<Paper> searchPapers = paperService.getAllPapers().stream()
+    //     .filter(paper ->
+    //         Arrays.stream(names).allMatch(n ->
+    //             paper.getName().toLowerCase().replace("ё", "е").contains(n))
+    //     )
+    //     .sorted(comparatorList.get(sort))
+    //     .toList();
+})
 
 
 // Факты о котиках

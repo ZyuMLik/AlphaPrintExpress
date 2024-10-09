@@ -1,0 +1,36 @@
+.modal-weather {
+    /*position: fixed; !* фиксированное положение *!*/
+    /*top: 65px;*/
+    /*right: 0;*/
+    /*bottom: 0;*/
+    /*left: 75%;*/
+    background: rgb(253, 253, 253); /* фон */
+    /*z-index: 1050;*/
+    opacity: 1; /* по умолчанию модальное окно прозрачно */
+    -webkit-transition: opacity 200ms ease-in;
+    -moz-transition: opacity 200ms ease-in;
+    transition: opacity 200ms ease-in; /* анимация перехода */
+    pointer-events: none; /* элемент невидим для событий мыши */
+    border-radius: 10px;
+
+    padding: 15px;
+
+    /*width: auto;*/
+    /*height: auto;*/
+    min-height: 90px;
+    min-width: 170px ;
+    /*margin: auto ; !* отображение окна по центру *!*/
+    /*margin-right: 140px;*/
+    /*margin-top: 75px;*/
+    /*margin-left: 100px;*/
+
+    /*position: relative;*/
+
+    /*margin: 10px;*/
+    -webkit-box-shadow: 0 5px 15px rgba(0,0,0,.5);
+    box-shadow: 0 5px 15px rgba(0,0,0,.5);
+}
+.hidden {
+    visibility: hidden;
+    opacity: 0;
+}

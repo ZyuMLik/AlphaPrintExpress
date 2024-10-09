@@ -15,11 +15,11 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    max-width: 40rem;
+    max-width: 35rem;
     background-color: #f3f3f3;
-    padding: 5rem 6rem;
+    /*padding: 5rem 6rem;*/
     box-shadow: 0 4rem 6rem rgba(0, 0, 0, 0.3);
-    z-index: 1000;
+    z-index: 2000;
     transition: all 0.5s;
 }
 .modal__header {
@@ -54,24 +54,13 @@
     margin-top: 1rem;
 }
 
-.btn--close-modal {
-    font-family: inherit;
-    color: inherit;
-    position: absolute;
-    top: 0.5rem;
-    right: 2rem;
-    font-size: 4rem;
-    cursor: pointer;
-    border: none;
-    background: none;
-}
 
 .btn--close-modal {
     font-family: inherit;
     color: inherit;
     position: absolute;
-    top: 0.5rem;
-    right: 2rem;
+    top: -0.5rem;
+    right: 0.5rem;
     font-size: 4rem;
     cursor: pointer;
     border: none;
@@ -82,4 +71,17 @@
 .hidden {
     visibility: hidden;
     opacity: 0;
+}
+
+@media (max-width: 768px) {
+    .modal-window {
+        min-width: 80%;
+    }
+}
+
+@media (max-width: 375px) {
+    .modal-window {
+        min-width: 65%;
+        left: 32%;
+    }
 }

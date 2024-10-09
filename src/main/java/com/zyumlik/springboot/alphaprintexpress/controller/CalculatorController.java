@@ -2,6 +2,7 @@ package com.zyumlik.springboot.alphaprintexpress.controller;
 
 import com.zyumlik.springboot.alphaprintexpress.model.Calculator.Calculator;
 import com.zyumlik.springboot.alphaprintexpress.model.Calculator.CalculatorBrochures;
+import com.zyumlik.springboot.alphaprintexpress.model.Calculator.PlotterCircles;
 import com.zyumlik.springboot.alphaprintexpress.model.PaperPrices;
 import com.zyumlik.springboot.alphaprintexpress.model.PostPrintingProcessing;
 import com.zyumlik.springboot.alphaprintexpress.model.PriceOfLamination;
@@ -188,6 +189,11 @@ public class CalculatorController {
         model.addAttribute("calculatorBrochures", calculatorBrochures);
         model.addAttribute("papersNamesDensity", papersNames());
         return "calculator/calculator-prices-brochures";
+    }
+
+    @GetMapping("/plotterCircles")
+    public String plotterCircles() {
+        return "calculator/calculator-plotter";
     }
 
 }

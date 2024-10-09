@@ -12,13 +12,19 @@
 <body>
 <th:block th:insert="~{blocks :: header}" ></th:block>
 
-<a href="/"><img src="img/logoAPEcalculator.png" class="rounded mx-auto d-block" alt="логотип не найден"></a>
+<!--<a href="/"><img src="img/logoAPEcalculator.png" class="rounded mx-auto d-block" alt="логотип не найден"></a>-->
 
 <div class="container ">
-    <p> Расчет количества изделий на листе: </p>
+    <div class="row justify-content-center">
+        <div class="col-10 col-lg-8">
+            <a href="/"><img src="img/logoAPEcalculator.png" class="img-fluid rounded mx-auto d-block" alt="логотип не найден"></a>
+        </div>
+    </div>
 
-    <form th:action="@{calculatorCuttingResult}" th:object="${calculator}" class="row g-1 align-items-center col-8">
-        <div class="row g-1 align-items-center col-6">
+
+    <form th:action="@{calculatorCuttingResult}" th:object="${calculator}" class="row align-items-baseline gy-2">
+        <div class="row g-2 align-items-center col-12 col-lg-4">
+            <p> Расчет количества изделий на листе: </p>
             <p> Введите размер изделия: </p>
             <select class="form-select" id = "dimensionsProduct" aria-label="Default select example" th:onchange="">
                 <option selected value="0x0">Произвольный размер</option>
@@ -30,7 +36,6 @@
                 <option value="90x50">Визитка</option>
                 <option value="100x70">Карманный календарик</option>
             </select>
-            <div class="w-100"></div>
             <div class="form-floating col-6" data-bs-theme="blue">
                 <input type="number" min="10" name="widthProduct" th:value="*{widthProduct}" class="form-control" id="widthProduct" />
                 <label for="widthProduct">Ширина (мм)</label>
@@ -45,10 +50,8 @@
             </div>
 
         </div>
-
         <div class="w-100"></div>
-
-        <div class="row g-1 align-items-center col-6">
+        <div class="row g-1 align-items-center col-12 col-lg-4">
             <p> Введите размер листа: </p>
             <select class="form-select" id = "dimensionsPaper" aria-label="Default select example" th:onchange="">
                 <option selected value="0x0">Произвольный размер</option>
@@ -57,7 +60,7 @@
                 <option value="324x487">324x487</option>
                 <option value="324x650">324x650</option>
             </select>
-            <div class="    form-floating col-6" data-bs-theme="blue">
+            <div class="form-floating col-6" data-bs-theme="blue">
                 <input type="number" min="10" name="widthPaper" th:value="*{widthPaper}" class="form-control" id="widthPaper" />
                 <label for="widthPaper">Ширина листа (мм)</label>
             </div>
@@ -70,18 +73,20 @@
                 <label for="cutMarksDistance">Метки (мм)</label>
             </div>
         </div>
-
         <div class="w-100"></div>
 
-        <button type="submit" class="btn btn-primary col-3">Посчитать</button>
-
+        <div class="row g-2 align-items-center col-5 col-lg-2">
+            <button type="submit" class="btn btn-primary ">Посчитать</button>
+        </div>
         <div class="w-100"></div>
 
-        <p th:if="${cuttingResult != null}"
-           th:utext="'На листе ' + ${calculator.widthPaper} + 'х' + ${calculator.heightPaper} +' мм помещается ' +
-           ${cuttingResult} + ' шт <br>  Потребуется ' + ${calculator.quantityOfSheets()} + ' л'"></p>
-
+        <div class="row g-2 align-items-center col-12 col-lg-4">
+            <p th:if="${cuttingResult != null}"
+               th:utext="'На листе ' + ${calculator.widthPaper} + 'х' + ${calculator.heightPaper} +' мм помещается ' +
+               ${cuttingResult} + ' шт <br>  Потребуется ' + ${calculator.quantityOfSheets()} + ' л'"></p>
+        </div>
     </form>
+
 </div>
 
 <script>
