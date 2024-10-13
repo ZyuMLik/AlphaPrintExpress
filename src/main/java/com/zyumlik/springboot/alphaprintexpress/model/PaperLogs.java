@@ -1,0 +1,30 @@
+package com.zyumlik.springboot.alphaprintexpress.model;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.persistence.*;
+import lombok.Data;
+
+import java.util.Date;
+
+@Entity
+@Table(name = "paper_logs")
+@Data
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+public class PaperLogs {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
+    private long id;
+
+    @Column(name = "date_correction")
+    private Date dateCorrection;
+
+    @Column(name = "paper_old")
+    private String paperOld;
+
+    @Column(name = "paper_update")
+    private String paperUpdate;
+
+    @Column(name = "paper_correction")
+    private String paperCorrection;
+}

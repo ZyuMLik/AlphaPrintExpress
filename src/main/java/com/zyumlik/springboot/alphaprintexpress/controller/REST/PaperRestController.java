@@ -2,6 +2,8 @@ package com.zyumlik.springboot.alphaprintexpress.controller.REST;
 
 
 import com.zyumlik.springboot.alphaprintexpress.model.Paper;
+import com.zyumlik.springboot.alphaprintexpress.model.PaperLogs;
+import com.zyumlik.springboot.alphaprintexpress.service.PaperLogsService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +23,8 @@ public class PaperRestController {
 
     @Autowired
     private PaperService paperService;
+    @Autowired
+    private PaperLogsService paperLogsService;
 
     @GetMapping("/papers")
     public List<Paper> getAllPapers() {
@@ -38,6 +42,8 @@ public class PaperRestController {
 
         Paper oldPaper = paperService.getPaper(paperUpdate.getId());
 
+        paperLogsService.savePaperLog(oldPaper, paperUpdate);
+
         oldPaper.setCell(paperUpdate.getCell());
         oldPaper.setName(paperUpdate.getName());
         oldPaper.setDensity(paperUpdate.getDensity());
@@ -49,5 +55,10 @@ public class PaperRestController {
         paperService.savePaper(oldPaper);
 
         return oldPaper;
+    }
+
+    @GetMapping("/paperLogs")
+    public List<PaperLogs> getPaperLogs() {
+        return paperLogsService.getAllPaperLogs();
     }
 }

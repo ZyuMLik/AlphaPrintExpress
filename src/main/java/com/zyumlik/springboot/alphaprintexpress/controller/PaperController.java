@@ -3,6 +3,7 @@ package com.zyumlik.springboot.alphaprintexpress.controller;
 
 
 import com.zyumlik.springboot.alphaprintexpress.model.Paper;
+import com.zyumlik.springboot.alphaprintexpress.service.PaperLogsService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +22,8 @@ public class PaperController {
 
     @Autowired
     private PaperService paperService;
+    @Autowired
+    private PaperLogsService paperLogsService;
 
 //    private final Comparator<Paper> paperComparator = Comparator.comparing(Paper::getDateOfChanges).reversed();
     private final List<Comparator<Paper>> comparatorList =
@@ -82,6 +85,10 @@ public class PaperController {
             model.addAttribute("title", title);
             return "papers/paper-editing";
         }
+
+        if (paper.getId() == 0) paperLogsService.savePaperLog(null, paper);
+        else paperLogsService.savePaperLog(paperService.getPaper(paper.getId()), paper);
+
         paper.setDateOfChanges(new Date());
         paper.setSheets(paper.getSheets() + addSheets);
         paperService.savePaper(paper);
@@ -108,6 +115,7 @@ public class PaperController {
     @RequestMapping("/deletePaper")
     @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
     public String deletePaper(@RequestParam("paperID") int id) {
+        paperLogsService.savePaperLog(paperService.getPaper(id), null);
         paperService.deletePaper(id);
         return "redirect:/";
     }

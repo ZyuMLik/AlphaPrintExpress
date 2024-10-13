@@ -125,7 +125,7 @@ public class CalculatorRestController {
 
         Map<String, String> calculatorPricesResult = new HashMap<>();
         calculatorPricesResult.put("price", String.format(new Locale("ru", "RU"), "%,.2f", price));
-        calculatorPricesResult.put("pricePerProduct",String.format("%,.2f", pricePerProduct));
+        calculatorPricesResult.put("pricePerProduct",String.format(new Locale("ru", "RU"), "%,.2f", pricePerProduct));
         calculatorPricesResult.put("cuttingResult", String.valueOf(calculator.cutting()));
         calculatorPricesResult.put("quantityOfSheets", String.valueOf(calculator.quantityOfSheets()));
         calculatorPricesResult.put("density", String.valueOf(calculator.getDensity()));

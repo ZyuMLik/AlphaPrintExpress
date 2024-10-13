@@ -32,5 +32,4 @@ public class Paper {
     private int sheets;
     @Column(name = "date_of_changes")
     private Date DateOfChanges;
-
 }

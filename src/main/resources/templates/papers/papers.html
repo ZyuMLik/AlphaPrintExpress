@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <span th:insert="~{blocks :: bootstrap}"/>
-    <link href="css/css.css" rel="stylesheet" type="text/css">
-    <script defer src="js/papersSort.js"></script>
-    <script sec:authorize="hasRole('ROLE_ADMIN')" defer src="js/papersEditing.js"></script>
+    <link href="/css/css.css" rel="stylesheet" type="text/css">
+    <script defer src="/js/papersSort.js"></script>
+    <script sec:authorize="hasRole('ROLE_ADMIN')" defer src="/js/papersEditing.js"></script>
+    <script defer src="/js/paperLogs.js"></script>
 
     <title>Бумага АльфаПринт Экспресс</title>
 
@@ -27,66 +28,70 @@
         <div class="col-12"><p class="lead facts-about-cats">...</p></div>
 
         <div class="col-12">
-        <form th:action="@{searchPapers}"  class="row g-2 align-items-center ">
-            <div class="col-5">
-                <input type="search" name="name"  class="form-control search" placeholder="Введите наименование для поиска бумаги..." />
-            </div>
-            <div class="col-auto">
-                <select th:name="sort" class="form-select" aria-label="Default select example">
-                    <option selected th:value="1">Сортировать по</option>
-                    <option th:value="0">дате</option>
-                    <option th:value="1">имени</option>
-                    <option th:value="2">ячейке</option>
-                    <option th:value="3">количеству</option>
-                    <option th:value="4">плотности</option>
-                </select>
-            </div>
-            <div class="col-auto">
-                <input type="submit" value="Искать" >
-            </div>
+            <form th:action="@{searchPapers}"  class="row g-2 align-items-center ">
+                <div class="col-5">
+                    <input type="search" name="name"  class="form-control search" placeholder="Введите наименование для поиска бумаги..." />
+                </div>
+                <div class="col-auto">
+                    <select th:name="sort" class="form-select" aria-label="Default select example">
+                        <option selected th:value="1">Сортировать по</option>
+                        <option th:value="0">дате</option>
+                        <option th:value="1">имени</option>
+                        <option th:value="2">ячейке</option>
+                        <option th:value="3">количеству</option>
+                        <option th:value="4">плотности</option>
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <input type="submit" value="Искать" >
+                </div>
 
 
                 <div class="col-auto">
                     <input sec:authorize="hasRole('ROLE_ADMIN')" type="button" value="Добавить" onclick="window.location.href = 'addNewPaper'" />
                 </div>
 
-        </form>
+                <div class="col-auto btn btn-light paper-logs">История изменений в бумаге
+                </div>
+
+            </form>
+
         </div>
 
-        <div class="col-12">
+        <div class="col-12 table-paper">
 
-        <table class="table table-striped table-hover text-center ">
-            <tr class="table-header">
-                <th class="table-header-cell">Ячейка</th>
-                <th class="table-header-name">Наименование</th>
-                <th class="table-header-density">Плотность</th>
-                <th class="table-header-sheet-format">Формат</th>
-                <th class="table-header-sheets">Остаток</th>
-                <th></th>
-            </tr>
+            <table class="table table-striped table-hover text-center ">
+                <tr class="table-header">
+                    <th class="table-header-cell">Ячейка</th>
+                    <th class="table-header-name">Наименование</th>
+                    <th class="table-header-density">Плотность</th>
+                    <th class="table-header-sheet-format">Формат</th>
+                    <th class="table-header-sheets">Остаток</th>
+                    <th></th>
+                </tr>
 
-            <tr class="table-row" th:each="paper : ${allPapers}" th:id="${paper.id}">
+                <tr class="table-row" th:each="paper : ${allPapers}" th:id="${paper.id}">
 
-                <td th:text="${paper.cell}"/>
-                <td align="left" th:text="${paper.name}"/>
-                <td th:if="${paper.name.toLowerCase().contains('пластик')}" th:utext="${paper.density} + ' мкн'"></td>
-                <td th:if="${!paper.name.toLowerCase().contains('пластик')}" th:utext="${paper.density} + ' г/м2'"></td>
-                <td th:utext="${paper.width} + 'х' + ${paper.height} + ' мм'"/>
+                    <td th:text="${paper.cell}"/>
+                    <td align="left" th:text="${paper.name}"/>
+                    <td th:if="${paper.name.toLowerCase().contains('пластик')}" th:utext="${paper.density} + ' мкн'"></td>
+                    <td th:if="${!paper.name.toLowerCase().contains('пластик')}" th:utext="${paper.density} + ' г/м2'"></td>
+                    <td th:utext="${paper.width} + 'х' + ${paper.height} + ' мм'"/>
 
-                <td th:if="${paper.sheets >= 20}" th:text="${paper.sheets}"/>
-                <td th:if="${paper.sheets < 0}" th:color="f5f5dc" th:utext="--"/>
-                <td th:if="${paper.sheets < 20 && paper.sheets >= 0}" th:text="${paper.sheets}" class="text-bg-info"/>
-                <form th:action="@{updatePaper}">
-                    <td>
-                            <button sec:authorize="hasRole('ROLE_SUPER_ADMIN')" type="submit" th:name="paperID" th:value="${paper.id}" class="btn btn-secondary btn-sm">Изменить</button>
+                    <td th:if="${paper.sheets >= 20}" th:text="${paper.sheets}"/>
+                    <td th:if="${paper.sheets < 0}" th:color="f5f5dc" th:utext="--"/>
+                    <td th:if="${paper.sheets < 20 && paper.sheets >= 0}" th:text="${paper.sheets}" class="text-bg-info"/>
+                    <form th:action="@{updatePaper}">
+                        <td>
+                                <button sec:authorize="hasRole('ROLE_SUPER_ADMIN')" type="submit" th:name="paperID" th:value="${paper.id}" class="btn btn-secondary btn-sm">Изменить</button>
 
-                    </td>
-                </form>
-            </tr>
+                        </td>
+                    </form>
+                </tr>
 
-        </table>
+            </table>
 
-        <input sec:authorize="hasRole('ROLE_ADMIN')" type="button" value="Добавить" onclick="window.location.href = 'addNewPaper'" />
+            <input sec:authorize="hasRole('ROLE_ADMIN')" type="button" value="Добавить" onclick="window.location.href = 'addNewPaper'" />
         </div>
     </div>
 </div>
