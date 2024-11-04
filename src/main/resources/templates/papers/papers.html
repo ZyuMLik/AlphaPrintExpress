@@ -28,7 +28,11 @@
         <div class="col-12"><p class="lead facts-about-cats">...</p></div>
 
         <div class="col-12">
+
             <form th:action="@{searchPapers}"  class="row g-2 align-items-center ">
+                <div class="col-auto paper-office" >
+                    <a href="/papersKrilova" class="btn btn btn-light">Вся бумага</a>
+                </div>
                 <div class="col-5">
                     <input type="search" name="name"  class="form-control search" placeholder="Введите наименование для поиска бумаги..." />
                 </div>
@@ -51,7 +55,8 @@
                     <input sec:authorize="hasRole('ROLE_ADMIN')" type="button" value="Добавить" onclick="window.location.href = 'addNewPaper'" />
                 </div>
 
-                <div class="col-auto btn btn-light paper-logs">История изменений в бумаге
+                <div class="col-auto btn btn-light paper-logs">
+                    История изменений в бумаге
                 </div>
 
             </form>
@@ -111,16 +116,19 @@
             </h3>
             </div>
             <form class="row g-2 align-items-center">
-        <!--        <label>Имя</label>-->
-        <!--        <input type="text" />-->
-        <!--        <label>Фамилия</label>-->
-        <!--        <input type="text" />-->
-        <!--        <label>Email</label>-->
-        <!--        <input type="email" />-->
-        <!--        <button class="btn">Вперед &rarr;</button>-->
                 <div class="form-floating col-3" data-bs-theme="blue">
                     <input name="cell" value="" class="form-control" id="paperCell" />
                     <label for="paperCell">Ячейка</label>
+                </div>
+
+                <div class="col-3">
+                    <div class="form-floating" data-bs-theme="blue">
+                        <select class="form-select"  name="officePaper" id="officePaper" >
+                            <option value="1">Крылова</option>
+                            <option value="2">Маркса</option>
+                        </select>
+                        <label for="officePaper">Филиал</label>
+                    </div>
                 </div>
 
                 <div class="form-floating col-10">

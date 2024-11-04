@@ -28,7 +28,7 @@ paperLogs.addEventListener("click", () => {
 
                 }
                 paperLogsList.forEach(logRow => {
-                    console.log(new Date(logRow.dateCorrection).toLocaleString("ru"))
+                    // console.log(new Date(logRow.dateCorrection).toLocaleString("ru"))
                     paperTableHeader.insertAdjacentHTML("afterend", `
                     <tr class="table-row" >
                         <td>${new Date(logRow.dateCorrection).toLocaleString("ru")}</td>

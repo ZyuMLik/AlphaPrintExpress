@@ -8,6 +8,7 @@ const overlay = document.querySelector(".overlay");
 const btnClose = document.querySelector(".btn--close-modal");
 
 const paperCell = document.getElementById("paperCell");
+const officePaper = document.getElementById("officePaper")
 const paperName = document.getElementById("paperName");
 const paperDensity = document.getElementById("paperDensity");
 const paperWidth = document.getElementById("paperWidth");
@@ -30,8 +31,10 @@ table.addEventListener("click", (e) => {
         fetch(`/api/papers/${paperId}`)
             .then(res => res.json())
             .then(paper => {
+                // console.log(paper)
                 paperForEditing = paper;
                 paperCell.value = paper.cell;
+                officePaper.value = paper.officePaper.id;
                 paperName.value = paper.name;
                 paperDensity.value = paper.density;
                 paperWidth.value = paper.width;
@@ -75,6 +78,9 @@ btnPaperSave.addEventListener("click", (e) => {
     paperForEditing.width = paperWidth.value;
     paperForEditing.height = paperHeight.value;
     paperForEditing.sheets = addSheets.value;
+    paperForEditing.officePaper.id = officePaper.value;
+    if (officePaper.value === "1") paperForEditing.officePaper.office = "Крылова";
+    if (officePaper.value === "2") paperForEditing.officePaper.office = "Маркса";
 
     fetch("api/papers"
         , {

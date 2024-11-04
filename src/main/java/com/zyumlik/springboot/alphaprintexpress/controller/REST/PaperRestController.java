@@ -1,8 +1,10 @@
 package com.zyumlik.springboot.alphaprintexpress.controller.REST;
 
 
+import com.zyumlik.springboot.alphaprintexpress.model.Office;
 import com.zyumlik.springboot.alphaprintexpress.model.Paper;
 import com.zyumlik.springboot.alphaprintexpress.model.PaperLogs;
+import com.zyumlik.springboot.alphaprintexpress.service.OfficeService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperLogsService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperService;
 import jakarta.validation.Valid;
@@ -25,6 +27,8 @@ public class PaperRestController {
     private PaperService paperService;
     @Autowired
     private PaperLogsService paperLogsService;
+    @Autowired
+    private OfficeService officeService;
 
     @GetMapping("/papers")
     public List<Paper> getAllPapers() {
@@ -39,10 +43,14 @@ public class PaperRestController {
     @PutMapping("/papers")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public Paper savePaper(@RequestBody Paper paperUpdate) {
-
         Paper oldPaper = paperService.getPaper(paperUpdate.getId());
+        Office office = officeService.getOffice(paperUpdate.getOfficePaper().getId());
 
-        paperLogsService.savePaperLog(oldPaper, paperUpdate);
+        PaperLogs paperLogs = paperLogsService.formationOfPaperLog(oldPaper, paperUpdate);
+        office.addPaperLogsToOffice(paperLogs);
+
+
+
 
         oldPaper.setCell(paperUpdate.getCell());
         oldPaper.setName(paperUpdate.getName());
@@ -52,7 +60,12 @@ public class PaperRestController {
         oldPaper.setSheets(oldPaper.getSheets() + paperUpdate.getSheets());
         oldPaper.setDateOfChanges(new Date());
 
-        paperService.savePaper(oldPaper);
+        office.addPaperToOffice(oldPaper);
+
+        officeService.saveOffice(office);
+        //удаляем строчку если логов больше 100
+        List<PaperLogs> paperLogsList = paperLogsService.getAllPaperLogs();
+        if (paperLogsList.size() > 100) paperLogsService.deletePaperLog(paperLogsList.get(0).getId());
 
         return oldPaper;
     }

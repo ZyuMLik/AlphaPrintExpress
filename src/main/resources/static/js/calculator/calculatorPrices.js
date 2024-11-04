@@ -94,6 +94,8 @@ btnResult.addEventListener('click', function (e) {
             `;
             priceResult.innerHTML = priceResultHTML;
             cuttingResult.innerHTML = cuttingResultHTML;
+            if (density.value !== calculatorPricesResult.density) density.value = calculatorPricesResult.density;
+            if (microns.value !== calculatorPricesResult.microns) microns.value = calculatorPricesResult.microns;
         })
 })
 

@@ -20,15 +20,16 @@ public class PaperLogsServiceImpl implements PaperLogsService{
     }
 
     @Override
-    public void savePaperLog(Paper paperOld, Paper paperUpdate) {
+    public PaperLogs formationOfPaperLog(Paper paperOld, Paper paperUpdate) {
         PaperLogs paperLogs = new PaperLogs();
         paperLogs.setDateCorrection(new Date());
+        paperLogs.setOfficePaperLog(paperUpdate != null? paperUpdate.getOfficePaper() : paperOld.getOfficePaper());
 
         if (paperOld == null) paperLogs.setPaperOld("Добавление");
         else paperLogs.setPaperOld(
                 paperOld.getCell()
-                        + ", " + paperOld.getName()
-                        + ", " + paperOld.getDensity() + " г/м2"
+                        + ",<br>" + paperOld.getName()
+                        + ",<br>" + paperOld.getDensity() + " г/м2"
                         + ", " + paperOld.getWidth() + "х" + paperOld.getHeight() + " мм"
                         + ", " + paperOld.getSheets() + "л."
 
@@ -38,10 +39,10 @@ public class PaperLogsServiceImpl implements PaperLogsService{
         if (paperUpdate == null) paperLogs.setPaperUpdate("Удаление");
         else paperLogs.setPaperUpdate(
                 paperUpdate.getCell()
-                        + ", " + paperUpdate.getName()
-                        + ", " + paperUpdate.getDensity() + " г/м2"
+                        + ",<br>" + paperUpdate.getName()
+                        + ",<br>" + paperUpdate.getDensity() + " г/м2"
                         + ", " + paperUpdate.getWidth() + "х" + paperUpdate.getHeight() + " мм"
-                        + ", " + ((paperOld == null? 0:  paperOld.getSheets()) + paperUpdate.getSheets()) + " л."
+                        + ", " + ((paperOld == null? 0:  paperOld.getSheets()) + paperUpdate.getSheets()) + "л."
 
 
         );
@@ -50,20 +51,23 @@ public class PaperLogsServiceImpl implements PaperLogsService{
 
 
             if (!paperOld.getCell().equals(paperUpdate.getCell())) correction += String.format("%s -> %s<br>", paperOld.getCell(), paperUpdate.getCell());
-            if (!paperOld.getName().equals(paperUpdate.getName())) correction += String.format("%s -> %s<br>", paperOld.getName(), paperUpdate.getName());
+            if (paperOld.getOfficePaper().getId() != paperUpdate.getOfficePaper().getId()) correction += String.format("%s -> %s<br>", paperOld.getOfficePaper().getOffice(), paperUpdate.getOfficePaper().getOffice());
+            if (!paperOld.getName().equals(paperUpdate.getName())) correction += String.format("%s -><br>%s<br>", paperOld.getName(), paperUpdate.getName());
             if (paperOld.getDensity() != paperUpdate.getDensity()) correction += String.format("%d -> %d г/м2 (мкн)<br>", paperOld.getDensity(), paperUpdate.getDensity());
             if (paperOld.getWidth() != paperUpdate.getWidth() || paperOld.getHeight() != paperUpdate.getHeight())
-                correction += String.format("%dx%d -> %dx%d мм<br>", paperOld.getWidth(), paperOld.getHeight(), paperUpdate.getWidth(), paperUpdate.getHeight());
+                correction += String.format("%dx%d -> %dx%d<br>", paperOld.getWidth(), paperOld.getHeight(), paperUpdate.getWidth(), paperUpdate.getHeight());
             if (paperUpdate.getSheets() != 0) correction += String.format("%d л", paperUpdate.getSheets());
 
             if (correction.isEmpty()) paperLogs.setPaperCorrection("--");
             else paperLogs.setPaperCorrection(correction);
         } else paperLogs.setPaperCorrection("--");
 
+
+
 //        System.out.println(paperLogs);
-        paperLogsRepository.save(paperLogs);
-        List<PaperLogs> paperLogsList = getAllPaperLogs();
-        if (paperLogsList.size() > 100) deletePaperLog(paperLogsList.get(0).getId());
+//        paperLogsRepository.save(paperLogs);
+
+        return paperLogs;
     }
 
     @Override

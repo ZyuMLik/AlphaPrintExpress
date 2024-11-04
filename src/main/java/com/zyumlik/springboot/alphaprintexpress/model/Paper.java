@@ -1,5 +1,6 @@
 package com.zyumlik.springboot.alphaprintexpress.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotEmpty;
@@ -31,5 +32,23 @@ public class Paper {
     @Column(name = "sheets")
     private int sheets;
     @Column(name = "date_of_changes")
-    private Date DateOfChanges;
+    private Date dateOfChanges;
+
+    @ManyToOne(cascade = {CascadeType.PERSIST, CascadeType.DETACH, CascadeType.REFRESH, CascadeType.MERGE})
+    @JoinColumn(name = "office_id")
+    private Office officePaper;
+
+//    @Override
+//    public String toString() {
+//        return "Paper{" +
+//                "id=" + id +
+//                ", cell='" + cell + '\'' +
+//                ", name='" + name + '\'' +
+//                ", density=" + density +
+//                ", width=" + width +
+//                ", height=" + height +
+//                ", sheets=" + sheets +
+//                ", dateOfChanges=" + dateOfChanges +
+//                '}';
+//    }
 }

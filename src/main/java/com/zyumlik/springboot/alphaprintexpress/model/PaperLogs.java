@@ -27,4 +27,8 @@ public class PaperLogs {
 
     @Column(name = "paper_correction")
     private String paperCorrection;
+
+    @ManyToOne(cascade = {CascadeType.PERSIST, CascadeType.DETACH, CascadeType.REFRESH, CascadeType.MERGE})
+    @JoinColumn(name = "office_id")
+    private Office officePaperLog;
 }
