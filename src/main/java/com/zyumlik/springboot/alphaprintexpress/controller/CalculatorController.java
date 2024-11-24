@@ -100,7 +100,7 @@ public class CalculatorController {
         calculator.setPostPrintingProcessing(List.of("Резка"));
 
         calculator.setChroma("4+0");
-        calculator.setNamePaper("Titan, мел. SILK, GLOSS");
+        calculator.setNamePaper("Titan, мел. TITAN");
         calculator.setNameLamination("Без ламинации");
         calculator.setMicrons(32);
 
@@ -152,7 +152,7 @@ public class CalculatorController {
         calculatorBrochures.setWidthPaperCover(324);
         calculatorBrochures.setHeightPaperCover(487);
         calculatorBrochures.setDensityCover(300);
-        calculatorBrochures.setNamePaperCover("Titan, мел. SILK, GLOSS");
+        calculatorBrochures.setNamePaperCover("Titan, мел. TITAN");
         calculatorBrochures.setNameLaminationCover("Без ламинации");
         calculatorBrochures.setMicronsCover(32);
 
@@ -161,7 +161,7 @@ public class CalculatorController {
         calculatorBrochures.setWidthPaperBlock(324);
         calculatorBrochures.setHeightPaperBlock(487);
         calculatorBrochures.setDensityBlock(300);
-        calculatorBrochures.setNamePaperBlock("Titan, мел. SILK, GLOSS");
+        calculatorBrochures.setNamePaperBlock("Titan, мел. TITAN");
         calculatorBrochures.setNameLaminationBlock("Без ламинации");
         calculatorBrochures.setMicronsBlock(32);
 
