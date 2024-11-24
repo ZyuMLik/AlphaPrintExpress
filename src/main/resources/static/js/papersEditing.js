@@ -90,34 +90,36 @@ btnPaperSave.addEventListener("click", (e) => {
         })
         .then(res => {
             if (res.ok) {
-                const paperRow = document.getElementById(paperForEditing.id)
-                paperRow.remove();
-                fetch(`/api/papers/${paperForEditing.id}`)
-                    .then(res => res.json())
-                    .then(paper => {
-                        const paperRowHtml = `
-                            <tr class="table-row"  id="${paper.id}">
-            
-                                <td>${paper.cell}</td>
-                                <td align="left">${paper.name}</td>
-                                <td>${paper.name.toLowerCase().includes('пластик') ? paper.density + ' мкн' : paper.density + ' г/м2'}</td>
-                                <td>${paper.width} х ${paper.height} мм</td>
-                                <td class="${paper.sheets < 20 && paper.sheets >= 0 ? "text-bg-info" : ""}">${paper.sheets < 0 ? "--" : paper.sheets}</td>
-                                ${paperRow.children[6].innerText !== "\n                        \n\n                " ? `
-                                <form action="updatePaper">
-                                    <td>
-                                            <button type="submit" name="paperID" value="${paper.id}" class="btn btn-secondary btn-sm">Изменить</button>
-                    
-                                    </td>
-                                </form>
-                                ` : ''}
-                                
-                            </tr>
-                `;
-                        tableHeader.insertAdjacentHTML("afterend", paperRowHtml);
-                    })
+                // const paperRow = document.getElementById(paperForEditing.id)
+                // paperRow.remove();
+                // fetch(`/api/papers/${paperForEditing.id}`)
+                //     .then(res => res.json())
+                //     .then(paper => {
+                //         const paperRowHtml = `
+                //             <tr class="table-row"  id="${paper.id}">
+                //
+                //                 <td>${paper.cell}</td>
+                //                 <td align="left">${paper.name}</td>
+                //                 <td>${paper.name.toLowerCase().includes('пластик') ? paper.density + ' мкн' : paper.density + ' г/м2'}</td>
+                //                 <td>${paper.width} х ${paper.height} мм</td>
+                //                 <td class="${paper.sheets < 20 && paper.sheets >= 0 ? "text-bg-info" : ""}">${paper.sheets < 0 ? "--" : paper.sheets}</td>
+                //                 ${paperRow.children[6].innerText !== "\n                        \n\n                " ? `
+                //                 <form action="updatePaper">
+                //                     <td>
+                //                             <button type="submit" name="paperID" value="${paper.id}" class="btn btn-secondary btn-sm">Изменить</button>
+                //
+                //                     </td>
+                //                 </form>
+                //                 ` : ''}
+                //
+                //             </tr>
+                // `;
+                //         tableHeader.insertAdjacentHTML("afterend", paperRowHtml);
+                //     })
                 // tableHeader.insertAdjacentElement("afterend", paperRow);
-                closeModalWidow()
+                closeModalWidow();
+                location.reload();
+
 
             }
         })
