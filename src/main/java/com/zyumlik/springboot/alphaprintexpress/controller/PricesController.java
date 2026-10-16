@@ -30,6 +30,9 @@ public class PricesController {
     private PricesService<PriceOfLamination> laminationPricesService;
 
     @Autowired
+    private PricesService<PriceOfLaminationAgency> laminationAgencyPricesService;
+
+    @Autowired
     private PricesService<PostPrintingProcessing> postPrintingProcessingPricesService;
 
     @RequestMapping("/prices")
@@ -39,6 +42,7 @@ public class PricesController {
         List<PaperPrices> paperPrices = paperPricesService.getAllPrice();
         List<PricesForEnvelopes> pricesForEnvelopes = envelopesPricesService.getAllPrice();
         List<PriceOfLamination> priceOfLaminations = laminationPricesService.getAllPrice();
+        List<PriceOfLaminationAgency> priceOfLaminationAgency = laminationAgencyPricesService.getAllPrice();
         List<PostPrintingProcessing> postPrintingProcessings = postPrintingProcessingPricesService.getAllPrice();
 
         model.addAttribute("allPaperPricesLeft", paperPrices.subList(0, paperPrices.size()/2));
@@ -47,6 +51,7 @@ public class PricesController {
         model.addAttribute("allPriceOfPrinting", priceOfPrintings);
         model.addAttribute("allPricesForEnvelopes", pricesForEnvelopes);
         model.addAttribute("allPriceOfLaminations", priceOfLaminations);
+        model.addAttribute("allPriceOfLaminationsAgency", priceOfLaminationAgency);
         model.addAttribute("allPostPrintingProcessingsLeft"
                 , postPrintingProcessings.subList(0, postPrintingProcessings.size()/2));
         model.addAttribute("allPostPrintingProcessingsRight"

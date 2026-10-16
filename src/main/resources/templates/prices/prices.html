@@ -251,6 +251,46 @@
         </tr>
     </table>
     <br>
+
+    <p class="bg-info text-light text-center h4 col-3 "><b> ЛАМИНАЦИЯ для РА </b></p>
+<!--    <div class="col-auto">-->
+<!--        <input sec:authorize="hasRole('ROLE_ADMIN')" type="button" value="Добавить"-->
+<!--               onclick="window.location.href = 'addPriceOfLamination'" />-->
+<!--    </div>-->
+    <table class="table table-striped table-hover text-center mx-auto p-3 m-3 table-bordered">
+        <tr class="table-header-laminations-agency">
+            <th>Наименование / тираж ОТ</th>
+            <th>мкн</th>
+            <th>1</th>
+            <th>10</th>
+            <th>25</th>
+            <th>50</th>
+            <th>100</th>
+            <th>250</th>
+            <th>500...</th>
+<!--            <th sec:authorize="hasRole('ROLE_ADMIN')"></th>-->
+        </tr>
+        <tr class="laminations-agency" th:each="priceOfLaminationAgency : ${allPriceOfLaminationsAgency}">
+            <td th:utext="${priceOfLaminationAgency.name}"/>
+            <td th:utext="'<b>' + ${priceOfLaminationAgency.microns} + '</b>'"/>
+            <td th:text="${priceOfLaminationAgency.circulationUpTo1}"/>
+            <td th:text="${priceOfLaminationAgency.circulationUpTo10}"/>
+            <td th:text="${priceOfLaminationAgency.circulationUpTo25}"/>
+            <td th:text="${priceOfLaminationAgency.circulationUpTo50}"/>
+            <td th:text="${priceOfLaminationAgency.circulationUpTo100}"/>
+            <td th:text="${priceOfLaminationAgency.circulationUpTo250}"/>
+            <td th:text="${priceOfLaminationAgency.circulationUpTo500}"/>
+<!--            <form th:action="@{priceOfLaminationEditing}" sec:authorize="hasRole('ROLE_ADMIN')">-->
+<!--                <td>-->
+<!--                    <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="${priceOfLaminationAgency.id}" class="btn btn-secondary btn-sm">Изменить</button>-->
+
+<!--                </td>-->
+<!--            </form>-->
+
+        </tr>
+    </table>
+    <br>
+
     <p class="bg-info text-light text-center h4 col-7 "><b> ПОСЛЕПЕЧАТНАЯ ОБРАБОТКА И ДОП. МАТЕРИАЛЫ </b></p>
     <div class="col-auto">
         <input sec:authorize="hasRole('ROLE_ADMIN')" type="button" value="Добавить"
