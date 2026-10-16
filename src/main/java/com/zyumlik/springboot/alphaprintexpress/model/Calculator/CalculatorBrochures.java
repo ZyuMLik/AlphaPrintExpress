@@ -1,9 +1,6 @@
 package com.zyumlik.springboot.alphaprintexpress.model.Calculator;
 
-import com.zyumlik.springboot.alphaprintexpress.model.PaperPrices;
-import com.zyumlik.springboot.alphaprintexpress.model.PostPrintingProcessing;
-import com.zyumlik.springboot.alphaprintexpress.model.PriceOfLamination;
-import com.zyumlik.springboot.alphaprintexpress.model.PriceOfPrinting;
+import com.zyumlik.springboot.alphaprintexpress.model.*;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 

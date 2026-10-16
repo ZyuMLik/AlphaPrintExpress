@@ -1,12 +1,9 @@
 package com.zyumlik.springboot.alphaprintexpress.controller;
 
+import com.zyumlik.springboot.alphaprintexpress.model.*;
 import com.zyumlik.springboot.alphaprintexpress.model.Calculator.Calculator;
 import com.zyumlik.springboot.alphaprintexpress.model.Calculator.CalculatorBrochures;
 import com.zyumlik.springboot.alphaprintexpress.model.Calculator.PlotterCircles;
-import com.zyumlik.springboot.alphaprintexpress.model.PaperPrices;
-import com.zyumlik.springboot.alphaprintexpress.model.PostPrintingProcessing;
-import com.zyumlik.springboot.alphaprintexpress.model.PriceOfLamination;
-import com.zyumlik.springboot.alphaprintexpress.model.PriceOfPrinting;
 import com.zyumlik.springboot.alphaprintexpress.service.PricesService.PricesService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
@@ -30,9 +27,11 @@ public class CalculatorController {
     @Autowired
     private PricesService<PaperPrices> paperPricesService;
 
-
     @Autowired
     private PricesService<PriceOfLamination> laminationPricesService;
+
+    @Autowired
+    private PricesService<PriceOfLaminationAgency> laminationAgencyPricesService;
 
     @Autowired
     private PricesService<PostPrintingProcessing> postPrintingProcessingPricesService;
@@ -113,10 +112,19 @@ public class CalculatorController {
     @PostMapping("/calculatorPricesResult")
     public String calculatorPricesResult(@ModelAttribute Calculator calculator,
                                           Model model) {
+
+        if (calculator.getPriceType().equals("agancy")) {
+
+        }
+
         double price = calculator.price(
                 printingPricesService.getAllPrice(),
                 paperPricesService.getAllPrice(),
-                laminationPricesService.getAllPrice(),
+                calculator.getPriceType().equals("general") ? laminationPricesService.getAllPrice() :
+                        laminationAgencyPricesService.getAllPrice().stream()
+                                .map(PriceOfLaminationAgency::priceOfLaminationAgencyConvertToPriceOfLamination).toList(),
+//                laminationPricesService.getAllPrice(),
+//                laminationAgencyPricesService.getAllPrice(),
                 postPrintingProcessingPricesService.getAllPrice()
         );
         double pricePerProduct;
@@ -177,7 +185,11 @@ public class CalculatorController {
         double price = calculatorBrochures.price(
                 printingPricesService.getAllPrice(),
                 paperPricesService.getAllPrice(),
-                laminationPricesService.getAllPrice(),
+                calculatorBrochures.getPriceType().equals("general") ? laminationPricesService.getAllPrice() :
+                        laminationAgencyPricesService.getAllPrice().stream()
+                                .map(PriceOfLaminationAgency::priceOfLaminationAgencyConvertToPriceOfLamination).toList(),
+//                laminationPricesService.getAllPrice(),
+//                laminationAgencyPricesService.getAllPrice(),
                 postPrintingProcessingPricesService.getAllPrice()
         );
         double pricePerProduct;

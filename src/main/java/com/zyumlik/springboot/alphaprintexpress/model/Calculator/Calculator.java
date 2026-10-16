@@ -86,6 +86,7 @@ public class Calculator {
             this.microns = closestValue(lamMicrons, microns);
             priceOfLaminations = priceOfLaminations.stream().filter(lam -> lam.getMicrons() == microns).toList();
             priceLamination = priceLamination(priceOfLaminations.get(0), quantityOfSheets);
+
         }
 
         if (widthPaper > 487 || heightPaper > 487) {

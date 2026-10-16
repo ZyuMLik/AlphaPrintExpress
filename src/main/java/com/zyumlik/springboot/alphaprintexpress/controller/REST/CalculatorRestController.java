@@ -30,6 +30,9 @@ public class CalculatorRestController {
     private PricesService<PriceOfLamination> laminationPricesService;
 
     @Autowired
+    private PricesService<PriceOfLaminationAgency> laminationAgencyPricesService;
+
+    @Autowired
     private PricesService<PostPrintingProcessing> postPrintingProcessingPricesService;
 
     @Autowired
@@ -111,10 +114,15 @@ public class CalculatorRestController {
     @PostMapping("/calculatorPricesResult")
     public Map<String, String> calculatorPricesResult(@RequestBody Calculator calculator) {
 
+
         double price = calculator.price(
                 printingPricesService.getAllPrice(),
                 paperPricesService.getAllPrice(),
-                laminationPricesService.getAllPrice(),
+                calculator.getPriceType().equals("general") ? laminationPricesService.getAllPrice() :
+                        laminationAgencyPricesService.getAllPrice().stream()
+                                .map(PriceOfLaminationAgency::priceOfLaminationAgencyConvertToPriceOfLamination).toList(),
+//                laminationPricesService.getAllPrice(),
+//                laminationAgencyPricesService.getAllPrice(),
                 postPrintingProcessingPricesService.getAllPrice()
         );
         double pricePerProduct;
@@ -134,25 +142,25 @@ public class CalculatorRestController {
         return calculatorPricesResult;
     }
 
-    @PostMapping("/calculatorPricesResultBrochures")
-    public String calculatorPricesResultBrochures(@ModelAttribute CalculatorBrochures calculatorBrochures,
-                                         Model model) {
-        double price = calculatorBrochures.price(
-                printingPricesService.getAllPrice(),
-                paperPricesService.getAllPrice(),
-                laminationPricesService.getAllPrice(),
-                postPrintingProcessingPricesService.getAllPrice()
-        );
-        double pricePerProduct;
-        if (calculatorBrochures.getQuantityOfProduct() != 0)  pricePerProduct = (double) price / calculatorBrochures.getQuantityOfProduct();
-        else pricePerProduct = 0;
-
-        model.addAttribute("price", String.format(new Locale("ru", "RU"), "%.2f", price));
-        model.addAttribute("pricePerProduct", String.format("%.2f", pricePerProduct));
-        model.addAttribute("calculatorBrochures", calculatorBrochures);
-        model.addAttribute("papersNamesDensity", papersNames());
-        return "calculator/calculator-prices-brochures";
-    }
+//    @PostMapping("/calculatorPricesResultBrochures")
+//    public String calculatorPricesResultBrochures(@ModelAttribute CalculatorBrochures calculatorBrochures,
+//                                         Model model) {
+//        double price = calculatorBrochures.price(
+//                printingPricesService.getAllPrice(),
+//                paperPricesService.getAllPrice(),
+//                laminationPricesService.getAllPrice(),
+//                postPrintingProcessingPricesService.getAllPrice()
+//        );
+//        double pricePerProduct;
+//        if (calculatorBrochures.getQuantityOfProduct() != 0)  pricePerProduct = (double) price / calculatorBrochures.getQuantityOfProduct();
+//        else pricePerProduct = 0;
+//
+//        model.addAttribute("price", String.format(new Locale("ru", "RU"), "%.2f", price));
+//        model.addAttribute("pricePerProduct", String.format("%.2f", pricePerProduct));
+//        model.addAttribute("calculatorBrochures", calculatorBrochures);
+//        model.addAttribute("papersNamesDensity", papersNames());
+//        return "calculator/calculator-prices-brochures";
+//    }
 
     @GetMapping("/plotterCircles")
     public List<PlotterCircles> getAllPlotterCircles() {
