@@ -23,25 +23,22 @@ paperLogs.addEventListener("click", () => {
         fetch("/api/paperLogs").then(res => res.json()).then(
             paperLogsList => {
                 const paperTableHeader = document.querySelector(".table-paper-logs-header");
-                // console.log(paperLogsList);
-                const optionsDate = {
-
-                }
                 paperLogsList.forEach(logRow => {
-                    // console.log(new Date(logRow.dateCorrection).toLocaleString("ru"))
-                    paperTableHeader.insertAdjacentHTML("afterend", `
-                    <tr class="table-row" >
-                        <td>${new Date(logRow.dateCorrection).toLocaleString("ru")}</td>
-                        <td>${logRow.paperOld}</td>
-                        <td>${logRow.paperUpdate}</td>
-                        <td>${logRow.paperCorrection}</td>                    
-                    </tr>
-                `);
-                })
+                    const row = document.createElement("tr");
+                    row.className = "table-row";
 
+                    const dateCell = document.createElement("td");
+                    dateCell.textContent = new Date(logRow.dateCorrection).toLocaleString("ru");
+                    row.append(dateCell);
 
+                    [logRow.paperOld, logRow.paperUpdate, logRow.paperCorrection].forEach(value => {
+                        const cell = document.createElement("td");
+                        appendLogText(cell, value);
+                        row.append(cell);
+                    });
 
-
+                    paperTableHeader.insertAdjacentElement("afterend", row);
+                });
             }
         );
 
@@ -54,4 +51,13 @@ paperLogs.addEventListener("click", () => {
     paperTable.classList.toggle("hidden");
 
 })
+
+// Журнал исторически хранит переносы как literal "<br>". Преобразуем только
+// этот маркер, а весь остальной текст добавляем как текстовый узел.
+function appendLogText(container, value) {
+    String(value ?? "").split("<br>").forEach((part, index) => {
+        if (index > 0) container.append(document.createElement("br"));
+        container.append(document.createTextNode(part));
+    });
+}
 

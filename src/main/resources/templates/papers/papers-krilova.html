@@ -88,7 +88,7 @@
                     <td th:if="${paper.sheets < 20 && paper.sheets >= 0}" th:text="${paper.sheets}" class="text-bg-info"/>
                     <form th:action="@{updatePaper}">
                         <td>
-                                <button sec:authorize="hasRole('ROLE_SUPER_ADMIN')" type="submit" th:name="paperID" th:value="${paper.id}" class="btn btn-secondary btn-sm">Изменить</button>
+                                <button sec:authorize="hasRole('ROLE_SUPER_ADMIN')" type="submit" th:name="paperID" th:value="${paper.id}" class="btn btn-secondary btn-sm">Удалить</button>
 
                         </td>
                     </form>

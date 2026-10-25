@@ -1,10 +1,10 @@
 HELP.md
 target/
+out/
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
-src/main/resources/application.properties
-src/main/java/com/zyumlik/springboot/alphaprintexpress/config/SecurityConfig.java
+
 
 
 ### STS ###
@@ -34,3 +34,21 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+application-*.private.properties
+
+# Private keys and certificates
+*.key
+*.pem
+*private*.asc
+
+# Database backups
+*.sql.gz
+*.sql.gz.gpg
+
+# Local Spring Boot configuration
+/src/main/resources/application-local.properties

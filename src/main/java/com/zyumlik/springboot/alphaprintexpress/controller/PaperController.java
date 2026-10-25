@@ -109,7 +109,7 @@ public class PaperController {
         model.addAttribute("allPapers", searchPapers);
         return "papers/papers";
     }
-    @RequestMapping("/savePaper")
+    @PostMapping("/savePaper")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public String savePaper(@RequestParam("addSheets") int addSheets,
                             Model model,
@@ -144,16 +144,16 @@ public class PaperController {
         return "redirect:/";
     }
 
-    @RequestMapping("/updatePaper")
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
-    public String updatePaper(@RequestParam("paperID") int id, Model model){
+    @GetMapping("/updatePaper")
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
+    public String updatePaper(@RequestParam("paperID") int id, Model model) {
         Paper paper = paperService.getPaper(id);
         model.addAttribute("paper", paper);
-        model.addAttribute("title", "Редактирование бумаги");
+        model.addAttribute("title", "Удаление бумаги");
         return "papers/paper-editing";
     }
 
-    @RequestMapping("/deletePaper")
+    @PostMapping("/deletePaper")
     @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
     public String deletePaper(@RequestParam("paperID") int id) {
 //        paperLogsService.savePaperLog(paperService.getPaper(id), null);

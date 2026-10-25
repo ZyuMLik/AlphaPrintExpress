@@ -54,7 +54,7 @@ btnPaperSave.addEventListener("click", (e) => {
         validFormModal.classList.remove("hidden")
         return;
     }
-    if (paperName.value < 3) {
+    if (paperName.value.trim().length < 3) {
         validFormModal.innerText = "Наименование должено быть не меньше 3 символов"
         validFormModal.classList.remove("hidden")
         return;

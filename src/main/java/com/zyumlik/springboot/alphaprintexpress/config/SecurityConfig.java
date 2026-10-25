@@ -23,11 +23,15 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.RememberMeServices;
 import org.springframework.security.web.authentication.rememberme.TokenBasedRememberMeServices;
+import org.springframework.beans.factory.annotation.Value;
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
+
+    @Value("${APE_REMEMBER_ME_KEY}")
+    private String rememberMeKey;
 
 
 
@@ -49,14 +53,16 @@ public class SecurityConfig {
                 .build();
     }
 
+
     @Bean
     RememberMeServices rememberMeServices(UserDetailsService userDetailsService) {
-        TokenBasedRememberMeServices.RememberMeTokenAlgorithm encodingAlgorithm = TokenBasedRememberMeServices.RememberMeTokenAlgorithm.SHA256;
-        TokenBasedRememberMeServices rememberMe =
-                new TokenBasedRememberMeServices("VYbfmOajmCiyWghmzImTDCAFRRVhLi", userDetailsService, encodingAlgorithm);
-        rememberMe.setMatchingAlgorithm(TokenBasedRememberMeServices.RememberMeTokenAlgorithm.MD5);
-        return rememberMe;
+        return new TokenBasedRememberMeServices(
+                rememberMeKey,
+                userDetailsService,
+                TokenBasedRememberMeServices.RememberMeTokenAlgorithm.SHA256
+        );
     }
+
 
     @Bean
     public AuthenticationProvider authenticationProvider() {
