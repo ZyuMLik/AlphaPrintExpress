@@ -1,5 +1,11 @@
 "use strict";
 
+function csrfHeaders() {
+    const token = document.querySelector('meta[name="_csrf"]')?.content;
+    const header = document.querySelector('meta[name="_csrf_header"]')?.content;
+    return token && header ? {[header]: token} : {};
+}
+
 const result = document.querySelector(".result");
 const btnCalculate = document.querySelector(".calculate");
 const btnAdd = document.querySelector(".add");
@@ -16,9 +22,12 @@ btnCalculate.addEventListener('click', function (e) {
     fetch("/api/plotterCirclesDiameter", {
         method: "POST",
         body: JSON.stringify(diameter.value),
-        headers: {"Content-Type": "application/json",}
+        headers: {"Content-Type": "application/json", ...csrfHeaders()}
     })
-    .then(res => res.json())
+    .then(res => {
+        if (!res.ok) throw new Error(`Plotter request failed: ${res.status}`);
+        return res.json();
+    })
     .then(plotterCirclesBeforeResultAfter => {
         if (plotterCirclesBeforeResultAfter.before == null) {
             plotterCirclesBeforeResultAfter.before = {};
@@ -93,6 +102,7 @@ btnCalculate.addEventListener('click', function (e) {
         removeTbody();
         thead.insertAdjacentHTML("afterend", resultHTML);
     })
+    .catch(error => console.error(error));
 })
 
 btnAdd.addEventListener('click', function (e) {
@@ -102,9 +112,12 @@ btnAdd.addEventListener('click', function (e) {
     fetch("/api/plotterCirclesDiameter", {
         method: "POST",
         body: JSON.stringify(diameter.value),
-        headers: {"Content-Type": "application/json",}
+        headers: {"Content-Type": "application/json", ...csrfHeaders()}
     })
-        .then(res => res.json())
+        .then(res => {
+            if (!res.ok) throw new Error(`Plotter request failed: ${res.status}`);
+            return res.json();
+        })
         .then(plotterCirclesBeforeResultAfter => {
             if (plotterCirclesBeforeResultAfter.result !== null) {
                 for (let key in plotterCirclesBeforeResultAfter.result) {
@@ -160,16 +173,19 @@ btnAdd.addEventListener('click', function (e) {
                 fetch("/api/plotterCircles", {
                     method: "PUT",
                     body: JSON.stringify(plotterCircles),
-                    headers: {"Content-Type": "application/json",}
+                    headers: {"Content-Type": "application/json", ...csrfHeaders()}
                 })
                     .then(res =>{
+                        if (!res.ok) throw new Error(`Plotter update failed: ${res.status}`);
                         if (res.ok) {
                             removeTbody()
                             table.classList.add("hidden")
                         }
                     })
+                    .catch(error => console.error(error));
             })
         })
+        .catch(error => console.error(error));
 
 
 

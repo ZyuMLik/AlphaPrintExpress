@@ -1,5 +1,11 @@
 "use strict"
 
+function csrfHeaders() {
+    const token = document.querySelector('meta[name="_csrf"]')?.content;
+    const header = document.querySelector('meta[name="_csrf_header"]')?.content;
+    return token && header ? {[header]: token} : {};
+}
+
 // Работа с бумагой по клику по позиции
 
 const table = document.querySelector(".table");
@@ -86,9 +92,10 @@ btnPaperSave.addEventListener("click", (e) => {
         , {
             method: "PUT",
             body: JSON.stringify(paperForEditing),
-            headers: {"Content-Type": "application/json",}
+            headers: {"Content-Type": "application/json", ...csrfHeaders()}
         })
         .then(res => {
+            if (!res.ok) throw new Error(`Paper update failed: ${res.status}`);
             if (res.ok) {
                 // const paperRow = document.getElementById(paperForEditing.id)
                 // paperRow.remove();
@@ -123,6 +130,7 @@ btnPaperSave.addEventListener("click", (e) => {
 
             }
         })
+        .catch(error => console.error(error));
 })
 
 document.addEventListener("keydown", e => {

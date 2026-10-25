@@ -1,5 +1,11 @@
 "use strict";
 
+function csrfHeaders() {
+    const token = document.querySelector('meta[name="_csrf"]')?.content;
+    const header = document.querySelector('meta[name="_csrf_header"]')?.content;
+    return token && header ? {[header]: token} : {};
+}
+
 const cuttingResult = document.querySelector(".cutting-result");
 const priceResult = document.querySelector(".price-result");
 const btnResult = document.getElementById("result");
@@ -69,9 +75,12 @@ btnResult.addEventListener('click', function (e) {
     fetch("api/calculatorPricesResult", {
         method: "POST",
         body: JSON.stringify(calculator),
-        headers: {"Content-Type": "application/json",}
+        headers: {"Content-Type": "application/json", ...csrfHeaders()}
     })
-        .then(res => res.json())
+        .then(res => {
+            if (!res.ok) throw new Error(`Calculator request failed: ${res.status}`);
+            return res.json();
+        })
         .then(calculatorPricesResult => {
             const priceResultHTML = `
                 <p>На листе ${widthPaper.value}х${heightPaper.value} мм помещается ${calculatorPricesResult.cuttingResult} шт <br>
@@ -97,6 +106,7 @@ btnResult.addEventListener('click', function (e) {
             if (density.value !== calculatorPricesResult.density) density.value = calculatorPricesResult.density;
             if (microns.value !== calculatorPricesResult.microns) microns.value = calculatorPricesResult.microns;
         })
+        .catch(error => console.error(error));
 })
 
 
