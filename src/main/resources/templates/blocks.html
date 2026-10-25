@@ -60,7 +60,11 @@
                 <div sec:authorize="isAuthenticated()" class="dropdown text-end">
                     <a  sec:authentication="name" class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"/>
                     <ul class="dropdown-menu">
-                    <li><a class="dropdown-item" href="/logout">Выйти</a></li>
+                    <li>
+                        <form th:action="@{/logout}" method="post" class="m-0">
+                            <button type="submit" class="dropdown-item">Выйти</button>
+                        </form>
+                    </li>
                     </ul>
 
                 </div>
