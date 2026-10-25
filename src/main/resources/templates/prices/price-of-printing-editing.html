@@ -16,7 +16,7 @@
 <div class="container ">
 
 
-    <form th:action="@{priceOfPrintingEditingSave}" th:object="${priceOfPrinting}" class="row g-1 align-items-centert col-6">
+    <form th:action="@{priceOfPrintingEditingSave}" th:object="${priceOfPrinting}" method="post" class="row g-1 align-items-centert col-6">
 
         <h2 th:utext="'Изменение цен ' + *{chroma}"></h2>
         <input type="hidden" name="chroma" th:value="*{chroma}" >

@@ -16,7 +16,7 @@
 <div class="container ">
 
 
-  <form th:action="@{paperPricesEditingSave}" th:object="${paperPrices}" class="row g-1 align-items-centert col-8">
+  <form th:action="@{paperPricesEditingSave}" th:object="${paperPrices}" method="post" class="row g-1 align-items-centert col-8">
 
     <h2 th:if="${paperPrices.name != null}" th:utext="${title} + *{name}"></h2>
     <h2 th:if="${paperPrices.name == null}" th:utext="${title}"></h2>

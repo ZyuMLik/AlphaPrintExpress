@@ -9,6 +9,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
@@ -66,7 +67,7 @@ public class PricesController {
         return "prices/price-of-printing-editing";
     }
 
-    @RequestMapping("/priceOfPrintingEditingSave")
+    @PostMapping("/priceOfPrintingEditingSave")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public String priceOfPrintingEditingSave(@Valid @ModelAttribute("priceOfPrinting") PriceOfPrinting priceOfPrinting,
                                              BindingResult bindingResult, Model model) {
@@ -97,7 +98,7 @@ public class PricesController {
         return "prices/paper-prices-editing";
     }
 
-    @RequestMapping("/paperPricesEditingSave")
+    @PostMapping("/paperPricesEditingSave")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public String paperPricesEditingSave(@Valid @ModelAttribute("paperPrices") PaperPrices paperPrices,
                                              BindingResult bindingResult, Model model) {
@@ -128,7 +129,7 @@ public class PricesController {
         return "prices/prices-for-envelopes-editing";
     }
 
-    @RequestMapping("/pricesForEnvelopesSave")
+    @PostMapping("/pricesForEnvelopesSave")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public String pricesForEnvelopesSave(@Valid @ModelAttribute("pricesForEnvelopes") PricesForEnvelopes pricesForEnvelopes,
                                          BindingResult bindingResult, Model model) {
@@ -158,7 +159,7 @@ public class PricesController {
         return "prices/price-of-lamination-editing";
     }
 
-    @RequestMapping("/priceOfLaminationSave")
+    @PostMapping("/priceOfLaminationSave")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public String priceOfLaminationSave(@Valid @ModelAttribute("priceOfLamination") PriceOfLamination priceOfLamination,
                                          BindingResult bindingResult, Model model) {
@@ -190,7 +191,7 @@ public class PricesController {
         return "prices/post-printing-processing-prices-editing";
     }
 
-    @RequestMapping("/postPrintingProcessingPricesEditingSave")
+    @PostMapping("/postPrintingProcessingPricesEditingSave")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public String postPrintingProcessingPricesEditingSave(@Valid @ModelAttribute("postPrintingProcessingPrices") PostPrintingProcessing postPrintingProcessing,
                                          BindingResult bindingResult, Model model) {
