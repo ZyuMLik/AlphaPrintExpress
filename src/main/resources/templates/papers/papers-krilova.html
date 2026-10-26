@@ -2,7 +2,7 @@
 <html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.w3.org/1999/xhtml" >
 <head>
     <meta charset="UTF-8">
-    <span th:insert="~{blocks :: bootstrap}"/>
+    <th:block th:replace="~{blocks :: bootstrap}"></th:block>
     <link href="/css/css.css" rel="stylesheet" type="text/css">
     <script defer src="/js/papersSort.js"></script>
     <script sec:authorize="hasRole('ROLE_ADMIN')" defer src="/js/papersEditing.js"></script>

@@ -12,7 +12,6 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configuration.WebSecurityConfiguration;
 import org.springframework.security.config.annotation.web.configurers.AbstractAuthenticationFilterConfigurer;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.RememberMeConfigurer;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -43,13 +42,14 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        return http.csrf(AbstractHttpConfigurer::disable)
+        return http.csrf(Customizer.withDefaults())
                 .authorizeHttpRequests(auth -> auth.requestMatchers("/**").permitAll()
                         .requestMatchers("/").authenticated())
                 .formLogin(AbstractAuthenticationFilterConfigurer::permitAll)
                 .rememberMe((remember) -> remember
                         .rememberMeServices(rememberMeServices(userDetailsService()))
                 )
+                .logout(logout -> logout.logoutSuccessUrl("/"))
                 .build();
     }
 
