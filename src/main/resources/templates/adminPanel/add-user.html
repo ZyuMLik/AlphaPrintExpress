@@ -25,14 +25,14 @@
             <input name="name" th:value="*{name}" class="form-control" id="floatingName" placeholder="Логин" />
             <label for="floatingName">Логин</label>
             <p th:errors="*{name}" class="text-danger"/>
-            <p th:if="${!usernameError.isEmpty()}" th:text="${usernameError}" class="text-danger"/>
+            <p th:if="${usernameError != null and !usernameError.isEmpty()}" th:text="${usernameError}" class="text-danger"/>
 
         </div>
 
         <div class="w-100"></div>
 
         <div class="form-floating col-auto">
-            <input name="password" th:value="*{password}"  type="password" class="form-control" id="floatingPass" placeholder="Пароль" />
+            <input name="password" type="password" class="form-control" id="floatingPass" placeholder="Пароль" />
             <label for="floatingPass">Пароль</label>
             <p th:errors="*{password}" class="text-danger"/>
         </div>

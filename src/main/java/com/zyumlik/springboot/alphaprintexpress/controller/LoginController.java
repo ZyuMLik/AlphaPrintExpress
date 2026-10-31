@@ -1,6 +1,7 @@
 package com.zyumlik.springboot.alphaprintexpress.controller;
 
 import com.zyumlik.springboot.alphaprintexpress.model.MyUser;
+import com.zyumlik.springboot.alphaprintexpress.dto.RegistrationRequest;
 import com.zyumlik.springboot.alphaprintexpress.repository.UserRepository;
 import com.zyumlik.springboot.alphaprintexpress.service.LoginService;
 import jakarta.validation.Valid;
@@ -24,19 +25,23 @@ public class LoginController {
 
     @RequestMapping("/addUser")
     public String addUser (Model model) {
-        MyUser user = new MyUser();
-        model.addAttribute("user", user);
+        model.addAttribute("user", new RegistrationRequest());
         model.addAttribute("usernameError", "");
 //        loginService.addUser(user);
         return "adminPanel/add-user";
     }
     @PostMapping("/saveUser")
-    public String saveUser (@Valid @ModelAttribute("user") MyUser user, BindingResult bindingResult, Model model) {
+    public String saveUser (@Valid @ModelAttribute("user") RegistrationRequest registrationRequest,
+                            BindingResult bindingResult, Model model) {
         if (bindingResult.hasErrors()) return "adminPanel/add-user";
-        if (userRepository.findByName(user.getName()).isPresent()) {
+        if (userRepository.findByName(registrationRequest.getName()).isPresent()) {
             model.addAttribute("usernameError", "Пользователь с таким именем уже существует");
             return "adminPanel/add-user";
         }
+
+        MyUser user = new MyUser();
+        user.setName(registrationRequest.getName());
+        user.setPassword(registrationRequest.getPassword());
         user.setRoles("ROLE_USER");
         loginService.addUser(user);
         return "redirect:/";
