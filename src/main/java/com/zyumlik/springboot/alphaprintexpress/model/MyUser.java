@@ -10,6 +10,7 @@ import org.hibernate.validator.constraints.UniqueElements;
 @Data
 @Entity
 @Table(name = "users")
+@org.hibernate.annotations.DynamicUpdate
 public class MyUser {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -19,6 +20,7 @@ public class MyUser {
     private String name;
 
     @NotEmpty(message = "Это обязательное поле!")
+    @lombok.ToString.Exclude
     private String password;
 
     private String roles;

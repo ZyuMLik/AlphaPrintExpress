@@ -87,7 +87,7 @@ class AdminUserRenderingTest {
         user.setName(name);
         user.setPassword("test-only-placeholder");
         user.setRoles("ROLE_USER");
-        when(repository.getReferenceById(42L)).thenReturn(user);
+        when(repository.findById(42L)).thenReturn(java.util.Optional.of(user));
         when(repository.findAll()).thenReturn(List.of(user));
 
         String editing = mvc.perform(get("/userEditing").param("userID", "42"))

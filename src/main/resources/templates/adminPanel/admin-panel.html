@@ -22,7 +22,7 @@
         </tr>
         <tr th:each="user : ${userList}">
             <td th:text="${user.name}"/>
-            <td th:text="${user.getRoles()}"/>
+            <td th:text="${user.rolesText}"/>
             <form th:action="@{userEditing}" >
                 <td>
                     <button type="submit" th:name="userID" th:value="${user.id}" class="btn btn-secondary btn-sm">Изменить</button>
