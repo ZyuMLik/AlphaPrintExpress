@@ -14,7 +14,6 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -84,7 +83,7 @@ class SecurityMvcTests {
     }
 
     @Test
-    @WithMockUser(username = "test-user", authorities = "ROLE_USER")
+    @WithAccount(username = "test-user", authorities = "ROLE_USER")
     void authenticatedLogoutWithCsrfRedirectsToRoot() throws Exception {
         mockMvc.perform(post("/logout").with(csrf()))
                 .andExpect(status().isFound())
@@ -92,7 +91,7 @@ class SecurityMvcTests {
     }
 
     @Test
-    @WithMockUser(username = "ordinary-user", authorities = "ROLE_USER")
+    @WithAccount(username = "ordinary-user", authorities = "ROLE_USER")
     void ordinaryUserCannotModifyPapers() throws Exception {
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/papers")
                         .with(csrf())

@@ -16,7 +16,6 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -74,12 +73,12 @@ class UserEditingMvcTest {
     @ValueSource(strings = {"USER", "MANAGER", "ADMIN"})
     void nonSuperAdminsCannotReadOrWrite(String role) throws Exception {
         for (String path : List.of("/adminPanel", "/userEditing?userID=42")) {
-            mvc.perform(get(path).with(user("actor").roles(role))).andExpect(status().isForbidden());
+            mvc.perform(get(path).with(TestAccounts.login(repository, role))).andExpect(status().isForbidden());
         }
-        mvc.perform(edit().with(user("actor").roles(role)).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(edit().with(TestAccounts.login(repository, role)).with(csrf())).andExpect(status().isForbidden());
         mvc.perform(post("/deleteUser").param("userID", "42")
-                .with(user("actor").roles(role)).with(csrf())).andExpect(status().isForbidden());
-        verifyNoInteractions(repository, service);
+                .with(TestAccounts.login(repository, role)).with(csrf())).andExpect(status().isForbidden());
+        verifyNoInteractions(service);
     }
 
     @Test
@@ -89,22 +88,22 @@ class UserEditingMvcTest {
         mvc.perform(edit().with(csrf())).andExpect(status().is3xxRedirection());
         mvc.perform(post("/deleteUser").param("userID", "42").with(csrf()))
                 .andExpect(status().is3xxRedirection());
-        verifyNoInteractions(repository, service);
+        verifyNoInteractions(service);
     }
 
     @Test
-    @WithMockUser(roles = "SUPER_ADMIN")
+    @WithAccount(roles = "SUPER_ADMIN")
     void csrfIsRequiredForBothWrites() throws Exception {
         mvc.perform(edit()).andExpect(status().isForbidden());
         mvc.perform(edit().with(csrf().useInvalidToken())).andExpect(status().isForbidden());
         mvc.perform(post("/deleteUser").param("userID", "42")).andExpect(status().isForbidden());
         mvc.perform(post("/deleteUser").param("userID", "42").with(csrf().useInvalidToken()))
                 .andExpect(status().isForbidden());
-        verifyNoInteractions(repository, service);
+        verifyNoInteractions(service);
     }
 
     @Test
-    @WithMockUser(roles = "SUPER_ADMIN")
+    @WithAccount(roles = "SUPER_ADMIN")
     void viewsContainOnlySafeDtos() throws Exception {
         existing();
         noSecrets(mvc.perform(get("/userEditing").param("userID", "42"))
@@ -114,7 +113,7 @@ class UserEditingMvcTest {
     }
 
     @Test
-    @WithMockUser(roles = "SUPER_ADMIN")
+    @WithAccount(roles = "SUPER_ADMIN")
     void extraPasswordAndEntityIdCannotBeBound() throws Exception {
         existing();
         mvc.perform(edit().with(csrf()).param("id", "7").param("password", "injected-password")
@@ -131,7 +130,7 @@ class UserEditingMvcTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "ROLE_PRINTER", "ROLE_SENIOR_PRINTER", "ROLE_ROOT", "ROLE_ADMIN,ROLE_ROOT"})
-    @WithMockUser(roles = "SUPER_ADMIN")
+    @WithAccount(roles = "SUPER_ADMIN")
     void invalidRolesReturnSafeForm(String role) throws Exception {
         existing();
         noSecrets(mvc.perform(post("/saveEditUser").with(csrf()).param("userID", "42")
@@ -145,7 +144,7 @@ class UserEditingMvcTest {
     }
 
     @Test
-    @WithMockUser(roles = "SUPER_ADMIN")
+    @WithAccount(roles = "SUPER_ADMIN")
     void absentRolesReturnErrorWithoutAutomaticRole() throws Exception {
         existing();
         mvc.perform(post("/saveEditUser").with(csrf()).param("userID", "42").param("name", "name"))
@@ -155,7 +154,7 @@ class UserEditingMvcTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "   ", "bad\nname"})
-    @WithMockUser(roles = "SUPER_ADMIN")
+    @WithAccount(roles = "SUPER_ADMIN")
     void invalidNameReturnsSafeForm(String name) throws Exception {
         existing();
         noSecrets(mvc.perform(post("/saveEditUser").with(csrf()).param("userID", "42")
@@ -167,7 +166,7 @@ class UserEditingMvcTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"0", "-1", "2147483648", "invalid"})
-    @WithMockUser(roles = "SUPER_ADMIN")
+    @WithAccount(roles = "SUPER_ADMIN")
     void invalidTargetIsRejected(String id) throws Exception {
         mvc.perform(get("/userEditing").param("userID", id)).andExpect(status().isBadRequest());
         mvc.perform(post("/saveEditUser").with(csrf()).param("userID", id)
@@ -176,7 +175,7 @@ class UserEditingMvcTest {
     }
 
     @Test
-    @WithMockUser(roles = "SUPER_ADMIN")
+    @WithAccount(roles = "SUPER_ADMIN")
     void missingTargetIsNotCreated() throws Exception {
         mvc.perform(get("/userEditing").param("userID", "42")).andExpect(status().isNotFound());
         mvc.perform(edit().with(csrf())).andExpect(status().isNotFound());
@@ -184,7 +183,7 @@ class UserEditingMvcTest {
     }
 
     @Test
-    @WithMockUser(roles = "SUPER_ADMIN")
+    @WithAccount(roles = "SUPER_ADMIN")
     void occupiedNameIsDisplayedWithoutSecrets() throws Exception {
         existing();
         doThrow(new LoginService.UsernameConflictException()).when(service).editUser(eq(42L), any());
@@ -193,7 +192,7 @@ class UserEditingMvcTest {
     }
 
     @Test
-    @WithMockUser(roles = "SUPER_ADMIN")
+    @WithAccount(roles = "SUPER_ADMIN")
     void concurrentUniqueConflictIsConfirmedAfterRollback() throws Exception {
         existing();
         doThrow(new DataIntegrityViolationException("synthetic", new SQLException("synthetic", "23000", 1062)))
@@ -206,7 +205,7 @@ class UserEditingMvcTest {
 
     @ParameterizedTest
     @ValueSource(ints = {1048, 1406, 1062})
-    @WithMockUser(roles = "SUPER_ADMIN")
+    @WithAccount(roles = "SUPER_ADMIN")
     void unrelatedIntegrityErrorsAreNotLoginConflicts(int code) throws Exception {
         existing();
         doThrow(new DataIntegrityViolationException("synthetic", new SQLException("synthetic", "23000", code)))
@@ -216,9 +215,9 @@ class UserEditingMvcTest {
     }
 
     @Test
-    @WithMockUser(roles = "SUPER_ADMIN")
+    @WithAccount(roles = "SUPER_ADMIN")
     void existingDeleteOperationRemainsAvailable() throws Exception {
         mvc.perform(post("/deleteUser").param("userID", "42").with(csrf())).andExpect(redirectedUrl("/adminPanel"));
-        verify(repository).deleteById(42L);
+        verify(service).deleteUser(42L);
     }
 }

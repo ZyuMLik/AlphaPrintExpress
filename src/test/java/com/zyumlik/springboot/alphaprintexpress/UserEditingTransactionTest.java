@@ -19,7 +19,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -52,6 +51,7 @@ class UserEditingTransactionTest {
     @Autowired LoginService service;
     @MockBean UserRepository repository;
     @MockBean PasswordEncoder encoder;
+    @MockBean jakarta.persistence.EntityManager entityManager;
     // Exercises transaction advice without a DataSource or actual database.
     @MockBean PlatformTransactionManager transactions;
     MyUser target;
@@ -69,7 +69,7 @@ class UserEditingTransactionTest {
     }
 
     @Test
-    @WithMockUser(roles = "SUPER_ADMIN")
+    @WithAccount(roles = "SUPER_ADMIN")
     void successfulEditCommitsWithoutEncodingOrChangingPassword() throws Exception {
         String before = target.getPassword();
         mvc.perform(post("/saveEditUser").with(csrf()).param("userID", "42")
@@ -85,7 +85,7 @@ class UserEditingTransactionTest {
     }
 
     @Test
-    @WithMockUser(roles = "SUPER_ADMIN")
+    @WithAccount(roles = "SUPER_ADMIN")
     void databaseConflictRollsBackBeforeFreshNameCheck() throws Exception {
         MyUser competitor = new MyUser();
         competitor.setId(7);
@@ -110,7 +110,7 @@ class UserEditingTransactionTest {
     }
 
     @Test
-    @WithMockUser(roles = "SUPER_ADMIN")
+    @WithAccount(roles = "SUPER_ADMIN")
     void validationAlsoProtectsDirectServiceCalls() {
         UserEditRequest request = new UserEditRequest();
         request.setName("name");
@@ -120,7 +120,7 @@ class UserEditingTransactionTest {
     }
 
     @Test
-    @WithMockUser(roles = "USER")
+    @WithAccount(roles = "USER")
     void serviceAlsoRequiresSuperAdmin() {
         UserEditRequest request = new UserEditRequest();
         request.setName("name");

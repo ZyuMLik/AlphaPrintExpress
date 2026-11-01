@@ -7,32 +7,39 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.stream.Collectors;
 
 public class MyUserDetails implements UserDetails {
-    private MyUser user;
+    private final int accountId;
+    private final String username;
+    private final String password;
+    private final Collection<SimpleGrantedAuthority> authorities;
 
     public MyUserDetails(MyUser user){
-        this.user = user;
+        this.accountId = user.getId();
+        this.username = user.getName();
+        this.password = user.getPassword();
+        this.authorities = user.getRoles() == null ? java.util.List.of() :
+                Arrays.stream(user.getRoles().split(",")).filter(role -> !role.isEmpty())
+                        .map(SimpleGrantedAuthority::new).toList();
 
     }
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return Arrays.stream(user.getRoles().split(","))
-                .map(SimpleGrantedAuthority::new)
-                .collect(Collectors.toList());
+        return authorities;
     }
 
     @Override
     public String getPassword() {
-        return user.getPassword();
+        return password;
     }
 
     @Override
     public String getUsername() {
-        return user.getName();
+        return username;
     }
+
+    public int getAccountId() { return accountId; }
 
     @Override
     public boolean isAccountNonExpired() {

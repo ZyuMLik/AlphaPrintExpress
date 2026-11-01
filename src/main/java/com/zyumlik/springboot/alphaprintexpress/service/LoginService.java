@@ -20,10 +20,16 @@ public class LoginService {
 
     private UserRepository repository;
     private PasswordEncoder passwordEncoder;
+    private jakarta.persistence.EntityManager entityManager;
 
+    @Transactional
     public void addUser(MyUser user) {
-        user.setPassword(passwordEncoder.encode(user.getPassword()));
-        repository.save(user);
+        // Registration cannot merge an existing entity or assign privileged roles, even via service calls.
+        MyUser registration = new MyUser();
+        registration.setName(user.getName());
+        registration.setPassword(passwordEncoder.encode(user.getPassword()));
+        registration.setRoles("ROLE_USER");
+        repository.save(registration);
     }
 
     @Transactional
@@ -32,8 +38,10 @@ public class LoginService {
         if (userID <= 0 || userID > Integer.MAX_VALUE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Некорректный ID пользователя");
         }
-        MyUser user = repository.findForUpdate((int) userID)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Пользователь не найден"));
+        MyUser user = lockAuthorizedTarget(userID);
+        if (user.getId() == actorId() && !request.getRoles().contains("ROLE_SUPER_ADMIN")) {
+            throw new org.springframework.security.access.AccessDeniedException("Нельзя снять с себя ROLE_SUPER_ADMIN");
+        }
         if (repository.findByName(request.getName()).filter(other -> other.getId() != userID).isPresent()) {
             throw new UsernameConflictException();
         }
@@ -41,6 +49,50 @@ public class LoginService {
         user.setRoles(String.join(",", request.getRoles()));
         // Flush inside this transaction: a UNIQUE conflict rolls back the whole edit.
         repository.saveAndFlush(user);
+    }
+
+    @Transactional
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
+    public void deleteUser(long userID) {
+        MyUser user = lockAuthorizedTarget(userID);
+        if (user.getId() == actorId()) {
+            throw new org.springframework.security.access.AccessDeniedException("Нельзя удалить собственную учётную запись");
+        }
+        repository.delete(user);
+        repository.flush();
+    }
+
+    private int actorId() {
+        var authentication = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof com.zyumlik.springboot.alphaprintexpress.config.MyUserDetails principal)
+                || principal.getAccountId() <= 0) {
+            throw new org.springframework.security.access.AccessDeniedException("Не удалось определить инициатора");
+        }
+        return principal.getAccountId();
+    }
+
+    private MyUser lockAuthorizedTarget(long targetID) {
+        if (targetID <= 0 || targetID > Integer.MAX_VALUE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Некорректный ID пользователя");
+        }
+        int actorID = actorId();
+        // All user mutations acquire these locks in the same order. Locking reads see current
+        // committed state in InnoDB even under REPEATABLE READ. A surviving SUPER_ADMIN actor
+        // remains locked until commit; therefore no successful mutation can remove the last one.
+        var first = repository.findForUpdate(Math.min(actorID, (int) targetID));
+        var second = actorID == targetID ? first : repository.findForUpdate(Math.max(actorID, (int) targetID));
+        // OSIV may already have loaded these entities before this transaction. A locking query
+        // alone does not refresh the first-level cache. Refresh only after acquiring ordered locks.
+        first.ifPresent(user -> entityManager.refresh(user, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE));
+        if (actorID != targetID) second.ifPresent(user -> entityManager.refresh(user, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE));
+        var actor = actorID <= targetID ? first : second;
+        var target = actorID <= targetID ? second : first;
+        if (actor.isEmpty() || actor.get().getRoles() == null
+                || !java.util.Arrays.asList(actor.get().getRoles().split(",")).contains("ROLE_SUPER_ADMIN")) {
+            throw new org.springframework.security.access.AccessDeniedException("Полномочия инициатора отозваны");
+        }
+        return target.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Пользователь не найден"));
     }
 
     public static class UsernameConflictException extends RuntimeException {

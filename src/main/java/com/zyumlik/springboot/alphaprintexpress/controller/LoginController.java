@@ -127,7 +127,7 @@ public class LoginController {
     @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
     public String deleteUser (@RequestParam("userID") long id) {
 
-        userRepository.deleteById(id);
+        loginService.deleteUser(id);
         return "redirect:/adminPanel";
 
     }

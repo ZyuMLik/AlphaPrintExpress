@@ -41,8 +41,13 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+            com.zyumlik.springboot.alphaprintexpress.repository.UserRepository repository) throws Exception {
         return http.csrf(Customizer.withDefaults())
+                .addFilterBefore(new AccountLookupFailureFilter(),
+                        org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter.class)
+                .addFilterAfter(new AccountStateFilter(repository, rememberMeKey),
+                        org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth.requestMatchers("/**").permitAll()
                         .requestMatchers("/").authenticated())
                 .formLogin(AbstractAuthenticationFilterConfigurer::permitAll)

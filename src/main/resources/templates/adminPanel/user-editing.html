@@ -13,6 +13,9 @@
 
 
         <h1 class="text-center text-danger">Редактирование пользователя</h1>
+        <p th:if="${#authentication.principal.accountId == user.id}" class="text-info">
+            Это ваша учётная запись. Логин можно изменить; удалить себя или снять ROLE_SUPER_ADMIN нельзя.
+        </p>
 
         <br>
         <br>
@@ -51,7 +54,8 @@
             </div>
             <div class="form-check">
                 <input th:if="*{!roles.contains('ROLE_SUPER_ADMIN')}" class="form-check-input" type="checkbox" name="roles" value="ROLE_SUPER_ADMIN" id="superAdmin">
-                <input th:if="*{roles.contains('ROLE_SUPER_ADMIN')}" class="form-check-input" type="checkbox" name="roles" value="ROLE_SUPER_ADMIN" id="superAdmin" checked>
+                <input th:if="*{roles.contains('ROLE_SUPER_ADMIN')}" th:disabled="${#authentication.principal.accountId == user.id}" class="form-check-input" type="checkbox" name="roles" value="ROLE_SUPER_ADMIN" id="superAdmin" checked>
+                <input th:if="${#authentication.principal.accountId == user.id}" type="hidden" name="roles" value="ROLE_SUPER_ADMIN">
                 <label class="form-check-label" for="superAdmin">
                     Старший администратор
                 </label>
@@ -63,7 +67,7 @@
 
         <br><br><br>
 
-        <form th:action="@{deleteUser}" th:object="${user}" method="post">
+        <form th:if="${#authentication.principal.accountId != user.id}" th:action="@{deleteUser}" th:object="${user}" method="post">
 
             <!-- Button trigger modal -->
             <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteUser">

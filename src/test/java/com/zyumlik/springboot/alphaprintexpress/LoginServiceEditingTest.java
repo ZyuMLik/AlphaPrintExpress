@@ -26,7 +26,12 @@ class LoginServiceEditingTest {
     void setup() {
         repository = mock(UserRepository.class);
         encoder = mock(PasswordEncoder.class);
-        service = new LoginService(repository, encoder);
+        service = new LoginService(repository, encoder, mock(jakarta.persistence.EntityManager.class));
+        MyUser actor = TestAccounts.account(1, "actor", "ROLE_SUPER_ADMIN");
+        var principal = new com.zyumlik.springboot.alphaprintexpress.config.MyUserDetails(actor);
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
+        when(repository.findForUpdate(1)).thenReturn(Optional.of(actor));
         target = new MyUser();
         target.setId(42);
         target.setName("old-name");
@@ -34,6 +39,9 @@ class LoginServiceEditingTest {
         target.setPassword("synthetic-preserved-hash");
         when(repository.findForUpdate(42)).thenReturn(Optional.of(target));
     }
+
+    @org.junit.jupiter.api.AfterEach
+    void clearContext() { org.springframework.security.core.context.SecurityContextHolder.clearContext(); }
 
     private UserEditRequest request(String name, String role) {
         UserEditRequest request = new UserEditRequest();

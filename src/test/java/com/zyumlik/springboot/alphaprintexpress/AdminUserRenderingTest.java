@@ -11,7 +11,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
-import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import java.nio.charset.StandardCharsets;
@@ -36,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "APE_REMEMBER_ME_KEY=test-only-xss-key",
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration"
 })
-@WithMockUser(authorities = "ROLE_SUPER_ADMIN")
+@WithAccount(authorities = "ROLE_SUPER_ADMIN")
 class AdminUserRenderingTest {
     @Autowired MockMvc mvc;
     @MockBean UserRepository repository;
