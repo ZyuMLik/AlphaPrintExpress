@@ -232,8 +232,8 @@
             <th sec:authorize="hasRole('ROLE_ADMIN')"></th>
         </tr>
         <tr class="laminations" th:each="priceOfLaminations : ${allPriceOfLaminations}">
-            <td th:utext="${priceOfLaminations.name}"/>
-            <td th:utext="'<b>' + ${priceOfLaminations.microns} + '</b>'"/>
+            <td th:text="${priceOfLaminations.name}"></td>
+            <td><b th:text="${priceOfLaminations.microns}"></b></td>
             <td th:text="${priceOfLaminations.circulationUpTo1}"/>
             <td th:text="${priceOfLaminations.circulationUpTo10}"/>
             <td th:text="${priceOfLaminations.circulationUpTo25}"/>
@@ -271,8 +271,8 @@
 <!--            <th sec:authorize="hasRole('ROLE_ADMIN')"></th>-->
         </tr>
         <tr class="laminations-agency" th:each="priceOfLaminationAgency : ${allPriceOfLaminationsAgency}">
-            <td th:utext="${priceOfLaminationAgency.name}"/>
-            <td th:utext="'<b>' + ${priceOfLaminationAgency.microns} + '</b>'"/>
+            <td th:text="${priceOfLaminationAgency.name}"></td>
+            <td><b th:text="${priceOfLaminationAgency.microns}"></b></td>
             <td th:text="${priceOfLaminationAgency.circulationUpTo1}"/>
             <td th:text="${priceOfLaminationAgency.circulationUpTo10}"/>
             <td th:text="${priceOfLaminationAgency.circulationUpTo25}"/>
@@ -305,7 +305,7 @@
                     <th sec:authorize="hasRole('ROLE_ADMIN')"></th>
                 </tr>
                 <tr th:each="postPrintingProcessings : ${allPostPrintingProcessingsLeft}">
-                    <td class="text-start" th:utext="'<b>' + ${postPrintingProcessings.name} + '</b>, ' + ${postPrintingProcessings.serviceType}"/>
+                    <td class="text-start"><b th:text="${postPrintingProcessings.name}"></b>, <span th:text="${postPrintingProcessings.serviceType}"></span></td>
                     <td th:text="${postPrintingProcessings.price}"/>
                     <form th:action="@{postPrintingProcessingPricesEditing}" sec:authorize="hasRole('ROLE_ADMIN')">
                         <td>
@@ -323,7 +323,7 @@
                     <th sec:authorize="hasRole('ROLE_ADMIN')"></th>
                 </tr>
                 <tr th:each="postPrintingProcessings : ${allPostPrintingProcessingsRight}">
-                    <td class="text-start" th:utext="'<b>' + ${postPrintingProcessings.name} + '</b>, ' + ${postPrintingProcessings.serviceType}"/>
+                    <td class="text-start"><b th:text="${postPrintingProcessings.name}"></b>, <span th:text="${postPrintingProcessings.serviceType}"></span></td>
                     <td th:text="${postPrintingProcessings.price}"/>
                     <form th:action="@{postPrintingProcessingPricesEditing}" sec:authorize="hasRole('ROLE_ADMIN')">
                         <td>
