@@ -15,8 +15,8 @@
 <div class="container ">
     <form th:action="@{priceOfLaminationSave}" th:object="${priceOfLamination}" method="post" class="row g-1 align-items-centert col-8">
 
-        <h2 th:if="${priceOfLamination.name != null}" th:utext="${title} + *{name}"></h2>
-        <h2 th:if="${priceOfLamination.name == null}" th:utext="${title}"></h2>
+        <h2 th:if="${priceOfLamination.name != null}" th:text="${title} + *{name}"></h2>
+        <h2 th:if="${priceOfLamination.name == null}" th:text="${title}"></h2>
         <br>
 
         <div class="form-floating col-5" data-bs-theme="blue">

@@ -18,8 +18,8 @@
 
     <form th:action="@{postPrintingProcessingPricesEditingSave}" th:object="${postPrintingProcessingPrices}" method="post" class="row g-1 align-items-centert col-8">
 
-        <h2 th:if="${postPrintingProcessingPrices.name != null}" th:utext="${title} + *{name}"></h2>
-        <h2 th:if="${postPrintingProcessingPrices.name == null}" th:utext="${title}"></h2>
+        <h2 th:if="${postPrintingProcessingPrices.name != null}" th:text="${title} + *{name}"></h2>
+        <h2 th:if="${postPrintingProcessingPrices.name == null}" th:text="${title}"></h2>
         <br>
 
 
