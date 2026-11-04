@@ -82,27 +82,43 @@ btnResult.addEventListener('click', function (e) {
             return res.json();
         })
         .then(calculatorPricesResult => {
-            const priceResultHTML = `
-                <p>На листе ${widthPaper.value}х${heightPaper.value} мм помещается ${calculatorPricesResult.cuttingResult} шт <br>
-                Листов на тираж потребуется - ${parseInt(calculatorPricesResult.quantityOfSheets).toLocaleString('ru-RU')} л <br>
-                Стоимость тиража - ${calculatorPricesResult.price} руб <br>
-                Стоимость одного изделия - ${calculatorPricesResult.pricePerProduct} руб </p>
-            `;
-            const cuttingResultHTML = `<b>
-                ${widthProduct.value}х${heightProduct.value} мм, ${chroma.value}, ${namePaper.value} ${calculatorPricesResult.density} г, <br>
-                ${nameLamination.value === "Без ламинации" ? "": "ламинация " + nameLamination.value.toLowerCase() + " " + calculatorPricesResult.microns + "мкн, <br>" }
-                ${bendingQuantity.value > 0 ? bendingQuantity.value + " биг.," : ""}
-                ${foldingQuantity.value > 0 ? foldingQuantity.value + " фальц.," : ""}
-                ${perforationQuantity.value > 0 ? perforationQuantity.value + " перф.," : ""}
-                ${drillingQuantity.value > 0 ? drillingQuantity.value + " отвер.," : ""}
-                ${bendingQuantity.value > 0 || foldingQuantity.value > 0 || perforationQuantity.value > 0 || drillingQuantity.value > 0 ? "<br>" : ""}
-                ${postPrintingProcessing[1] != null ? postPrintingProcessing[1].toLowerCase() : ""}
-                ${postPrintingProcessing[2] != null ? ", " + postPrintingProcessing[2].toLowerCase() : ""}
-                ${postPrintingProcessing[0] != null ? (postPrintingProcessing.length > 1 ? ", " : "" )+ postPrintingProcessing[0].toLowerCase() : ""}
-                </b>
-            `;
-            priceResult.innerHTML = priceResultHTML;
-            cuttingResult.innerHTML = cuttingResultHTML;
+            const price = document.createElement("p");
+            price.append(
+                `На листе ${widthPaper.value}х${heightPaper.value} мм помещается ${calculatorPricesResult.cuttingResult} шт`,
+                document.createElement("br"),
+                `Листов на тираж потребуется - ${parseInt(calculatorPricesResult.quantityOfSheets).toLocaleString('ru-RU')} л`,
+                document.createElement("br"),
+                `Стоимость тиража - ${calculatorPricesResult.price} руб`,
+                document.createElement("br"),
+                `Стоимость одного изделия - ${calculatorPricesResult.pricePerProduct} руб`
+            );
+            const summary = document.createElement("b");
+            summary.append(
+                `${widthProduct.value}х${heightProduct.value} мм, ${chroma.value}, ${namePaper.value} ${calculatorPricesResult.density} г,`,
+                document.createElement("br")
+            );
+            if (nameLamination.value !== "Без ламинации") {
+                summary.append(
+                    `ламинация ${nameLamination.value.toLowerCase()} ${calculatorPricesResult.microns}мкн,`,
+                    document.createElement("br")
+                );
+            }
+            const quantities = [
+                [bendingQuantity.value, "биг."],
+                [foldingQuantity.value, "фальц."],
+                [perforationQuantity.value, "перф."],
+                [drillingQuantity.value, "отвер."]
+            ].filter(([value]) => value > 0).map(([value, label]) => `${value} ${label},`);
+            if (quantities.length) {
+                summary.append(quantities.join(" "), document.createElement("br"));
+            }
+            if (postPrintingProcessing.length) {
+                // Keep the existing display order: options after the first, then the first.
+                const ordered = [...postPrintingProcessing.slice(1), postPrintingProcessing[0]];
+                summary.append(ordered.map(option => option.toLowerCase()).join(", "));
+            }
+            priceResult.replaceChildren(price);
+            cuttingResult.replaceChildren(summary);
             if (density.value !== calculatorPricesResult.density) density.value = calculatorPricesResult.density;
             if (microns.value !== calculatorPricesResult.microns) microns.value = calculatorPricesResult.microns;
         })

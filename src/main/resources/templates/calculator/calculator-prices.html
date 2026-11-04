@@ -236,21 +236,24 @@
 
         <div class="row align-items-center col-12 col-lg-5 gy-1">
             <div class="price-result p-3">
-                <p th:if="${cuttingResult != null}"
-                   th:utext="'На листе ' + ${calculator.widthPaper} + 'х' + ${calculator.heightPaper} + ' мм помещается ' +
-                   ${cuttingResult} + ' шт <br>  Листов на тираж потребуется - ' + ${quantityOfSheets} + ' л <br> ' +
-                    'Стоимость тиража - ' + ${price} + ' руб<br>' +
-                    'Стоимость одного изделия - ' + ${pricePerProduct} + ' руб<br>'"></p>
+                <p th:if="${cuttingResult != null}">
+                    <span th:text="'На листе ' + ${calculator.widthPaper} + 'х' + ${calculator.heightPaper} + ' мм помещается ' + ${cuttingResult} + ' шт'"></span><br>
+                    <span th:text="'Листов на тираж потребуется - ' + ${quantityOfSheets} + ' л'"></span><br>
+                    <span th:text="'Стоимость тиража - ' + ${price} + ' руб'"></span><br>
+                    <span th:text="'Стоимость одного изделия - ' + ${pricePerProduct} + ' руб'"></span><br>
+                </p>
             </div>
             <div class="cutting-result p-3">
                 <div th:if="${cuttingResult != null}">
-                    <b th:utext="*{widthProduct} + 'х' + *{heightProduct} +' мм, ' + *{chroma} + ', ' + *{namePaper} + ' ' + *{density} + ' г,'" />
-                    <b th:if="*{!nameLamination.equals('Без ламинации')}" th:utext="'<br>ламинация ' + *{nameLamination.toLowerCase()} + ' ' + *{microns} + ' мкн,'"/>
+                    <b th:text="*{widthProduct} + 'х' + *{heightProduct} +' мм, ' + *{chroma} + ', ' + *{namePaper} + ' ' + *{density} + ' г,'"></b>
+                    <th:block th:if="*{!nameLamination.equals('Без ламинации')}">
+                        <br><b th:text="'ламинация ' + *{nameLamination.toLowerCase()} + ' ' + *{microns} + ' мкн,'"></b>
+                    </th:block>
                     <br>
-                    <b th:if="*{bendingQuantity > 0}" th:utext="*{bendingQuantity} + ' биг.,'"/>
-                    <b th:if="*{foldingQuantity > 0}" th:utext="*{foldingQuantity} + ' фальц.,'"/>
-                    <b th:if="*{perforationQuantity > 0}" th:utext="*{perforationQuantity} + ' перф.,'"/>
-                    <b th:if="*{drillingQuantity > 0}" th:utext="*{drillingQuantity} + ' отвер.,'"/>
+                    <b th:if="*{bendingQuantity > 0}" th:text="*{bendingQuantity} + ' биг.,'"></b>
+                    <b th:if="*{foldingQuantity > 0}" th:text="*{foldingQuantity} + ' фальц.,'"></b>
+                    <b th:if="*{perforationQuantity > 0}" th:text="*{perforationQuantity} + ' перф.,'"></b>
+                    <b th:if="*{drillingQuantity > 0}" th:text="*{drillingQuantity} + ' отвер.,'"></b>
                     <b th:if="*{postPrintingProcessing.contains('Скругление углов')}"> cкругление углов, </b>
                     <b th:if="*{postPrintingProcessing.contains('Вырубка отверстия на бейдж')}"> вырубка отверстия на бейдж, </b>
                     <b th:if="*{postPrintingProcessing.contains('Резка')}"> резка </b>
