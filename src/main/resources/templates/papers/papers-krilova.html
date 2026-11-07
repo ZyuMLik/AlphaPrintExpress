@@ -55,7 +55,7 @@
                     <input sec:authorize="hasRole('ROLE_ADMIN')" type="button" value="Добавить" onclick="window.location.href = 'addNewPaper'" />
                 </div>
 
-                <div class="col-auto btn btn-light paper-logs">
+                <div sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')" class="col-auto btn btn-light paper-logs">
                     История изменений в бумаге
                 </div>
 

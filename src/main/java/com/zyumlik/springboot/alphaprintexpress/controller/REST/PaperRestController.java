@@ -71,6 +71,7 @@ public class PaperRestController {
     }
 
     @GetMapping("/paperLogs")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')")
     public List<PaperLogs> getPaperLogs() {
         return paperLogsService.getAllPaperLogs();
     }

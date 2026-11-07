@@ -1,6 +1,9 @@
 const paperLogs = document.querySelector(".paper-logs");
 const paperTable = document.querySelector(".table-paper");
 
+if (!paperLogs || !paperTable) {
+    // The journal control is intentionally absent for users without read access.
+} else {
 paperLogs.addEventListener("click", () => {
     if (paperLogs.innerText === "История изменений в бумаге") {
         paperLogs.innerText = "Вернуться к бумаге";
@@ -20,7 +23,10 @@ paperLogs.addEventListener("click", () => {
             </div>
             `);
 
-        fetch("/api/paperLogs").then(res => res.json()).then(
+        fetch("/api/paperLogs").then(res => {
+            if (!res.ok) throw new Error(`Paper log request failed: ${res.status}`);
+            return res.json();
+        }).then(
             paperLogsList => {
                 const paperTableHeader = document.querySelector(".table-paper-logs-header");
                 paperLogsList.forEach(logRow => {
@@ -40,7 +46,12 @@ paperLogs.addEventListener("click", () => {
                     paperTableHeader.insertAdjacentElement("afterend", row);
                 });
             }
-        );
+        ).catch(error => {
+            document.querySelector(".table-paper-logs")?.remove();
+            paperLogs.innerText = "История изменений в бумаге";
+            paperTable.classList.remove("hidden");
+            console.error(error);
+        });
 
     }
     else {
@@ -51,6 +62,7 @@ paperLogs.addEventListener("click", () => {
     paperTable.classList.toggle("hidden");
 
 })
+}
 
 // Журнал исторически хранит переносы как literal "<br>". Преобразуем только
 // этот маркер, а весь остальной текст добавляем как текстовый узел.
