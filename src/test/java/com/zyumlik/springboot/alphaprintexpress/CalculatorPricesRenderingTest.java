@@ -1,10 +1,12 @@
 package com.zyumlik.springboot.alphaprintexpress;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.zyumlik.springboot.alphaprintexpress.config.MyUserDetails;
 import com.zyumlik.springboot.alphaprintexpress.config.SecurityConfig;
 import com.zyumlik.springboot.alphaprintexpress.controller.CalculatorController;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.CalculatorRestController;
 import com.zyumlik.springboot.alphaprintexpress.model.Calculator.Calculator;
+import com.zyumlik.springboot.alphaprintexpress.model.MyUser;
 import com.zyumlik.springboot.alphaprintexpress.model.PaperPrices;
 import com.zyumlik.springboot.alphaprintexpress.model.PostPrintingProcessing;
 import com.zyumlik.springboot.alphaprintexpress.model.PriceOfLamination;
@@ -32,11 +34,18 @@ import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -81,12 +90,14 @@ class CalculatorPricesRenderingTest {
         when(laminationPrices.getAllPrice()).thenReturn(List.of(lamination));
         when(printingPrices.getAllPrice()).thenReturn(List.of(new PriceOfPrinting(), new PriceOfPrinting()));
         when(processingPrices.getAllPrice()).thenReturn(
-                List.of("Биговка", "Фальцовка", "Перфорация", "Сверление").stream()
+                List.of("Резка", "Биговка", "Переплет скобой", "Фальцовка", "Перфорация", "Сверление").stream()
                         .map(name -> {
                             var row = new PostPrintingProcessing();
                             row.setName(name);
+                            row.setPrice(1);
                             return row;
                         }).toList());
+        when(plotterCirclesService.getAllPlotterCircles()).thenReturn(List.of());
     }
 
     @Test
@@ -132,6 +143,78 @@ class CalculatorPricesRenderingTest {
                 .andExpect(jsonPath("$.cuttingResult").value("2"));
     }
 
+    @Test
+    void allPublicCalculatorPagesSupportGetAndHead() throws Exception {
+        var cuttingResult = get("/calculatorCuttingResult")
+                .param("widthProduct", "55").param("heightProduct", "85")
+                .param("widthPaper", "324").param("heightPaper", "487")
+                .param("cutMarksDistance", "3").param("quantityOfProduct", "1");
+        mvc.perform(get("/calculatorCutting")).andExpect(status().isOk());
+        mvc.perform(head("/calculatorCutting")).andExpect(status().isOk());
+        mvc.perform(cuttingResult).andExpect(status().isOk());
+        mvc.perform(head("/calculatorCuttingResult").param("widthProduct", "55")
+                        .param("heightProduct", "85").param("widthPaper", "324")
+                        .param("heightPaper", "487").param("cutMarksDistance", "3")
+                        .param("quantityOfProduct", "1"))
+                .andExpect(status().isOk());
+        for (String path : List.of("/calculatorPrices", "/calculatorPricesResult",
+                "/calculatorPricesBrochures", "/calculatorPricesResultBrochures", "/plotterCircles")) {
+            mvc.perform(get(path)).andExpect(status().isOk());
+            mvc.perform(head(path)).andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void publicPlotterRestReadAndWriteKeepMethodAndCsrfBoundaries() throws Exception {
+        mvc.perform(get("/api/plotterCircles")).andExpect(status().isOk());
+        mvc.perform(head("/api/plotterCircles")).andExpect(status().isOk());
+        mvc.perform(get("/api/plotterCircles/1")).andExpect(status().isOk());
+        mvc.perform(head("/api/plotterCircles/1")).andExpect(status().isOk());
+        mvc.perform(post("/api/plotterCirclesDiameter").contentType(MediaType.APPLICATION_JSON).content("1"))
+                .andExpect(status().isForbidden());
+        MvcResult page = openCalculator();
+        CsrfToken token = csrfToken(page);
+        mvc.perform(post("/api/plotterCirclesDiameter").session(session(page))
+                        .header(token.getHeaderName(), token.getToken())
+                        .contentType(MediaType.APPLICATION_JSON).content("1"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void brochurePostRequiresCsrfAndAcceptsValidForm() throws Exception {
+        MvcResult page = mvc.perform(get("/calculatorPricesBrochures"))
+                .andExpect(status().isOk()).andReturn();
+        MockHttpSession session = session(page);
+        CsrfToken token = csrfToken(page);
+        mvc.perform(brochureForm().session(session)).andExpect(status().isForbidden());
+        mvc.perform(brochureForm().session(session).param(token.getParameterName(), "invalid"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(printingPrices, processingPrices);
+        mvc.perform(brochureForm().session(session).param(token.getParameterName(), token.getToken()))
+                .andExpect(status().isOk()).andExpect(view().name("calculator/calculator-prices-brochures"));
+        verify(printingPrices).getAllPrice();
+        verify(processingPrices).getAllPrice();
+    }
+
+    @Test
+    void plotterPutRequiresAdminAndCsrfAndCallsService() throws Exception {
+        mvc.perform(put("/api/plotterCircles").with(authenticated("ROLE_USER")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"diameter\":100}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/plotterCircles").with(authenticated("ROLE_ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"diameter\":100}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/plotterCircles").with(authenticated("ROLE_ADMIN")).with(csrf().useInvalidToken())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"diameter\":100}"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(plotterCirclesService);
+        mvc.perform(put("/api/plotterCircles").with(authenticated("ROLE_ADMIN")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"diameter\":100}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.diameter").value(100));
+        verify(plotterCirclesService).savePlotterCircles(
+                org.mockito.ArgumentMatchers.argThat(plotter -> plotter.getDiameter() == 100));
+    }
+
     private MvcResult openCalculator() throws Exception {
         return mvc.perform(get("/calculatorPrices"))
                 .andExpect(status().isOk()).andExpect(view().name("calculator/calculator-prices"))
@@ -145,6 +228,21 @@ class CalculatorPricesRenderingTest {
                 .param("quantityOfProduct", "4").param("chroma", CHROMA)
                 .param("namePaper", PAPER).param("density", "300").param("nameLamination", LAMINATION)
                 .param("microns", "32").param("postPrintingProcessing", "endList");
+    }
+
+    private static MockHttpServletRequestBuilder brochureForm() {
+        return post("/calculatorPricesResultBrochures")
+                .param("priceType", "general").param("widthProduct", "210")
+                .param("heightProduct", "297").param("quantityOfProduct", "2")
+                .param("methodOfAssembly", "Переплет скобой").param("sideOfAssembly", "longSide")
+                .param("chromaCover", "4+0").param("namePaperCover", PAPER).param("densityCover", "300")
+                .param("widthPaperCover", "324").param("heightPaperCover", "487")
+                .param("nameLaminationCover", "Без ламинации").param("micronsCover", "32")
+                .param("chromaBlock", "4+4").param("quantityPagesOfBlock", "4")
+                .param("namePaperBlock", PAPER).param("densityBlock", "300")
+                .param("widthPaperBlock", "324").param("heightPaperBlock", "487")
+                .param("nameLaminationBlock", "Без ламинации").param("micronsBlock", "32")
+                .param("postPrintingProcessing", "endList");
     }
 
     private MockHttpServletRequestBuilder api() throws Exception {
@@ -164,6 +262,12 @@ class CalculatorPricesRenderingTest {
         calculator.setPostPrintingProcessing(List.of());
         return post("/api/calculatorPricesResult").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsBytes(calculator));
+    }
+
+    private RequestPostProcessor authenticated(String role) {
+        MyUser account = TestAccounts.account(1, "calculator-actor", role);
+        when(userRepository.findById(1L)).thenReturn(java.util.Optional.of(account));
+        return user(new MyUserDetails(account));
     }
 
     private static CsrfToken csrfToken(MvcResult result) {

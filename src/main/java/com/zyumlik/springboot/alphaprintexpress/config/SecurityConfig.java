@@ -22,7 +22,13 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.RememberMeServices;
 import org.springframework.security.web.authentication.rememberme.TokenBasedRememberMeServices;
+import org.springframework.security.web.util.matcher.AndRequestMatcher;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.util.matcher.DispatcherTypeRequestMatcher;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpMethod;
+
+import jakarta.servlet.DispatcherType;
 
 @Configuration
 @EnableWebSecurity
@@ -48,13 +54,94 @@ public class SecurityConfig {
                         org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter.class)
                 .addFilterAfter(new AccountStateFilter(repository, rememberMeKey),
                         org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter.class)
-                .authorizeHttpRequests(auth -> auth.requestMatchers("/**").permitAll()
-                        .requestMatchers("/").authenticated())
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(new AndRequestMatcher(
+                                new DispatcherTypeRequestMatcher(DispatcherType.ERROR),
+                                new AntPathRequestMatcher("/error")))
+                        .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/error").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/error").permitAll()
+
+                        .requestMatchers(HttpMethod.GET,
+                                "/", "/papers", "/papersKrilova", "/papersMarksa", "/searchPapers",
+                                "/prices", "/calculatorCutting", "/calculatorCuttingResult",
+                                "/calculatorPrices", "/calculatorPricesResult",
+                                "/calculatorPricesBrochures", "/calculatorPricesResultBrochures",
+                                "/plotterCircles", "/aboutCompany", "/clicker",
+                                "/api/papers", "/api/papers/*",
+                                "/api/plotterCircles", "/api/plotterCircles/*",
+                                "/addUser")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.HEAD,
+                                "/", "/papers", "/papersKrilova", "/papersMarksa", "/searchPapers",
+                                "/prices", "/calculatorCutting", "/calculatorCuttingResult",
+                                "/calculatorPrices", "/calculatorPricesResult",
+                                "/calculatorPricesBrochures", "/calculatorPricesResultBrochures",
+                                "/plotterCircles", "/aboutCompany", "/clicker",
+                                "/api/papers", "/api/papers/*",
+                                "/api/plotterCircles", "/api/plotterCircles/*",
+                                "/addUser")
+                        .permitAll()
+
+                        .requestMatchers(HttpMethod.GET,
+                                "/favicon.ico", "/favicon/**", "/css/**", "/js/**", "/img/**", "/webjars/**")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.HEAD,
+                                "/favicon.ico", "/favicon/**", "/css/**", "/js/**", "/img/**", "/webjars/**")
+                        .permitAll()
+
+                        .requestMatchers(HttpMethod.POST,
+                                "/saveUser", "/calculatorPricesResult", "/calculatorPricesResultBrochures",
+                                "/api/calculatorPricesResult", "/api/plotterCirclesDiameter")
+                        .permitAll()
+
+                        .requestMatchers(HttpMethod.GET, "/login", "/logout").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/login", "/logout").permitAll()
+
+                        .requestMatchers(HttpMethod.GET,
+                                "/addNewPaper", "/addNewPaperMarksa",
+                                "/priceOfPrintingEditing", "/paperPricesEditing", "/addPaperPrices",
+                                "/pricesForEnvelopesEditing", "/addPricesForEnvelopes",
+                                "/priceOfLaminationEditing", "/addPriceOfLamination",
+                                "/postPrintingProcessingPricesEditing", "/addPostPrintingProcessingPrices")
+                        .hasAuthority("ROLE_ADMIN")
+                        .requestMatchers(HttpMethod.HEAD,
+                                "/addNewPaper", "/addNewPaperMarksa",
+                                "/priceOfPrintingEditing", "/paperPricesEditing", "/addPaperPrices",
+                                "/pricesForEnvelopesEditing", "/addPricesForEnvelopes",
+                                "/priceOfLaminationEditing", "/addPriceOfLamination",
+                                "/postPrintingProcessingPricesEditing", "/addPostPrintingProcessingPrices")
+                        .hasAuthority("ROLE_ADMIN")
+                        .requestMatchers(HttpMethod.POST,
+                                "/savePaper", "/priceOfPrintingEditingSave", "/paperPricesEditingSave",
+                                "/pricesForEnvelopesSave", "/priceOfLaminationSave",
+                                "/postPrintingProcessingPricesEditingSave")
+                        .hasAuthority("ROLE_ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/papers", "/api/plotterCircles")
+                        .hasAuthority("ROLE_ADMIN")
+
+                        .requestMatchers(HttpMethod.GET, "/adminPanel", "/userEditing", "/updatePaper")
+                        .hasAuthority("ROLE_SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.HEAD, "/adminPanel", "/userEditing", "/updatePaper")
+                        .hasAuthority("ROLE_SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/saveEditUser", "/deleteUser", "/deletePaper")
+                        .hasAuthority("ROLE_SUPER_ADMIN")
+
+                        .requestMatchers(HttpMethod.GET, "/api/paperLogs")
+                        .hasAnyAuthority("ROLE_ADMIN", "ROLE_SUPER_ADMIN")
+                        .requestMatchers(HttpMethod.HEAD, "/api/paperLogs")
+                        .hasAnyAuthority("ROLE_ADMIN", "ROLE_SUPER_ADMIN")
+
+                        .anyRequest().denyAll())
                 .formLogin(AbstractAuthenticationFilterConfigurer::permitAll)
                 .rememberMe((remember) -> remember
                         .rememberMeServices(rememberMeServices(userDetailsService()))
                 )
-                .logout(logout -> logout.logoutSuccessUrl("/"))
+                .logout(logout -> logout
+                        .logoutUrl("/logout")
+                        .logoutRequestMatcher(new AntPathRequestMatcher("/logout", HttpMethod.POST.name()))
+                        .logoutSuccessUrl("/")
+                        .permitAll())
                 .build();
     }
 

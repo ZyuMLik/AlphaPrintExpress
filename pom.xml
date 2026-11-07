@@ -150,9 +150,14 @@
                     <includes>
                         <include>**/AccountStateMvcTest.java</include>
                         <include>**/AdminUserRenderingTest.java</include>
+                        <include>**/CalculatorPricesRenderingTest.java</include>
                         <include>**/LoginControllerRegistrationTest.java</include>
                         <include>**/LoginServiceEditingTest.java</include>
+                        <include>**/PaperLogsAccessMvcTest.java</include>
+                        <include>**/PriceEditingRenderingTest.java</include>
+                        <include>**/PricesRenderingTest.java</include>
                         <include>**/SecurityMvcTests.java</include>
+                        <include>**/RouteAccessMvcTest.java</include>
                         <include>**/SuperAdminServiceTest.java</include>
                         <include>**/UserEditingMvcTest.java</include>
                         <include>**/UserEditingTransactionTest.java</include>

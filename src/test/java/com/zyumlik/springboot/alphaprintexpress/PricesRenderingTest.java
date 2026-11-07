@@ -26,6 +26,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -90,6 +91,7 @@ class PricesRenderingTest {
                 "<td class=\"text-start\"><b>Правая " + escaped + "</b>, <span>Тип B "
                         + escaped + "</span></td>")
                 .contains("<td>12.5</td>", "<td>27.5</td>");
+        mvc.perform(head("/prices")).andExpect(status().isOk());
     }
 
     private static PostPrintingProcessing processing(String name, String serviceType, double price) {

@@ -11,21 +11,30 @@ import com.zyumlik.springboot.alphaprintexpress.service.PaperLogsService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperService;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MvcResult;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 
 @WebMvcTest(controllers = {AboutCompany.class, LoginController.class, PaperRestController.class})
 @Import(SecurityConfig.class)
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @TestPropertySource(properties = {
         "APE_REMEMBER_ME_KEY=test-only-remember-me-key",
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration"
@@ -35,7 +44,6 @@ class SecurityMvcTests {
     @Autowired
     MockMvc mockMvc;
 
-    // SecurityConfig creates MyUserDetailService, whose repository is never called in these tests.
     @MockBean
     UserRepository userRepository;
 
@@ -50,6 +58,9 @@ class SecurityMvcTests {
 
     @MockBean
     OfficeService officeService;
+
+    @Autowired
+    PasswordEncoder passwordEncoder;
 
     @Test
     void publicGetPageIsAvailableWithoutAuthentication() throws Exception {
@@ -88,6 +99,79 @@ class SecurityMvcTests {
         mockMvc.perform(post("/logout").with(csrf()))
                 .andExpect(status().isFound())
                 .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void realLoginFlowRequiresCsrfAndSuccessfulPostCreatesSession() throws Exception {
+        var account = TestAccounts.account(1, "login-user", "ROLE_ADMIN");
+        account.setPassword(passwordEncoder.encode("synthetic-password"));
+        when(userRepository.findByName("login-user")).thenReturn(java.util.Optional.of(account));
+        when(userRepository.findById(1L)).thenReturn(java.util.Optional.of(account));
+        when(paperLogsService.getAllPaperLogs()).thenReturn(java.util.List.of());
+
+        mockMvc.perform(post("/login").param("username", "login-user")
+                        .param("password", "synthetic-password"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/login").with(csrf().useInvalidToken())
+                        .param("username", "login-user").param("password", "synthetic-password"))
+                .andExpect(status().isForbidden());
+        MvcResult login = mockMvc.perform(post("/login").with(csrf())
+                        .param("username", "login-user").param("password", "synthetic-password"))
+                .andExpect(status().isFound()).andExpect(redirectedUrl("/"))
+                .andReturn();
+        MockHttpSession session = (MockHttpSession) login.getRequest().getSession(false);
+        mockMvc.perform(get("/api/paperLogs").session(session))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void getAndHeadLogoutDoNotInvalidateAuthenticatedSession() throws Exception {
+        MockHttpSession session = authenticatedAdminSession();
+        mockMvc.perform(get("/logout").session(session))
+                .andExpect(status().isOk())
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString()
+                        .contains("method=\"post\" action=\"/logout\"")).isTrue());
+        assertThat(session.isInvalid()).isFalse();
+        mockMvc.perform(get("/api/paperLogs").session(session)).andExpect(status().isOk());
+
+        mockMvc.perform(head("/logout").session(session))
+                .andExpect(status().isForbidden());
+        assertThat(session.isInvalid()).isFalse();
+        mockMvc.perform(get("/api/paperLogs").session(session)).andExpect(status().isOk());
+    }
+
+    @Test
+    void onlyValidLogoutPostInvalidatesAuthenticatedSession() throws Exception {
+        MockHttpSession missingCsrfSession = authenticatedAdminSession();
+        mockMvc.perform(post("/logout").session(missingCsrfSession))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/paperLogs").session(missingCsrfSession))
+                .andExpect(status().isOk());
+
+        MockHttpSession invalidCsrfSession = authenticatedAdminSession();
+        mockMvc.perform(post("/logout").session(invalidCsrfSession).with(csrf().useInvalidToken()))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/paperLogs").session(invalidCsrfSession))
+                .andExpect(status().isOk());
+
+        MockHttpSession validCsrfSession = authenticatedAdminSession();
+        mockMvc.perform(post("/logout").session(validCsrfSession).with(csrf()))
+                .andExpect(status().isFound()).andExpect(redirectedUrl("/"));
+        assertThat(validCsrfSession.isInvalid()).isTrue();
+        mockMvc.perform(get("/api/paperLogs").session(validCsrfSession))
+                .andExpect(status().isFound()).andExpect(redirectedUrl("http://localhost/login"));
+    }
+
+    private MockHttpSession authenticatedAdminSession() throws Exception {
+        var account = TestAccounts.account(1, "session-admin", "ROLE_ADMIN");
+        account.setPassword(passwordEncoder.encode("synthetic-password"));
+        when(userRepository.findByName("session-admin")).thenReturn(java.util.Optional.of(account));
+        when(userRepository.findById(1L)).thenReturn(java.util.Optional.of(account));
+        when(paperLogsService.getAllPaperLogs()).thenReturn(java.util.List.of());
+        MvcResult login = mockMvc.perform(post("/login").with(csrf())
+                        .param("username", "session-admin").param("password", "synthetic-password"))
+                .andExpect(status().is3xxRedirection()).andReturn();
+        return (MockHttpSession) login.getRequest().getSession(false);
     }
 
     @Test

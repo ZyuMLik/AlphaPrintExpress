@@ -4,6 +4,7 @@ import com.zyumlik.springboot.alphaprintexpress.config.SecurityConfig;
 import com.zyumlik.springboot.alphaprintexpress.controller.PaperController;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperRestController;
 import com.zyumlik.springboot.alphaprintexpress.model.PaperLogs;
+import com.zyumlik.springboot.alphaprintexpress.model.Paper;
 import com.zyumlik.springboot.alphaprintexpress.model.Office;
 import com.zyumlik.springboot.alphaprintexpress.repository.UserRepository;
 import com.zyumlik.springboot.alphaprintexpress.service.OfficeService;
@@ -33,9 +34,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = {PaperRestController.class, PaperController.class}, properties = {
@@ -62,8 +70,11 @@ class PaperLogsAccessMvcTest {
         when(paperLogsService.getAllPaperLogs()).thenReturn(List.of(new PaperLogs()));
         when(paperService.getAllPapers()).thenReturn(List.of());
         var office = new Office();
-        office.setPaperList(List.of());
+        office.setId(1);
+        office.setPaperList(new java.util.ArrayList<>());
         when(officeService.getOffice(org.mockito.ArgumentMatchers.anyInt())).thenReturn(office);
+        when(paperLogsService.formationOfPaperLog(org.mockito.ArgumentMatchers.nullable(Paper.class),
+                org.mockito.ArgumentMatchers.nullable(Paper.class))).thenReturn(new PaperLogs());
     }
 
     static Stream<Arguments> deniedRoles() {
@@ -114,13 +125,102 @@ class PaperLogsAccessMvcTest {
     }
 
     static Stream<String> publicPaperPages() {
-        return Stream.of("/papers", "/papersKrilova", "/papersMarksa");
+        return Stream.of("/", "/papers", "/papersKrilova", "/papersMarksa");
     }
 
     @ParameterizedTest
     @MethodSource("publicPaperPages")
     void anonymousPaperPagesRemainPublic(String path) throws Exception {
         mvc.perform(get(path)).andExpect(status().isOk());
+        mvc.perform(head(path)).andExpect(status().isOk());
+    }
+
+    @Test
+    void publicSearchPageKeepsGetAndHeadAccess() throws Exception {
+        mvc.perform(get("/searchPapers").param("name", "paper").param("sort", "0"))
+                .andExpect(status().isOk());
+        mvc.perform(head("/searchPapers").param("name", "paper").param("sort", "0"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void paperAdministrationUsesSeparateAuthoritiesAndMethods() throws Exception {
+        mvc.perform(get("/addNewPaper").with(authenticated("ROLE_ADMIN")))
+                .andExpect(status().isOk());
+        mvc.perform(get("/addNewPaper").with(authenticated("ROLE_SUPER_ADMIN")))
+                .andExpect(status().isForbidden());
+        mvc.perform(savePaperForm().with(authenticated("ROLE_USER")).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(deletePaperForm().with(authenticated("ROLE_ADMIN")).with(csrf()))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(officeService, paperService, paperLogsService);
+
+        mvc.perform(savePaperForm().with(authenticated("ROLE_ADMIN")).with(csrf()))
+                .andExpect(redirectedUrl("/papersKrilova"));
+        verify(officeService).saveOffice(org.mockito.ArgumentMatchers.argThat(
+                office -> office.getId() == 1 && office.getPaperList().size() == 1
+                        && office.getPaperList().get(0).getSheets() == 2));
+
+        Office deleteOffice = new Office();
+        deleteOffice.setId(1);
+        deleteOffice.setPaperList(new java.util.ArrayList<>());
+        Paper existing = new Paper();
+        existing.setId(1);
+        existing.setOfficePaper(deleteOffice);
+        when(paperService.getPaper(1)).thenReturn(existing);
+        mvc.perform(deletePaperForm().with(authenticated("ROLE_SUPER_ADMIN")).with(csrf()))
+                .andExpect(redirectedUrl("/"));
+        verify(officeService).saveOffice(org.mockito.ArgumentMatchers.same(deleteOffice));
+        verify(paperService).deletePaper(1);
+    }
+
+    @Test
+    void paperFormsRequireCsrfEvenForAuthorizedRoles() throws Exception {
+        mvc.perform(savePaperForm().with(authenticated("ROLE_ADMIN"))).andExpect(status().isForbidden());
+        mvc.perform(savePaperForm().with(authenticated("ROLE_ADMIN")).with(csrf().useInvalidToken()))
+                .andExpect(status().isForbidden());
+        mvc.perform(deletePaperForm().with(authenticated("ROLE_SUPER_ADMIN"))).andExpect(status().isForbidden());
+        mvc.perform(deletePaperForm().with(authenticated("ROLE_SUPER_ADMIN")).with(csrf().useInvalidToken()))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(officeService, paperService, paperLogsService);
+    }
+
+    private static MockHttpServletRequestBuilder savePaperForm() {
+        return post("/savePaper").param("addSheets", "1").param("title", "Добавление")
+                .param("officeid", "1").param("cell", "A1").param("name", "Paper")
+                .param("density", "300").param("width", "324").param("height", "487").param("sheets", "1");
+    }
+
+    private static MockHttpServletRequestBuilder deletePaperForm() {
+        return post("/deletePaper").param("paperID", "1");
+    }
+
+    @Test
+    void adminCanUpdatePaperWithValidJsonAndCsrf() throws Exception {
+        Office office = new Office();
+        office.setId(1);
+        office.setPaperList(new java.util.ArrayList<>());
+        Paper existing = new Paper();
+        existing.setId(1);
+        existing.setCell("A1");
+        existing.setName("Old paper");
+        existing.setOfficePaper(office);
+        when(paperService.getPaper(1)).thenReturn(existing);
+        when(officeService.getOffice(1)).thenReturn(office);
+        when(paperLogsService.formationOfPaperLog(org.mockito.ArgumentMatchers.any(Paper.class),
+                org.mockito.ArgumentMatchers.any(Paper.class))).thenReturn(new PaperLogs());
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/papers")
+                        .with(authenticated("ROLE_ADMIN")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":1,\"cell\":\"A2\",\"name\":\"New paper\","
+                                + "\"density\":300,\"width\":324,\"height\":487,\"sheets\":2,"
+                                + "\"officePaper\":{\"id\":1}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("New paper")).andExpect(jsonPath("$.sheets").value(2));
+        verify(officeService).saveOffice(org.mockito.ArgumentMatchers.same(office));
+        verify(paperLogsService).formationOfPaperLog(org.mockito.ArgumentMatchers.any(Paper.class),
+                org.mockito.ArgumentMatchers.any(Paper.class));
     }
 
     private RequestPostProcessor authenticated(String... roles) {

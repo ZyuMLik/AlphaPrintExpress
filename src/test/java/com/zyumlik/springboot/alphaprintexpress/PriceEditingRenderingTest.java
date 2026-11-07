@@ -25,14 +25,17 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -88,6 +91,52 @@ class PriceEditingRenderingTest {
         assertSafeForm(html, form, form.title("Ошибка сохранения "));
         assertThat(html.contains(form.validationMessage())).as("Validation message is visible").isTrue();
         verifyNoInteractions(printingPrices, paperPrices, envelopePrices, laminationPrices, processingPrices);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("forms")
+    void validPriceSaveRequiresAdminAndCsrf(Form form) throws Exception {
+        mvc.perform(validSubmission(form)).andExpect(status().isForbidden());
+        mvc.perform(validSubmission(form).with(csrf().useInvalidToken())).andExpect(status().isForbidden());
+        mvc.perform(validSubmission(form).with(TestAccounts.login(userRepository, "USER")).with(csrf()))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(printingPrices, paperPrices, envelopePrices, laminationPrices, processingPrices);
+
+        mvc.perform(validSubmission(form).with(TestAccounts.login(userRepository, "ADMIN")).with(csrf()))
+                .andExpect(status().isFound()).andExpect(redirectedUrl("prices"));
+        PricesService<?> service = switch (form.save()) {
+            case "paperPricesEditingSave" -> paperPrices;
+            case "pricesForEnvelopesSave" -> envelopePrices;
+            case "priceOfLaminationSave" -> laminationPrices;
+            case "postPrintingProcessingPricesEditingSave" -> processingPrices;
+            case "priceOfPrintingEditingSave" -> printingPrices;
+            default -> throw new IllegalArgumentException(form.save());
+        };
+        verify(service).savePrice(org.mockito.ArgumentMatchers.any());
+    }
+
+    private static MockHttpServletRequestBuilder validSubmission(Form form) {
+        var request = post("/" + form.save()).param("id", "42").param(form.textField(), "Sample");
+        return switch (form.save()) {
+            case "paperPricesEditingSave" -> request.param("density", "300").param("format", "SRA3")
+                    .param("price", "10").param("priceAgency", "12");
+            case "pricesForEnvelopesSave" -> request.param("density", "80").param("format", "C5")
+                    .param("price", "10");
+            case "postPrintingProcessingPricesEditingSave" -> request.param("serviceType", "per sheet")
+                    .param("price", "10");
+            case "priceOfLaminationSave" -> circulationPrices(request.param("microns", "32"),
+                    1, 10, 25, 50, 100, 250, 500);
+            case "priceOfPrintingEditingSave" -> circulationPrices(request, 1, 5, 10, 20, 30, 50,
+                    100, 200, 300, 500, 1000);
+            default -> throw new IllegalArgumentException(form.save());
+        };
+    }
+
+    private static MockHttpServletRequestBuilder circulationPrices(MockHttpServletRequestBuilder request, int... limits) {
+        for (int limit : limits) {
+            request.param("circulationUpTo" + limit, "10");
+        }
+        return request;
     }
 
     private static void assertSafeForm(String html, Form form, String title) {
