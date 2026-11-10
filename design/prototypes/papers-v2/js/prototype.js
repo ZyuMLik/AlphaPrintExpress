@@ -82,20 +82,23 @@ menuToggle.addEventListener('click', () => {
 });
 
 const dialog = document.getElementById('dialog');
-const dialogTitle = document.getElementById('modTitle');
 const aboutContent = document.getElementById('aboutContent');
 const loginContent = document.getElementById('loginContent');
 
-function openDialog(isLogin) {
-    dialogTitle.textContent = isLogin ? 'Вход в Альфа Принт Экспресс' : '🐾 О Шакти';
+function openDialog(event) {
+    const opener = event.currentTarget;
+    const isLogin = opener.id === 'login';
+    dialog.setAttribute('aria-labelledby', isLogin ? 'loginTitle' : 'shaktiTitle');
     dialog.classList.toggle('login', isLogin);
     aboutContent.hidden = isLogin;
     loginContent.hidden = !isLogin;
+    opener.focus({preventScroll: true});
     dialog.showModal();
+    if (!isLogin) aboutContent.scrollTop = 0;
 }
 
-document.getElementById('about').addEventListener('click', () => openDialog(false));
-document.getElementById('login').addEventListener('click', () => openDialog(true));
+document.getElementById('about').addEventListener('click', openDialog);
+document.getElementById('login').addEventListener('click', openDialog);
 document.getElementById('close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', event => {
     if (event.target === dialog) dialog.close();

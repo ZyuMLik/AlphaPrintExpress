@@ -24,10 +24,12 @@
 </header>
 <h1 class="sect"><svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke-width="4" stroke-linejoin="round"><path d="m31 5 28 13-28 14L4 18 31 5Zm-27 24 27 14 28-14M4 41l27 15 28-15"/></svg>Бумага</h1>
 <section class="fact" aria-labelledby="factTitle">
-  <img class="shakti-image" src="assets/shakti-concept.png" width="353" height="244" alt="Временная иллюстрация кошки">
+  <img class="shakti-image" src="assets/shakti-professor.png" width="1122" height="1402" alt="Профессор Шакти в очках и белом халате">
   <div class="factsbody">
-    <h2 class="facts-title" id="factTitle"><span aria-hidden="true">🐾</span> Факт от Шакти</h2>
-    <p class="facts-text" id="factText">У кошек есть «третье веко» — мигательная перепонка, которая защищает глаза, увлажняет их и помогает прищуриваться, когда они дремлют.</p>
+    <div class="fact-copy">
+      <h2 class="facts-title" id="factTitle"><span aria-hidden="true">🐾</span> Факт от Шакти</h2>
+      <p class="facts-text" id="factText">У кошек есть «третье веко» — мигательная перепонка, которая защищает глаза, увлажняет их и помогает прищуриваться, когда они дремлют.</p>
+    </div>
     <div class="factfooter">
       <span id="factIndex">Мир животных · № 042</span>
       <button class="about" id="about" type="button" aria-haspopup="dialog">ⓘ Кто такая Шакти?</button>
@@ -72,18 +74,33 @@
 </div>
 <div class="notice">Дизайн-прототип: данные примеров вымышлены; поиск и переключение филиалов работают локально, сервер APE не подключён.</div>
 </div>
-<dialog class="modal" id="dialog" aria-labelledby="modTitle">
+<dialog class="modal" id="dialog" aria-labelledby="shaktiTitle">
   <div class="modal-content">
     <button class="close" id="close" type="button" aria-label="Закрыть" autofocus>✕</button>
-    <h2 id="modTitle">🐾 О Шакти</h2>
-    <div id="aboutContent">
-      <div class="mrow">
-        <img class="shakti-image" src="assets/shakti-concept.png" width="353" height="244" alt="Временная иллюстрация кошки">
-        <p><b>Шакти</b> — пушистый куратор и талисман APE.it. Участвует в работе над проектами, вдохновляет инженеров и следит за атмосферой в команде.</p>
+    <div class="shakti-scroll" id="aboutContent" role="region" aria-label="О Шакти" tabindex="0">
+      <div class="shakti-profile">
+        <figure class="shakti-figure">
+          <img class="shakti-image" src="assets/shakti-professor-full.png" width="1448" height="1086" alt="Профессор Шакти в лаборатории рядом с микроскопом и раскрытым блокнотом">
+          <figcaption>Шакти. Руководит процессами, не вставая с рабочего места.</figcaption>
+        </figure>
+        <div class="shakti-copy">
+          <p class="shakti-kicker">ЛАБОРАТОРИЯ APE.IT · ОТДЕЛ КОШАЧЬЕГО КОНТРОЛЯ</p>
+          <h2 id="shaktiTitle">Профессор Шакти</h2>
+          <p class="shakti-intro">Доктор мяукологических наук, главный инспектор качества и хранитель типографских секретов.</p>
+          <p>Шакти изучает бумагу, наблюдает за работой печатников и следит, чтобы в типографии всё было под контролем.</p>
+          <figure class="shakti-note">
+            <figcaption>Научное кредо</figcaption>
+            <blockquote>
+              <p>«Семь раз отмерь, один раз напечатай. А потом дай коту проверить!» <span aria-hidden="true">🐾</span></p>
+            </blockquote>
+          </figure>
+        </div>
       </div>
-      <div class="modnote">👑 Вдохновение • Качество • Забота • Уют</div>
     </div>
-    <p id="loginContent" hidden>Здесь будет модальное окно авторизации APE. Это только дизайн-прототип — вход в аккаунты отключён.</p>
+    <div id="loginContent" hidden>
+      <h2 id="loginTitle">Вход в Альфа Принт Экспресс</h2>
+      <p>Здесь будет модальное окно авторизации APE. Это только дизайн-прототип — вход в аккаунты отключён.</p>
+    </div>
   </div>
 </dialog>
 <script src="js/prototype.js" defer></script>
