@@ -1,0 +1,6 @@
+SET SESSION lock_wait_timeout = 15;
+
+ALTER TABLE papers
+    ADD COLUMN version BIGINT NOT NULL DEFAULT 0,
+    ALGORITHM=INPLACE,
+    LOCK=NONE;
