@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+<header class="pv2-nav" th:fragment="navigation">
+  <button class="pv2-menu-toggle" id="menuToggle" type="button" hidden aria-label="Меню" aria-controls="sectionLinks" aria-expanded="false">
+    <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span>Меню</span>
+  </button>
+  <nav class="pv2-links" id="sectionLinks" aria-label="Разделы">
+    <a class="pv2-navlink" th:href="@{/papers}" aria-current="page">
+      <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7 12 2Z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg> <span>Бумага</span>
+    </a>
+    <a class="pv2-navlink" th:href="@{/prices}">
+      <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 10h18"/></svg> <span>Прайсы</span>
+    </a>
+    <details class="pv2-nav-dropdown">
+      <summary class="pv2-navlink">
+        <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M7 6h10M8 11h2m4 0h2M8 15h2m4 0h2M8 19h2m4 0h2"/></svg> <span>Калькуляторы</span> <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+      </summary>
+      <ul class="pv2-nav-panel">
+        <li><a th:href="@{/calculatorCutting}">Калькулятор резки</a></li>
+        <li><a th:href="@{/plotterCircles}">Калькулятор резки плоттером</a></li>
+        <li><a th:href="@{/calculatorPrices}">Калькулятор цен</a></li>
+        <li><a th:href="@{/calculatorPricesBrochures}">Калькулятор цен на брошюры</a></li>
+      </ul>
+    </details>
+    <a class="pv2-navlink" th:href="@{/aboutCompany}">
+      <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7h.01"/></svg> <span>О компании</span>
+    </a>
+  </nav>
+  <div class="pv2-navright">
+    <a class="pv2-brand-logo" th:href="@{/}">
+      <img th:src="@{/img/papers-v2/ape-logo.svg}" alt="Альфа Принт Экспресс">
+    </a>
+    <span class="pv2-brand-divider" aria-hidden="true"></span>
+    <details class="pv2-nav-dropdown pv2-account-menu">
+      <summary class="pv2-login-button">
+        <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 22v-3c0-7 16-7 16 0v3"/></svg>
+        <span sec:authorize="isAnonymous()">Вход</span>
+        <span sec:authorize="isAuthenticated()" sec:authentication="name">Пользователь</span>
+        <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+      </summary>
+      <ul class="pv2-nav-panel">
+        <li sec:authorize="isAnonymous()"><a th:href="@{/login}">Войти</a></li>
+        <li sec:authorize="isAnonymous()"><a th:href="@{/addUser}">Регистрация</a></li>
+        <li sec:authorize="hasAuthority('ROLE_SUPER_ADMIN')"><a th:href="@{/adminPanel}">Админка</a></li>
+        <li sec:authorize="isAuthenticated()">
+          <form th:action="@{/logout}" method="post"><button type="submit">Выйти</button></form>
+        </li>
+      </ul>
+    </details>
+  </div>
+</header>
+
+<section class="pv2-fact" th:fragment="shaktiFact" aria-labelledby="factTitle">
+  <img class="pv2-shakti-image" th:src="@{/img/papers-v2/shakti-professor.png}" width="1122" height="1402" alt="Профессор Шакти в очках и белом халате">
+  <div class="pv2-factsbody">
+    <div class="pv2-fact-copy">
+      <h2 class="pv2-facts-title" id="factTitle"><span aria-hidden="true">🐾</span> Факт от Шакти</h2>
+      <p class="pv2-facts-text" id="factText">У кошек есть «третье веко» — мигательная перепонка, которая защищает глаза, увлажняет их и помогает прищуриваться, когда они дремлют.</p>
+    </div>
+    <div class="pv2-factfooter">
+      <span id="factIndex">Мир животных · № 042</span>
+      <button class="pv2-about" id="about" type="button" aria-haspopup="dialog">ⓘ Кто такая Шакти?</button>
+    </div>
+  </div>
+  <span class="pv2-watermark" aria-hidden="true">🐾</span>
+</section>
+
+<dialog class="pv2-modal" th:fragment="shaktiDialog" id="dialog" aria-labelledby="shaktiTitle">
+  <div class="pv2-modal-content">
+    <button class="pv2-close" id="close" type="button" aria-label="Закрыть" autofocus>✕</button>
+    <div class="pv2-shakti-scroll" id="aboutContent" role="region" aria-label="О Шакти" tabindex="0">
+      <div class="pv2-shakti-profile">
+        <figure class="pv2-shakti-figure">
+          <img class="pv2-shakti-image" th:src="@{/img/papers-v2/shakti-professor-full.png}" width="1448" height="1086" alt="Профессор Шакти в лаборатории рядом с микроскопом и раскрытым блокнотом">
+          <figcaption>Шакти. Руководит процессами, не вставая с рабочего места.</figcaption>
+        </figure>
+        <div class="pv2-shakti-copy">
+          <p class="pv2-shakti-kicker">ЛАБОРАТОРИЯ APE.IT · ОТДЕЛ КОШАЧЬЕГО КОНТРОЛЯ</p>
+          <h2 id="shaktiTitle">Профессор Шакти</h2>
+          <p class="pv2-shakti-intro">Доктор мяукологических наук, главный инспектор качества и хранитель типографских секретов.</p>
+          <p>Шакти изучает бумагу, наблюдает за работой печатников и следит, чтобы в типографии всё было под контролем.</p>
+          <figure class="pv2-shakti-note">
+            <figcaption>Научное кредо</figcaption>
+            <blockquote>
+              <p>«Семь раз отмерь, один раз напечатай. А потом дай коту проверить!» <span aria-hidden="true">🐾</span></p>
+            </blockquote>
+          </figure>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<th:block th:fragment="filters">
+  <nav class="pv2-tabs" aria-label="Филиал">
+    <a class="pv2-tab" th:href="@{/papersKrilova}" th:attr="aria-current=${activeOfficeId == 1 ? 'page' : null}">
+      <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> <span>Крылова</span>
+    </a>
+    <a class="pv2-tab" th:href="@{/papersMarksa}" th:attr="aria-current=${activeOfficeId == 2 ? 'page' : null}">
+      <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> <span>Маркса</span>
+    </a>
+    <a class="pv2-tab" th:href="@{/papers}" th:attr="aria-current=${activeOfficeId == null ? 'page' : null}">
+      <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7 12 2Z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg> <span>Вся бумага</span>
+    </a>
+  </nav>
+  <form class="pv2-search-row" role="search" aria-label="Поиск по складу бумаги" th:action="@{/searchPapers}" method="get">
+    <div class="pv2-search-control">
+      <label for="paperSearch">Поиск по названию</label>
+      <div class="pv2-field">
+        <button class="pv2-search-submit" type="submit" aria-label="Найти бумагу"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg></button>
+        <input id="paperSearch" name="name" type="search" autocomplete="off" th:value="${name}" placeholder="Например, мелованная">
+      </div>
+    </div>
+    <div class="pv2-search-control">
+      <label for="cellSearch">Поиск по ячейке</label>
+      <div class="pv2-field">
+        <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg>
+        <input id="cellSearch" name="cell" type="search" autocomplete="off" th:value="${cell}" placeholder="Например, A-01">
+      </div>
+    </div>
+    <input type="hidden" name="sort" th:value="${sort != null ? sort : 1}">
+  </form>
+</th:block>
+
+<div class="pv2-tablebox" th:fragment="stockTable">
+  <p class="pv2-scroll-hint" id="scrollHint" hidden>Прокрутите таблицу вправо, чтобы увидеть остальные столбцы.</p>
+  <div class="pv2-table-scroll" id="stockScroll" role="region" aria-label="Склад бумаги">
+    <table class="pv2-tbl">
+      <thead>
+        <tr>
+          <th scope="col"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg> <span>Ячейка</span></th>
+          <th scope="col"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7 12 2Z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg> <span>Бумага</span></th>
+          <th scope="col"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9h10l3 12H4L7 9Z"/><circle cx="12" cy="6" r="3"/></svg> <span>Плотность</span></th>
+          <th scope="col"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg> <span>Формат</span></th>
+          <th scope="col"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5Zm-9 5v10l9 5 9-5V7M12 12v10"/></svg> <span>Количество</span></th>
+          <th scope="col"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> <span>Филиал</span></th>
+        </tr>
+      </thead>
+      <tbody id="stock">
+        <tr th:each="paper : ${allPapers}">
+          <td><span class="pv2-pill" th:text="${paper.cell}"></span></td>
+          <td th:text="${paper.name}"></td>
+          <td th:text="${paper.density + (#strings.containsIgnoreCase(paper.name, 'пластик') ? ' мкн' : ' г/м²')}"></td>
+          <td th:text="|${paper.width} × ${paper.height} мм|"></td>
+          <td>
+            <span class="pv2-remaining"
+                  th:classappend="${paper.sheets < 0 ? 'pv2-stock-untracked' : (paper.sheets < 20 ? 'pv2-stock-low' : '')}"
+                  th:text="${paper.sheets < 0 ? 'Без учёта' : paper.sheets + ' л.'}"></span>
+          </td>
+          <td th:text="${paper.officePaper != null ? paper.officePaper.office : '—'}"></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="pv2-empty" th:if="${#lists.isEmpty(allPapers)}" role="status">По вашему запросу ничего не найдено</p>
+</div>
+</body>
+</html>

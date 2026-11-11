@@ -1,0 +1,187 @@
+package com.zyumlik.springboot.alphaprintexpress;
+
+import com.zyumlik.springboot.alphaprintexpress.config.MyUserDetails;
+import com.zyumlik.springboot.alphaprintexpress.config.SecurityConfig;
+import com.zyumlik.springboot.alphaprintexpress.model.Office;
+import com.zyumlik.springboot.alphaprintexpress.model.Paper;
+import com.zyumlik.springboot.alphaprintexpress.repository.UserRepository;
+import com.zyumlik.springboot.alphaprintexpress.service.PaperService;
+import jakarta.persistence.EntityManagerFactory;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Optional;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.context.TestComponent;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.Import;
+import org.springframework.stereotype.Controller;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+@WebMvcTest(controllers = PapersV2RenderingTest.PreviewController.class, properties = {
+        "spring.config.location=optional:classpath:/papers-v2-preview-no-config/",
+        "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
+                + "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration",
+        "APE_REMEMBER_ME_KEY=test-only-papers-v2-preview-key"
+})
+@Import({SecurityConfig.class, PapersV2RenderingTest.PreviewController.class})
+@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
+class PapersV2RenderingTest {
+    @Autowired MockMvc mvc;
+    @Autowired ApplicationContext context;
+    @MockBean PaperService paperService;
+    @MockBean UserRepository userRepository;
+
+    @BeforeEach
+    void setUpIsolatedInventory() {
+        assertThat(context.getBeanNamesForType(DataSource.class)).isEmpty();
+        assertThat(context.getBeanNamesForType(EntityManagerFactory.class)).isEmpty();
+
+        Office krilova = office(1, "Крылова");
+        Office marksa = office(2, "Маркса");
+        when(paperService.getAllPapers()).thenReturn(List.of(
+                paper("A-01", "Мелованная глянцевая", 115, 250, krilova),
+                paper("A-02", "Мелованная матовая", 150, 19, krilova),
+                paper("B-03", "Офсетная", 80, -1, krilova),
+                paper("C-01", "Дизайнерская Ivory с тиснением, текстурная", 250, 20, krilova),
+                paper("E-10", "Прозрачный ПЛАСТИК", 300, 0, marksa),
+                paper("E-11", "Мелованная глянцевая", 300, -2, marksa),
+                paper("E-13", "Бумага дизайнерская лён, белая", 240, 210, marksa)));
+    }
+
+    @Test
+    void guestPreviewRendersNavigationAndApprovedShaktiContent() throws Exception {
+        String html = render(get("/papers"));
+
+        assertThat(html).contains(
+                "class=\"papers-v2\" data-theme=\"base\"",
+                "href=\"/css/papers-v2.css\"",
+                "src=\"/js/papers-v2/ui.js\"",
+                "src=\"/img/papers-v2/ape-logo.svg\"",
+                "src=\"/img/papers-v2/shakti-professor.png\"",
+                "src=\"/img/papers-v2/shakti-professor-full.png\"",
+                "href=\"/login\"", "href=\"/addUser\"", "href=\"/prices\"", "href=\"/aboutCompany\"",
+                "href=\"/calculatorCutting\"", "href=\"/plotterCircles\"",
+                "href=\"/calculatorPrices\"", "href=\"/calculatorPricesBrochures\"",
+                "href=\"/papersKrilova\"", "href=\"/papersMarksa\"",
+                "action=\"/searchPapers\"", "name=\"sort\" value=\"1\"",
+                "aria-labelledby=\"shaktiTitle\"", "Факт от Шакти", "Профессор Шакти",
+                "Семь раз отмерь, один раз напечатай. А потом дай коту проверить!")
+                .doesNotContain("action=\"/logout\"", "href=\"/adminPanel\"",
+                        "/css/bootstrap.css", "/js/blocks.js", "th:fragment=", "th:each=");
+        mvc.perform(head("/papers")).andExpect(status().isOk());
+    }
+
+    @Test
+    void authenticatedNavigationUsesTheExistingLogoutFormAndCsrf() throws Exception {
+        var account = TestAccounts.account(1, "preview-user", "ROLE_USER");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(account));
+
+        assertThat(render(get("/papers").with(user(new MyUserDetails(account)))))
+                .contains("preview-user", "action=\"/logout\" method=\"post\"", "name=\"_csrf\"")
+                .doesNotContain("href=\"/login\"", "href=\"/addUser\"", "href=\"/adminPanel\"");
+    }
+
+    @Test
+    void inventoryUsesExistingUnitsAndAllThreeStockStates() throws Exception {
+        String html = render(get("/papers"));
+
+        assertThat(html).contains("Крылова", "Маркса", "115 г/м²", "300 мкн", "660 × 960 мм",
+                "class=\"pv2-remaining pv2-stock-untracked\">Без учёта</span>",
+                "class=\"pv2-remaining pv2-stock-low\">0 л.</span>",
+                "class=\"pv2-remaining pv2-stock-low\">19 л.</span>",
+                "class=\"pv2-remaining\">20 л.</span>",
+                "class=\"pv2-remaining\">250 л.</span>")
+                .doesNotContain(">-1 л.</span>", ">-2 л.</span>", "По вашему запросу ничего не найдено");
+        assertThat(html.split("pv2-stock-untracked", -1)).hasSize(3);
+    }
+
+    @Test
+    void inventoryEscapesNamesAndHandlesMissingOffice() throws Exception {
+        when(paperService.getAllPapers()).thenReturn(List.of(
+                paper("<b>A-01</b>", "<script>alert(1)</script>", 100, 10, null)));
+
+        assertThat(render(get("/papers")))
+                .contains("&lt;b&gt;A-01&lt;/b&gt;", "&lt;script&gt;alert(1)&lt;/script&gt;", "<td>—</td>")
+                .doesNotContain("<b>A-01</b>", "<script>alert(1)</script>");
+    }
+
+    @Test
+    void emptyInventoryKeepsTheTableAndShowsAnAccessibleMessage() throws Exception {
+        when(paperService.getAllPapers()).thenReturn(List.of());
+
+        assertThat(render(get("/papers"))).containsPattern("<tbody id=\"stock\">\\s*</tbody>")
+                .contains("role=\"status\">По вашему запросу ничего не найдено");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/css/papers-v2.css", "/js/papers-v2/ui.js", "/img/papers-v2/ape-logo.svg",
+            "/img/papers-v2/shakti-professor.png", "/img/papers-v2/shakti-professor-full.png"})
+    void approvedResourcesAreServedToGuests(String path) throws Exception {
+        var response = mvc.perform(get(path)).andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(response.getContentAsByteArray()).isNotEmpty();
+        mvc.perform(head(path)).andExpect(status().isOk());
+    }
+
+    private String render(MockHttpServletRequestBuilder request) throws Exception {
+        return mvc.perform(request)
+                .andExpect(status().isOk())
+                .andExpect(view().name("papers/v2/index"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    private static Office office(int id, String name) {
+        var office = new Office();
+        office.setId(id);
+        office.setOffice(name);
+        return office;
+    }
+
+    private static Paper paper(String cell, String name, int density, int sheets, Office office) {
+        var paper = new Paper();
+        paper.setCell(cell);
+        paper.setName(name);
+        paper.setDensity(density);
+        paper.setWidth(660);
+        paper.setHeight(960);
+        paper.setSheets(sheets);
+        paper.setOfficePaper(office);
+        return paper;
+    }
+
+    @Controller
+    @TestComponent
+    static class PreviewController {
+        private final PaperService paperService;
+
+        PreviewController(PaperService paperService) {
+            this.paperService = paperService;
+        }
+
+        @GetMapping("/papers")
+        String preview(Model model) {
+            model.addAttribute("allPapers", paperService.getAllPapers());
+            model.addAttribute("preview", true);
+            return "papers/v2/index";
+        }
+    }
+}

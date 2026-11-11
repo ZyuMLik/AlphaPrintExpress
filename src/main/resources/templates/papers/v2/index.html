@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>APE · Бумага</title>
+  <link rel="icon" th:href="@{/favicon/favicon-32x32.png}" type="image/png" sizes="32x32">
+  <link rel="stylesheet" th:href="@{/css/papers-v2.css}">
+  <script th:src="@{/js/papers-v2/ui.js}" defer></script>
+</head>
+<body class="papers-v2" data-theme="base">
+<div class="pv2-app">
+  <header th:replace="~{papers/v2/fragments :: navigation}"></header>
+  <main>
+    <h1 class="pv2-sect">
+      <svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke-width="4" stroke-linejoin="round">
+        <path d="m31 5 28 13-28 14L4 18 31 5Zm-27 24 27 14 28-14M4 41l27 15 28-15"/>
+      </svg>
+      Бумага
+    </h1>
+    <section th:replace="~{papers/v2/fragments :: shaktiFact}"></section>
+    <th:block th:replace="~{papers/v2/fragments :: filters}"></th:block>
+    <div th:replace="~{papers/v2/fragments :: stockTable}"></div>
+    <p class="pv2-notice" th:if="${preview}">Предпросмотр. В таблице демонстрационные данные.</p>
+  </main>
+</div>
+<dialog th:replace="~{papers/v2/fragments :: shaktiDialog}"></dialog>
+</body>
+</html>
