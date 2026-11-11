@@ -19,13 +19,13 @@ public class PaperLogs {
     @Column(name = "date_correction")
     private Date dateCorrection;
 
-    @Column(name = "paper_old")
+    @Column(name = "paper_old", columnDefinition = "TEXT")
     private String paperOld;
 
-    @Column(name = "paper_update")
+    @Column(name = "paper_update", columnDefinition = "TEXT")
     private String paperUpdate;
 
-    @Column(name = "paper_correction")
+    @Column(name = "paper_correction", columnDefinition = "TEXT")
     private String paperCorrection;
 
     @ManyToOne(cascade = {CascadeType.PERSIST, CascadeType.DETACH, CascadeType.REFRESH, CascadeType.MERGE})

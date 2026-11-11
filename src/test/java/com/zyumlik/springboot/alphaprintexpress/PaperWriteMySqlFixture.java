@@ -10,6 +10,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -42,9 +43,14 @@ final class PaperWriteMySqlFixture implements AutoCloseable {
     private void start() throws Exception {
         Path data = directory.resolve("data");
         String executable = System.getProperty("ape.paper.mysql.binary", "/usr/sbin/mysqld");
-        Process init = process(List.of(executable, "--no-defaults", "--initialize-insecure",
-                "--datadir=" + data, "--innodb-buffer-pool-size=32M",
-                "--log-error=" + directory.resolve("initialize.log"))).start();
+        var base = new ArrayList<>(List.of(executable, "--no-defaults", "--datadir=" + data,
+                "--innodb-buffer-pool-size=32M"));
+        addServerOption(base, "basedir");
+        addServerOption(base, "lc-messages-dir");
+        addServerOption(base, "plugin-dir");
+        var initCommand = new ArrayList<>(base);
+        initCommand.addAll(List.of("--initialize-insecure", "--log-error=" + directory.resolve("initialize.log")));
+        Process init = process(initCommand).start();
         if (!init.waitFor(60, TimeUnit.SECONDS)) {
             if (!init.destroyForcibly().waitFor(5, TimeUnit.SECONDS)) {
                 throw new IllegalStateException("The isolated MySQL initializer did not stop");
@@ -65,20 +71,21 @@ final class PaperWriteMySqlFixture implements AutoCloseable {
                 CREATE USER '%s'@'127.0.0.1' IDENTIFIED BY '%s';
                 GRANT ALL ON %s.* TO '%s'@'127.0.0.1';
                 GRANT SELECT ON performance_schema.* TO '%s'@'127.0.0.1';
+                GRANT PROCESS ON *.* TO '%s'@'127.0.0.1';
                 GRANT SHUTDOWN ON *.* TO '%s'@'127.0.0.1';
-                """.formatted(UUID.randomUUID(), SCHEMA, USER, password, SCHEMA, USER, USER, USER));
+                """.formatted(UUID.randomUUID(), SCHEMA, USER, password, SCHEMA, USER, USER, USER, USER));
         int port;
         try (var socket = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
             port = socket.getLocalPort();
         }
         jdbcUrl = "jdbc:mysql://127.0.0.1:" + port + "/" + SCHEMA
                 + "?connectTimeout=500&socketTimeout=15000&allowPublicKeyRetrieval=true&sslMode=DISABLED";
-        server = process(List.of(executable, "--no-defaults", "--datadir=" + data,
-                "--bind-address=127.0.0.1", "--port=" + port, "--mysqlx=OFF", "--skip-log-bin",
+        base.addAll(List.of("--bind-address=127.0.0.1", "--port=" + port, "--loose-mysqlx=OFF", "--skip-log-bin",
                 "--socket=" + directory.resolve("mysql.sock"), "--pid-file=" + directory.resolve("mysql.pid"),
                 "--log-error=" + directory.resolve("server.log"), "--init-file=" + seed,
-                "--innodb-buffer-pool-size=32M", "--max-connections=16", "--table-open-cache=128",
-                "--default-storage-engine=InnoDB", "--transaction-isolation=REPEATABLE-READ")).start();
+                "--max-connections=16", "--table-open-cache=128", "--innodb-lock-wait-timeout=3",
+                "--default-storage-engine=InnoDB", "--transaction-isolation=REPEATABLE-READ"));
+        server = process(base).start();
         try {
             verifyServer(uuid, data);
             verifiedUuid = uuid;
@@ -91,7 +98,18 @@ final class PaperWriteMySqlFixture implements AutoCloseable {
         var builder = new ProcessBuilder(command).directory(directory.toFile())
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD);
         builder.environment().clear();
+        String libraryDir = System.getProperty("ape.paper.mysql.library-dir");
+        if (libraryDir != null) {
+            builder.environment().put("LD_LIBRARY_PATH", libraryDir);
+        }
         return builder;
+    }
+
+    private static void addServerOption(List<String> command, String option) {
+        String value = System.getProperty("ape.paper.mysql." + option);
+        if (value != null) {
+            command.add("--" + option + "=" + value);
+        }
     }
 
     private void verifyServer(String uuid, Path data) throws Exception {

@@ -3,6 +3,8 @@ package com.zyumlik.springboot.alphaprintexpress;
 import com.zyumlik.springboot.alphaprintexpress.config.SecurityConfig;
 import com.zyumlik.springboot.alphaprintexpress.controller.PaperController;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperRestController;
+import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperEditorController;
+import com.zyumlik.springboot.alphaprintexpress.service.PaperEditorService;
 import com.zyumlik.springboot.alphaprintexpress.model.PaperLogs;
 import com.zyumlik.springboot.alphaprintexpress.dto.PaperFields;
 import com.zyumlik.springboot.alphaprintexpress.dto.PaperWriteResult;
@@ -53,7 +55,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(controllers = {PaperRestController.class, PaperController.class}, properties = {
+@WebMvcTest(controllers = {PaperRestController.class, PaperController.class, PaperEditorController.class}, properties = {
         "spring.config.location=optional:classpath:/paper-logs-access-test-no-config/",
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
                 + "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration",
@@ -69,6 +71,15 @@ class PaperLogsAccessMvcTest {
     @MockBean PaperLogsService paperLogsService;
     @MockBean OfficeService officeService;
     @MockBean PaperWriteService paperWriteService;
+    @MockBean PaperEditorService paperEditorService;
+
+    @Test
+    void protectedEditorIsDisabledByDefaultForAnAuthorizedUser() throws Exception {
+        mvc.perform(put("/api/papers-v2/1").with(authenticated("ROLE_ADMIN")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(paperEditorService);
+    }
 
     @BeforeEach
     void isolatedContext() {
@@ -208,6 +219,7 @@ class PaperLogsAccessMvcTest {
                         .contentType(MediaType.APPLICATION_JSON).content(JSON.formatted(deltaJson)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("New paper"))
                 .andExpect(jsonPath("$.sheets").value(20 + delta))
+                .andExpect(jsonPath("$.version").doesNotExist())
                 .andExpect(jsonPath("$.officePaper.office").value("Маркса"));
         verify(paperWriteService).update(1, EDIT, delta);
     }

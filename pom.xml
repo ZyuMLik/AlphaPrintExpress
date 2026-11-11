@@ -189,6 +189,7 @@
                         <include>**/LoginControllerRegistrationTest.java</include>
                         <include>**/LoginServiceEditingTest.java</include>
                         <include>**/PaperLogsAccessMvcTest.java</include>
+                        <include>**/PaperEditorMvcTest.java</include>
                         <include>**/PriceEditingRenderingTest.java</include>
                         <include>**/PricesRenderingTest.java</include>
                         <include>**/SecurityMvcTests.java</include>

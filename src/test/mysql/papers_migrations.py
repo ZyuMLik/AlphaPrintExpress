@@ -16,25 +16,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SCHEMA = "ape_papers_migration_test"
 HISTORY = "ape_papers_schema_history"
 
-LEGACY_SCHEMA = """
-CREATE TABLE offices (id INT PRIMARY KEY, office VARCHAR(255)) ENGINE=InnoDB;
-CREATE TABLE papers (
-    id INT AUTO_INCREMENT PRIMARY KEY, cell VARCHAR(255), name VARCHAR(255),
-    density INT, width INT, height INT, sheets INT, date_of_changes DATETIME(6),
-    office_id INT, FOREIGN KEY (office_id) REFERENCES offices(id)
-) ENGINE=InnoDB;
-CREATE TABLE paper_logs (
-    id BIGINT AUTO_INCREMENT PRIMARY KEY, date_correction DATETIME(6),
-    paper_old VARCHAR(255), paper_update VARCHAR(255), paper_correction VARCHAR(255),
-    office_id INT, FOREIGN KEY (office_id) REFERENCES offices(id)
-) ENGINE=InnoDB;
-INSERT INTO offices VALUES (1, 'Krilova'), (2, 'Marksa');
-INSERT INTO papers VALUES
-    (11, 'A-1', 'Untracked', 100, 320, 450, -1, '2025-01-01 10:00:00', 1),
-    (12, 'A-2', 'Untracked legacy', 110, 320, 450, -7, '2025-01-02 10:00:00', 1),
-    (21, 'B-1', 'Tracked', 300, 660, 960, 19, '2025-01-03 10:00:00', 2);
-INSERT INTO paper_logs VALUES (41, '2025-01-01 10:00:00', 'before', 'after', '--', 1);
-"""
+LEGACY_SCHEMA = ROOT / "src/test/resources/mysql-it/papers-legacy.sql"
 
 
 def run_tests(args, work, server_env):
@@ -104,7 +86,7 @@ def run_tests(args, work, server_env):
         sql(f"""CREATE DATABASE {SCHEMA} CHARACTER SET utf8mb4;
                 CREATE USER 'papers_migrator'@'127.0.0.1' IDENTIFIED BY '{migration_password}';
                 GRANT ALL ON {SCHEMA}.* TO 'papers_migrator'@'127.0.0.1';""")
-        sql(LEGACY_SCHEMA, schema=SCHEMA)
+        sql(LEGACY_SCHEMA.read_text(), schema=SCHEMA)
         project = work / "project"
         shutil.copytree(ROOT / "db/migrations/papers", project / "db/migrations/papers")
         shutil.copyfile(ROOT / "pom.xml", project / "pom.xml")
@@ -123,8 +105,9 @@ def run_tests(args, work, server_env):
         if args.offline:
             command.append("-o")
 
-        def migrate(goal, expected_error=None):
-            result = subprocess.run(command + [f"flyway:{goal}"], cwd=project, env=maven_env,
+        def migrate(goal, expected_error=None, *, target=None):
+            goal_args = [f"-Dflyway.target={target}"] if target is not None else []
+            result = subprocess.run(command + goal_args + [f"flyway:{goal}"], cwd=project, env=maven_env,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=180)
             if expected_error:
                 assert result.returncode and expected_error.lower() in result.stdout.lower(), result.stdout
@@ -132,7 +115,10 @@ def run_tests(args, work, server_env):
                 assert not result.returncode, result.stdout
 
         def check(statement, **kwargs):
-            return sql(statement, schema=SCHEMA, **kwargs)
+            try:
+                return sql(statement, schema=SCHEMA, **kwargs)
+            except subprocess.CalledProcessError as error:
+                raise AssertionError(error.stderr) from error
 
         check_migrations(check, migrate, project)
     finally:
@@ -153,14 +139,27 @@ def run_tests(args, work, server_env):
 
 
 def check_migrations(sql, migrate, project):
+    sql("""
+        INSERT INTO paper_logs (id, paper_old, paper_update, paper_correction, office_id)
+        VALUES (40, CONCAT(REPEAT(CONVERT(0xD0B6 USING utf8mb4), 254), ' '),
+                NULL, REPEAT(CONVERT(0xD18F USING utf8mb4), 255), 1);
+        """)
+    assert sql("""
+        SELECT CHAR_LENGTH(paper_old), OCTET_LENGTH(paper_old) FROM paper_logs WHERE id=40;
+        """) == "255\t509"
     snapshot = """
         SELECT id, cell, name, density, width, height, sheets, date_of_changes, office_id FROM papers ORDER BY id;
         SELECT * FROM offices ORDER BY id;
-        SELECT * FROM paper_logs ORDER BY id;
+        SELECT id, date_correction, HEX(paper_old), HEX(paper_update), HEX(paper_correction), office_id
+        FROM paper_logs ORDER BY id;
         """
     original = sql(snapshot)
+    history = f"SELECT version, checksum, success FROM {HISTORY} ORDER BY installed_rank;"
     migrate("migrate", "non-empty schema")
     migrate("baseline")
+    migrate("migrate", target=2)
+    prior_history = sql(history)
+    assert re.fullmatch(r"0\tNULL\t1\n1\t-?\d+\t1\n2\t-?\d+\t1", prior_history), prior_history
     migrate("migrate")
     migrate("validate")
     assert sql(snapshot) == original, "Existing rows changed during migration"
@@ -169,10 +168,15 @@ def check_migrations(sql, migrate, project):
         SELECT data_type, is_nullable, column_default FROM information_schema.columns
         WHERE table_schema=DATABASE() AND table_name='papers' AND column_name='version';
         """) == "bigint\tNO\t0"
-    history = f"SELECT version, checksum, success FROM {HISTORY} ORDER BY installed_rank;"
+    assert sql("""
+        SELECT column_name, data_type, is_nullable FROM information_schema.columns
+        WHERE table_schema=DATABASE() AND table_name='paper_logs'
+          AND column_name IN ('paper_old', 'paper_update', 'paper_correction')
+        ORDER BY column_name;
+        """) == "paper_correction\ttext\tYES\npaper_old\ttext\tYES\npaper_update\ttext\tYES"
     applied = sql(history)
-    assert re.fullmatch(r"0\tNULL\t1\n1\t-?\d+\t1\n2\t-?\d+\t1", applied), applied
-    print("PASS: explicit baseline, two versioned migrations, original rows and default preserved", flush=True)
+    assert re.fullmatch(re.escape(prior_history) + r"\n3\t-?\d+\t1", applied), applied
+    print("PASS: explicit baseline, V1/V2/V3, byte-for-byte history and version default preserved", flush=True)
 
     sql("""INSERT INTO papers (id, cell, name, density, width, height, sheets, office_id)
            VALUES (22, 'B-2', 'Legacy create', 120, 320, 450, 20, 2);
@@ -219,7 +223,7 @@ def check_migrations(sql, migrate, project):
     migrate("migrate")
     assert sql(history) == applied and sql(receipt).endswith("7B22736865657473223A32307D")
     migrate("clean", "disabled")
-    migration = project / "db/migrations/papers/V2__create_paper_write_requests.sql"
+    migration = project / "db/migrations/papers/V3__widen_paper_log_text.sql"
     migration.write_text(migration.read_text() + "\n-- Deliberate checksum drift in the disposable copy.\n")
     migrate("validate", "checksum mismatch")
     migrate("migrate", "checksum mismatch")

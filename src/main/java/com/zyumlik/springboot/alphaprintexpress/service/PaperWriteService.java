@@ -1,6 +1,7 @@
 package com.zyumlik.springboot.alphaprintexpress.service;
 
 import com.zyumlik.springboot.alphaprintexpress.dto.PaperFields;
+import com.zyumlik.springboot.alphaprintexpress.dto.PaperEditorSnapshot;
 import com.zyumlik.springboot.alphaprintexpress.dto.PaperWriteResult;
 import com.zyumlik.springboot.alphaprintexpress.model.Office;
 import com.zyumlik.springboot.alphaprintexpress.model.Paper;
@@ -16,6 +17,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.validation.annotation.Validated;
 
 import static com.zyumlik.springboot.alphaprintexpress.service.PaperWriteException.Reason.*;
@@ -53,16 +55,42 @@ public class PaperWriteService {
 
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public PaperWriteResult update(@Positive int id, @NotNull @Valid PaperFields fields, int delta) {
+        return updateLocked(lockedPaper(id), fields, delta).paper();
+    }
+
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @Transactional(propagation = Propagation.MANDATORY)
+    public JournaledEdit updateFromEditor(@Positive int id, long expectedVersion, int delta,
+                                          Integer expectedOfficeId, @Valid PaperFields metadata) {
         Paper paper = lockedPaper(id);
+        long version = paper.getVersion();
+        if (expectedVersion > version || metadata != null && expectedVersion != version) {
+            throw new PaperEditorException(PaperEditorException.Code.PAPER_VERSION_CONFLICT,
+                    "Данные бумаги изменились. Загрузите актуальную позицию.", "expectedVersion", version);
+        }
+        if (metadata == null && (paper.getOfficePaper() == null
+                || !Integer.valueOf(paper.getOfficePaper().getId()).equals(expectedOfficeId))) {
+            throw new PaperEditorException(PaperEditorException.Code.PAPER_OFFICE_CONFLICT,
+                    "Филиал бумаги изменился. Проверьте актуальную позицию.", "expectedOfficeId", version);
+        }
+        var update = updateLocked(paper, metadata, delta);
+        return new JournaledEdit(new PaperEditorSnapshot(update.paper(), Long.toString(paper.getVersion())),
+                update.journalId());
+    }
+
+    private RecordedUpdate updateLocked(Paper paper, PaperFields metadata, int delta) {
         int sheets = applyDelta(paper.getSheets(), delta);
         PaperWriteResult before = PaperWriteResult.from(paper);
-        Office office = office(fields.officeId());
         Instant now = Instant.now();
-        applyFields(paper, fields, sheets, office, now);
+        if (metadata == null) {
+            paper.setSheets(sheets);
+            paper.setDateOfChanges(Date.from(now));
+        } else {
+            applyFields(paper, metadata, sheets, office(metadata.officeId()), now);
+        }
         papers.flush();
         PaperWriteResult after = PaperWriteResult.from(paper);
-        writeLog(before, after, office, now);
-        return after;
+        return new RecordedUpdate(after, writeLog(before, after, paper.getOfficePaper(), now));
     }
 
     @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
@@ -113,10 +141,13 @@ public class PaperWriteService {
         paper.setDateOfChanges(Date.from(now));
     }
 
-    private void writeLog(PaperWriteResult before, PaperWriteResult after, Office office, Instant now) {
-        logs.save(journal.formationOfPaperLog(before, after, office, now));
+    private long writeLog(PaperWriteResult before, PaperWriteResult after, Office office, Instant now) {
+        var log = logs.save(journal.formationOfPaperLog(before, after, office, now));
         events.publishEvent(new PaperWritten());
+        return log.getId();
     }
 
+    public record JournaledEdit(PaperEditorSnapshot snapshot, long journalId) {}
+    private record RecordedUpdate(PaperWriteResult paper, long journalId) {}
     record PaperWritten() {}
 }

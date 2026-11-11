@@ -1,9 +1,11 @@
 package com.zyumlik.springboot.alphaprintexpress.controller;
 
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperRestController;
+import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperEditorController;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteException;
 import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.PessimisticLockException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.sql.SQLException;
 import org.springframework.dao.DataAccessException;
@@ -17,15 +19,19 @@ import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = {PaperController.class, PaperRestController.class})
+@RestControllerAdvice(assignableTypes = {PaperController.class, PaperRestController.class, PaperEditorController.class})
 public class PaperWriteErrorHandler {
     @ExceptionHandler(PaperWriteException.class)
-    ProblemDetail rejectedWrite(PaperWriteException error) {
+    ProblemDetail rejectedWrite(PaperWriteException error, HttpServletRequest request) {
         if (error.reason() == PaperWriteException.Reason.NOT_FOUND) {
             return problem(HttpStatus.NOT_FOUND, error.reason().name(), error.getMessage());
         }
         ProblemDetail result = problem(HttpStatus.UNPROCESSABLE_ENTITY, error.reason().name(), error.getMessage());
-        result.setProperty("field", error.reason() == PaperWriteException.Reason.UNKNOWN_OFFICE ? "officePaper.id" : "sheets");
+        boolean protectedEditor = request.getRequestURI().startsWith(request.getContextPath() + PaperEditorController.PATH + "/");
+        String field = error.reason() == PaperWriteException.Reason.UNKNOWN_OFFICE
+                ? (protectedEditor ? "metadata.officeId" : "officePaper.id")
+                : (protectedEditor ? "delta" : "sheets");
+        result.setProperty("field", field);
         return result;
     }
 

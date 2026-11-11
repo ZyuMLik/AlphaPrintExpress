@@ -1,5 +1,6 @@
 package com.zyumlik.springboot.alphaprintexpress.config;
 
+import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperEditorController;
 import com.zyumlik.springboot.alphaprintexpress.service.MyUserDetailService;
 import org.springframework.boot.autoconfigure.web.servlet.WebMvcAutoConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -21,12 +22,14 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.RememberMeServices;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.rememberme.TokenBasedRememberMeServices;
 import org.springframework.security.web.util.matcher.AndRequestMatcher;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.util.matcher.DispatcherTypeRequestMatcher;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 
 import jakarta.servlet.DispatcherType;
 
@@ -48,7 +51,18 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
-            com.zyumlik.springboot.alphaprintexpress.repository.UserRepository repository) throws Exception {
+            com.zyumlik.springboot.alphaprintexpress.repository.UserRepository repository,
+            @Value("${ape.papers.protected-editor.enabled:false}") boolean paperEditorEnabled,
+            @Value("${ape.papers.protected-editor.legacy-writers-drained:false}") boolean legacyWritersDrained) throws Exception {
+        if (paperEditorEnabled && legacyWritersDrained) {
+            http.authorizeHttpRequests(auth -> auth
+                    .requestMatchers(HttpMethod.GET, PaperEditorController.PATH + "/*").hasAuthority("ROLE_ADMIN")
+                    .requestMatchers(HttpMethod.HEAD, PaperEditorController.PATH + "/*").hasAuthority("ROLE_ADMIN")
+                    .requestMatchers(HttpMethod.PUT, PaperEditorController.PATH + "/*").hasAuthority("ROLE_ADMIN"));
+            http.exceptionHandling(errors -> errors.defaultAuthenticationEntryPointFor(
+                    new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
+                    new AntPathRequestMatcher(PaperEditorController.PATH + "/**")));
+        }
         return http.csrf(Customizer.withDefaults())
                 .addFilterBefore(new AccountLookupFailureFilter(),
                         org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter.class)

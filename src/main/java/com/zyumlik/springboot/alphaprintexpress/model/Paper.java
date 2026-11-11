@@ -31,6 +31,10 @@ public class Paper {
     private int height;
     @Column(name = "sheets")
     private int sheets;
+    @Version
+    @JsonIgnore
+    @Column(name = "version", nullable = false)
+    private Long version;
     @Column(name = "date_of_changes")
     private Date dateOfChanges;
 
