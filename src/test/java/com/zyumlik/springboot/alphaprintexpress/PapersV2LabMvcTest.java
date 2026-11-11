@@ -5,6 +5,7 @@ import com.zyumlik.springboot.alphaprintexpress.model.Paper;
 import com.zyumlik.springboot.alphaprintexpress.service.OfficeService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperService;
 import jakarta.persistence.EntityManagerFactory;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.List;
@@ -15,6 +16,7 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
@@ -28,6 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.util.HtmlUtils;
+import org.springframework.web.util.UriUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -55,9 +58,11 @@ class PapersV2LabMvcTest {
     private static final String PREVIEW = "/lab/papers-v2";
     private static final Pattern STOCK_BODY = Pattern.compile("<tbody id=\"stock\">(.*?)</tbody>", Pattern.DOTALL);
     private static final Pattern TABLE_ROW = Pattern.compile("<tr\\b([^>]*)>(.*?)</tr>", Pattern.DOTALL);
+    private static final Pattern HIDDEN_ROW = Pattern.compile("\\shidden(?=\\s|=|$)");
     private static final Pattern PAPER_ID = Pattern.compile("data-paper-id=\"(\\d+)\"");
     private static final Pattern TABLE_CELL = Pattern.compile("<td\\b[^>]*>(.*?)</td>", Pattern.DOTALL);
     private static final Pattern STOCK_BADGE = Pattern.compile("<span class=\"([^\"]+)\"");
+    private static final Pattern OFFICE_TAB = Pattern.compile("<a class=\"pv2-tab\" href=\"([^\"]+)\"");
 
     @Autowired MockMvc mvc;
     @Autowired ApplicationContext context;
@@ -89,7 +94,10 @@ class PapersV2LabMvcTest {
                 List.of(available, low, empty, untracked, otherUntracked, normal, withoutOffice));
         assertThat(html).contains("&lt;b&gt;A-01&lt;/b&gt;", "&lt;script&gt;ПЛАСТИК&lt;/script&gt;",
                 "Резерв &amp; /", "Локальный предпросмотр",
-                "href=\"/lab/papers-v2?officeId=1\"", "href=\"/lab/papers-v2?officeId=2\"")
+                "href=\"/lab/papers-v2?officeId=1\"", "href=\"/lab/papers-v2?officeId=2\"",
+                "action=\"/lab/papers-v2\"", "data-live-search=\"true\"", "type=\"submit\"",
+                "data-density=\"111\"", "data-width=\"649\"", "data-height=\"971\"", "data-sheets=\"-1\"")
+                .doesNotContain("name=\"officeId\"", "name=\"sort\"", "Применить", "<select")
                 .doesNotContain("<script>ПЛАСТИК</script>", "<b>A-01</b>", "демонстрационные данные");
         verify(paperService).getAllPapers();
         verifyNoInteractions(officeService);
@@ -124,10 +132,126 @@ class PapersV2LabMvcTest {
         assertThat(html).contains("По вашему запросу ничего не найдено");
     }
 
+    @Test
+    void nameAndCellFiltersCombineWithinTheSelectedOffice() throws Exception {
+        var krilova = office(1, "Крылова");
+        var match = paper(11, "Ряд А-01 / верх", "Плотная Мёлованная", 10, krilova, 1);
+        var otherCell = paper(12, "Ряд А-02 / верх", "Мелованная плотная", 20, krilova, 2);
+        var otherName = paper(13, "Ряд А-01 / низ", "Офсетная плотная", 30, krilova, 3);
+        krilova.setPaperList(List.of(match, otherCell, otherName));
+        when(officeService.getOffice(1)).thenReturn(krilova);
+
+        assertInventory(get(PREVIEW).param("officeId", "1")
+                .param("name", "  МЕЛОВАННАЯ--ПЛОТНАЯ ").param("cell", " а-01 "), List.of(match));
+        assertInventory(get(PREVIEW).param("officeId", "1").param("name", "плотная МЁЛОВАННАЯ"),
+                List.of(otherCell, match));
+        assertInventory(get(PREVIEW).param("officeId", "1").param("cell", "А-01"),
+                List.of(otherName, match));
+        verifyNoInteractions(paperService);
+    }
+
+    @Test
+    void blankFiltersLeaveTheWholeCatalogueInDateOrder() throws Exception {
+        var oldest = paper(11, "А-01", "Офсетная", 10, null, 1);
+        var newest = paper(12, "Б-02", "Мелованная", 20, null, 2);
+        when(paperService.getAllPapers()).thenReturn(List.of(oldest, newest));
+
+        assertInventory(get(PREVIEW).param("name", " \t ").param("cell", " \t "), List.of(newest, oldest));
+        verify(paperService).getAllPapers();
+        verifyNoInteractions(officeService);
+    }
+
+    @Test
+    void numericTokensMatchExactDensityAlongsideNameAndCell() throws Exception {
+        var match = paper(11, "А-01", "Мёлованная", 100, null, 1);
+        match.setDensity(300);
+        var wrongCell = paper(12, "А-02", "Мелованная", 20, null, 2);
+        wrongCell.setDensity(300);
+        var misleadingName = paper(13, "А-01", "Мелованная 300", 300, null, 3);
+        misleadingName.setDensity(1000);
+        var thin = paper(14, "А-01", "Калька", 20, null, 4);
+        thin.setDensity(100);
+        when(paperService.getAllPapers()).thenReturn(List.of(match, wrongCell, misleadingName, thin));
+
+        assertInventory(get(PREVIEW).param("name", "мел 300"), List.of(wrongCell, match));
+        String html = assertInventory(get(PREVIEW).param("name", "300 МЁЛ").param("cell", "а-01"), List.of(match));
+        assertThat(html).containsPattern("<tr[^>]*data-paper-id=\"12\"[^>]*>") // Client can clear or edit the GET query.
+                .containsPattern("<tr[^>]*data-paper-id=\"13\"[^>]*>");
+        assertInventory(get(PREVIEW).param("name", "100"), List.of(thin));
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"0", "3", "krilova"})
+    @CsvSource({"0, 0, 1, 2", "1, 1, 2, 0", "2, 0, 2, 1", "3, 2, 1, 0", "4, 2, 0, 1"})
+    void eachSortOrdersOnlyTheFilteredRows(int sort, int first, int second, int third) throws Exception {
+        var gamma = paper(11, "А-01", "Бумага Гамма", 20, null, 3);
+        gamma.setDensity(100);
+        var alpha = paper(12, "А-03", "Бумага Альфа", 9, null, 2);
+        alpha.setDensity(200);
+        var beta = paper(13, "А-02", "Бумага Бета", -1, null, 1);
+        beta.setDensity(90);
+        var wrongName = paper(14, "А-04", "Картон", 0, null, 5);
+        var wrongCell = paper(15, "Б-01", "Бумага", 50, null, 4);
+        when(paperService.getAllPapers()).thenReturn(List.of(beta, wrongCell, gamma, wrongName, alpha));
+        List<Paper> matches = List.of(gamma, alpha, beta);
+
+        String html = assertInventory(get(PREVIEW).param("name", "бумага").param("cell", "а-")
+                .param("sort", Integer.toString(sort)),
+                List.of(matches.get(first), matches.get(second), matches.get(third)));
+        assertThat(html).contains("type=\"hidden\" name=\"sort\" value=\"" + sort + "\"");
+        verifyNoInteractions(officeService);
+    }
+
+    @Test
+    void branchTabsCarryTheSearchAndSortAndSavedUrlRestoresThem() throws Exception {
+        var krilova = office(1, "Крылова");
+        var marksa = office(2, "Маркса");
+        var krilovaPaper = paper(11, "А-01 + &", "Бумага Мёл +", 10, krilova, 1);
+        var marksaPaper = paper(21, "А-01 + &", "Бумага Мел +", 20, marksa, 2);
+        krilova.setPaperList(List.of(krilovaPaper));
+        marksa.setPaperList(List.of(marksaPaper));
+        when(officeService.getOffice(1)).thenReturn(krilova);
+        when(officeService.getOffice(2)).thenReturn(marksa);
+        when(paperService.getAllPapers()).thenReturn(List.of(marksaPaper, krilovaPaper));
+        String name = "МЁЛ--бумага +";
+        String cell = "а-01 + &";
+        String query = "name=" + UriUtils.encode(name, StandardCharsets.UTF_8)
+                + "&cell=" + UriUtils.encode(cell, StandardCharsets.UTF_8) + "&sort=3";
+        URI saved = URI.create(PREVIEW + "?officeId=1&" + query);
+
+        String html = assertInventory(get(saved), List.of(krilovaPaper));
+        assertThat(html).containsPattern("method=\"get\"\\s+action=\"/lab/papers-v2\"")
+                .contains("name=\"officeId\" value=\"1\"", "value=\"МЁЛ--бумага +\"",
+                "value=\"а-01 + &amp;\"", "type=\"hidden\" name=\"sort\" value=\"3\"")
+                .doesNotContain("disabled=\"disabled\"");
+        List<String> tabs = OFFICE_TAB.matcher(html).results()
+                .map(tab -> HtmlUtils.htmlUnescape(tab.group(1))).toList();
+        assertThat(tabs).containsExactly(saved.toString(), PREVIEW + "?officeId=2&" + query, PREVIEW + "?" + query);
+        assertInventory(get(URI.create(tabs.get(1))), List.of(marksaPaper));
+        assertInventory(get(URI.create(tabs.get(2))), List.of(krilovaPaper, marksaPaper));
+        assertThat(assertInventory(get(saved), List.of(krilovaPaper))).isEqualTo(html);
+    }
+
+    @Test
+    void searchWithNoMatchesRendersTheEmptyStateAndKeepsTheQuery() throws Exception {
+        when(paperService.getAllPapers()).thenReturn(List.of(paper(11, "А-01", "Мелованная", 20, null, 1)));
+
+        assertThat(assertInventory(get(PREVIEW).param("name", "Мелованная").param("cell", "Б-02"), List.of()))
+                .contains("role=\"status\">По вашему запросу ничего не найдено", "value=\"Б-02\"");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "0", "3", "krilova", "2147483648"})
     void invalidOfficeIsRejectedBeforeReadingTheInventory(String officeId) throws Exception {
-        mvc.perform(get(PREVIEW).param("officeId", officeId)).andExpect(status().isBadRequest());
+        mvc.perform(get(PREVIEW).param("officeId", officeId).param("sort", "2")).andExpect(status().isBadRequest());
+        verifyNoInteractions(paperService, officeService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "-1", "5", "2147483647", "2147483648", "name"})
+    void invalidSortIsRejectedBeforeReadingTheInventory(String sort) throws Exception {
+        mvc.perform(get(PREVIEW).param("sort", sort)).andExpect(status().isBadRequest());
+        mvc.perform(get(PREVIEW).param("officeId", "1").param("sort", sort)).andExpect(status().isBadRequest());
+        mvc.perform(head(PREVIEW).param("sort", sort)).andExpect(status().isBadRequest());
         verifyNoInteractions(paperService, officeService);
     }
 
@@ -172,7 +296,7 @@ class PapersV2LabMvcTest {
 
         var model = assertThat(result.getModelAndView().getModel().get("allPapers")).asInstanceOf(list(Paper.class));
         model.extracting(PapersV2LabMvcTest::expectedRow)
-                .as("model rows in service date order").containsExactlyElementsOf(expectedRows);
+                .as("model rows in expected order").containsExactlyElementsOf(expectedRows);
         model.extracting(Paper::getSheets)
                 .as("raw stock in the model").containsExactlyElementsOf(expectedStock);
 
@@ -180,8 +304,9 @@ class PapersV2LabMvcTest {
         var stockBody = STOCK_BODY.matcher(html);
         assertThat(stockBody.find()).as("rendered stock table").isTrue();
         List<PaperRow> renderedRows = TABLE_ROW.matcher(stockBody.group(1)).results()
+                .filter(row -> !HIDDEN_ROW.matcher(row.group(1)).find())
                 .map(PapersV2LabMvcTest::renderedRow).toList();
-        assertThat(renderedRows).as("rendered rows by Paper ID and field values in date order")
+        assertThat(renderedRows).as("rendered rows by Paper ID and field values in expected order")
                 .containsExactlyElementsOf(expectedRows);
         return html;
     }

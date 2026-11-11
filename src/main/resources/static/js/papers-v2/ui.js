@@ -67,4 +67,131 @@
     });
     observer.observe(tableScroll);
     observer.observe(tableScroll.querySelector('table'));
+
+    const form = page.querySelector('[data-live-search]');
+    if (form) {
+        enableLiveStock(form, tableScroll, page.querySelector('.pv2-empty'), page.querySelectorAll('.pv2-tab'));
+    }
+
+    function enableLiveStock(form, tableScroll, emptyMessage, officeTabs) {
+        const nameField = form.elements.namedItem('name');
+        const cellField = form.elements.namedItem('cell');
+        const stock = tableScroll.querySelector('#stock');
+        const collator = new Intl.Collator('ru', {numeric: true, sensitivity: 'base'});
+        const normalize = value => value.toLowerCase().replaceAll('ё', 'е');
+        const rows = Array.from(stock.rows, row => ({
+            row,
+            name: normalize(row.cells[1].textContent.trim()),
+            cell: normalize(row.cells[0].textContent.trim()),
+            office: row.cells[5].textContent.trim(),
+            density: Number(row.dataset.density),
+            width: Number(row.dataset.width),
+            height: Number(row.dataset.height),
+            sheets: Number(row.dataset.sheets)
+        }));
+        const comparators = {
+            cell: (a, b) => collator.compare(a.cell, b.cell),
+            name: (a, b) => collator.compare(a.name, b.name),
+            office: (a, b) => collator.compare(a.office, b.office),
+            density: (a, b) => a.density - b.density,
+            format: (a, b) => a.width - b.width || a.height - b.height,
+            sheets: (a, b) => a.sheets - b.sheets
+        };
+        let activeHeader;
+        let direction = 1;
+
+        function updateRows() {
+            const tokens = normalize(nameField.value).split(/[\s|-]+/).filter(Boolean)
+                .map(token => /^[0-9]+$/.test(token) ? Number(token) : token);
+            const cellQuery = normalize(cellField.value.trim());
+            const visible = rows.filter(item => {
+                const matches = item.cell.includes(cellQuery) && tokens.every(token =>
+                    typeof token === 'number' ? item.density === token : item.name.includes(token));
+                item.row.hidden = !matches;
+                return matches;
+            });
+            emptyMessage.hidden = visible.length > 0;
+
+            if (activeHeader) {
+                const key = activeHeader.dataset.sort;
+                visible.sort((a, b) => {
+                    if (key === 'sheets' && (a.sheets < 0 || b.sheets < 0)) {
+                        return Number(a.sheets < 0) - Number(b.sheets < 0);
+                    }
+                    return direction * comparators[key](a, b);
+                });
+                stock.append(...visible.map(item => item.row));
+            }
+        }
+
+        function setQuery(url) {
+            for (const field of [nameField, cellField]) {
+                if (field.value.trim()) {
+                    url.searchParams.set(field.name, field.value);
+                } else {
+                    url.searchParams.delete(field.name);
+                }
+            }
+        }
+
+        function updateOfficeLinks() {
+            for (const tab of officeTabs) {
+                const url = new URL(tab.href);
+                setQuery(url);
+                tab.href = url.href;
+            }
+        }
+
+        function updateSearch() {
+            updateRows();
+            updateOfficeLinks();
+            const url = new URL(window.location.href);
+            setQuery(url);
+            if (url.href !== window.location.href) {
+                window.history.replaceState(window.history.state, '', url);
+            }
+        }
+
+        function restoreQuery() {
+            const params = new URL(window.location.href).searchParams;
+            nameField.value = params.get('name') ?? '';
+            cellField.value = params.get('cell') ?? '';
+            updateRows();
+            updateOfficeLinks();
+        }
+
+        for (const header of tableScroll.querySelectorAll('th[data-sort]')) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'pv2-sort-button';
+            const indicator = document.createElement('span');
+            indicator.className = 'pv2-sort-direction';
+            indicator.setAttribute('aria-hidden', 'true');
+            button.append(...header.childNodes, indicator);
+            header.append(button);
+            button.addEventListener('click', () => {
+                direction = activeHeader === header ? -direction : 1;
+                activeHeader?.removeAttribute('aria-sort');
+                activeHeader = header;
+                activeHeader.setAttribute('aria-sort', direction === 1 ? 'ascending' : 'descending');
+                updateRows();
+            });
+        }
+
+        form.addEventListener('input', updateSearch);
+        form.addEventListener('submit', event => {
+            event.preventDefault();
+            updateSearch();
+        });
+        window.addEventListener('popstate', restoreQuery);
+        window.addEventListener('pageshow', event => {
+            if (event.persisted) {
+                restoreQuery();
+            }
+        });
+        restoreQuery();
+
+        const submit = form.querySelector('.pv2-search-submit');
+        submit.replaceWith(submit.firstElementChild);
+    }
 })();

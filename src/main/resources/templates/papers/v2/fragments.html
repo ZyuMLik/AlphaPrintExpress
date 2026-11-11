@@ -95,32 +95,36 @@
 
 <th:block th:fragment="filters">
   <nav class="pv2-tabs" aria-label="Филиал">
-    <a class="pv2-tab" th:href="${labPreview} ? @{/lab/papers-v2(officeId=1)} : @{/papersKrilova}" th:attr="aria-current=${activeOfficeId == 1 ? 'page' : null}">
+    <a class="pv2-tab" th:href="${labPreview} ? @{${krilovaLink}} : @{/papersKrilova}" th:attr="aria-current=${activeOfficeId == 1 ? 'page' : null}">
       <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> <span>Крылова</span>
     </a>
-    <a class="pv2-tab" th:href="${labPreview} ? @{/lab/papers-v2(officeId=2)} : @{/papersMarksa}" th:attr="aria-current=${activeOfficeId == 2 ? 'page' : null}">
+    <a class="pv2-tab" th:href="${labPreview} ? @{${marksaLink}} : @{/papersMarksa}" th:attr="aria-current=${activeOfficeId == 2 ? 'page' : null}">
       <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> <span>Маркса</span>
     </a>
-    <a class="pv2-tab" th:href="${labPreview} ? @{/lab/papers-v2} : @{/papers}" th:attr="aria-current=${activeOfficeId == null ? 'page' : null}">
+    <a class="pv2-tab" th:href="${labPreview} ? @{${allPapersLink}} : @{/papers}" th:attr="aria-current=${activeOfficeId == null ? 'page' : null}">
       <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7 12 2Z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg> <span>Вся бумага</span>
     </a>
   </nav>
-  <form class="pv2-search-row" role="search" aria-label="Поиск по складу бумаги" th:action="@{/searchPapers}" method="get">
+  <form class="pv2-search-row" role="search" aria-label="Поиск по складу бумаги" method="get"
+        th:action="${labPreview} ? @{/lab/papers-v2} : @{/searchPapers}"
+        th:attr="data-live-search=${labPreview == true ? 'true' : null}">
+    <input type="hidden" name="officeId" th:if="${labPreview == true and activeOfficeId != null}" th:value="${activeOfficeId}">
     <div class="pv2-search-control">
-      <label for="paperSearch">Поиск по названию</label>
+      <label for="paperSearch" th:text="${labPreview} ? 'Поиск по названию и плотности' : 'Поиск по названию'">Поиск по названию</label>
       <div class="pv2-field">
-        <button class="pv2-search-submit" type="submit" th:disabled="${labPreview}" aria-label="Найти бумагу"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg></button>
-        <input id="paperSearch" name="name" type="search" autocomplete="off" th:value="${name}" th:disabled="${labPreview}" placeholder="Например, мелованная">
+        <button class="pv2-search-submit" type="submit" aria-label="Найти бумагу"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg></button>
+        <input id="paperSearch" name="name" type="search" autocomplete="off" th:value="${name}"
+               th:placeholder="${labPreview} ? 'Например, мел 300' : 'Например, мелованная'">
       </div>
     </div>
     <div class="pv2-search-control">
       <label for="cellSearch">Поиск по ячейке</label>
       <div class="pv2-field">
         <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg>
-        <input id="cellSearch" name="cell" type="search" autocomplete="off" th:value="${cell}" th:disabled="${labPreview}" placeholder="Например, A-01">
+        <input id="cellSearch" name="cell" type="search" autocomplete="off" th:value="${cell}" placeholder="Например, A-01">
       </div>
     </div>
-    <input type="hidden" name="sort" th:value="${sort != null ? sort : 1}">
+    <input type="hidden" name="sort" th:if="${labPreview != true or sort != null}" th:value="${sort != null ? sort : 1}">
   </form>
 </th:block>
 
@@ -130,16 +134,18 @@
     <table class="pv2-tbl">
       <thead>
         <tr>
-          <th scope="col"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg> <span>Ячейка</span></th>
-          <th scope="col"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7 12 2Z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg> <span>Бумага</span></th>
-          <th scope="col"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9h10l3 12H4L7 9Z"/><circle cx="12" cy="6" r="3"/></svg> <span>Плотность</span></th>
-          <th scope="col"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg> <span>Формат</span></th>
-          <th scope="col"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5Zm-9 5v10l9 5 9-5V7M12 12v10"/></svg> <span>Количество</span></th>
-          <th scope="col"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> <span>Филиал</span></th>
+          <th scope="col" data-sort="cell"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg> <span>Ячейка</span></th>
+          <th scope="col" data-sort="name"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7 12 2Z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg> <span>Бумага</span></th>
+          <th scope="col" data-sort="density"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9h10l3 12H4L7 9Z"/><circle cx="12" cy="6" r="3"/></svg> <span>Плотность</span></th>
+          <th scope="col" data-sort="format"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg> <span>Формат</span></th>
+          <th scope="col" data-sort="sheets"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5Zm-9 5v10l9 5 9-5V7M12 12v10"/></svg> <span>Количество</span></th>
+          <th scope="col" data-sort="office"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> <span>Филиал</span></th>
         </tr>
       </thead>
       <tbody id="stock">
-        <tr th:each="paper : ${allPapers}" th:attr="data-paper-id=${paper.id}">
+        <tr th:each="paper : ${labPreview == true ? catalogue : allPapers}"
+            th:hidden="${labPreview == true and !matchingPaperIds.contains(paper.id)}"
+            th:attr="data-paper-id=${paper.id},data-density=${paper.density},data-width=${paper.width},data-height=${paper.height},data-sheets=${paper.sheets}">
           <td><span class="pv2-pill" th:text="${paper.cell}"></span></td>
           <td th:text="${paper.name}"></td>
           <td th:text="${paper.density + (#strings.containsIgnoreCase(paper.name, 'пластик') ? ' мкн' : ' г/м²')}"></td>
@@ -154,7 +160,8 @@
       </tbody>
     </table>
   </div>
-  <p class="pv2-empty" th:if="${#lists.isEmpty(allPapers)}" role="status">По вашему запросу ничего не найдено</p>
+  <p class="pv2-empty" th:if="${labPreview == true or #lists.isEmpty(allPapers)}"
+     th:hidden="${!#lists.isEmpty(allPapers)}" role="status">По вашему запросу ничего не найдено</p>
 </div>
 </body>
 </html>

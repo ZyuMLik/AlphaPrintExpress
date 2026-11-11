@@ -440,6 +440,40 @@ body.papers-v2::after {
   vertical-align: middle;
 }
 
+:where(body.papers-v2) .pv2-sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-weight: inherit;
+}
+
+:where(body.papers-v2) .pv2-sort-button:hover { color: var(--action-text); }
+
+:where(body.papers-v2) .pv2-sort-direction {
+  width: 6px;
+  height: 6px;
+  margin-inline-start: 3px;
+  border-block-start: 2px solid currentColor;
+  border-inline-start: 2px solid currentColor;
+  visibility: hidden;
+}
+
+:where(body.papers-v2) th[aria-sort="ascending"] .pv2-sort-direction {
+  visibility: visible;
+  transform: translateY(2px) rotate(45deg);
+}
+
+:where(body.papers-v2) th[aria-sort="descending"] .pv2-sort-direction {
+  visibility: visible;
+  transform: translateY(-2px) rotate(225deg);
+}
+
 :where(body.papers-v2) .pv2-tbl td {
   border-bottom: 1px solid var(--border);
   font-size: clamp(15px, 1.3vw, 18px);
@@ -458,7 +492,7 @@ body.papers-v2::after {
   overflow-wrap: anywhere;
 }
 
-:where(body.papers-v2) .pv2-tbl tbody tr:last-child td { border-bottom: 0; }
+:where(body.papers-v2) .pv2-tbl tbody tr:nth-last-child(1 of :not([hidden])) td { border-bottom: 0; }
 :where(body.papers-v2) .pv2-tbl tbody tr:hover { background: var(--table-hover); }
 
 :where(body.papers-v2) .pv2-pill,

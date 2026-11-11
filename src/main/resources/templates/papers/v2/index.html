@@ -22,7 +22,7 @@
     <th:block th:replace="~{papers/v2/fragments :: filters}"></th:block>
     <div th:replace="~{papers/v2/fragments :: stockTable}"></div>
     <p class="pv2-notice" th:if="${preview}">Предпросмотр. В таблице демонстрационные данные.</p>
-    <p class="pv2-notice" th:if="${labPreview}">Локальный предпросмотр. Поиск и сортировка будут подключены отдельно.</p>
+    <p class="pv2-notice" th:if="${labPreview}">Локальный предпросмотр.</p>
   </main>
 </div>
 <dialog th:replace="~{papers/v2/fragments :: shaktiDialog}"></dialog>
