@@ -175,7 +175,10 @@
                 <configuration>
                     <!-- docker-java bundled with Testcontainers 1.19.5 defaults to an API
                          older than Docker Engine 29 accepts. Scoped to integration tests. -->
-                    <includes><include>**/SuperAdminMySqlIT.java</include></includes>
+                    <includes>
+                        <include>**/SuperAdminMySqlIT.java</include>
+                        <include>**/PaperWriteMySqlIT.java</include>
+                    </includes>
                     <failIfNoTests>true</failIfNoTests>
                     <systemPropertyVariables>
                         <api.version>1.44</api.version>

@@ -10,7 +10,7 @@ import com.zyumlik.springboot.alphaprintexpress.model.MyUser;
 import com.zyumlik.springboot.alphaprintexpress.model.PaperLogs;
 import com.zyumlik.springboot.alphaprintexpress.repository.UserRepository;
 import com.zyumlik.springboot.alphaprintexpress.service.LoginService;
-import com.zyumlik.springboot.alphaprintexpress.service.OfficeService;
+import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperLogsService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperService;
 import jakarta.persistence.EntityManagerFactory;
@@ -68,13 +68,13 @@ class RouteAccessMvcTest {
     @MockBean LoginService loginService;
     @MockBean PaperService paperService;
     @MockBean PaperLogsService paperLogsService;
-    @MockBean OfficeService officeService;
+    @MockBean PaperWriteService paperWriteService;
 
     @BeforeEach
     void isolateDependencies() {
         assertThat(context.getBeansOfType(DataSource.class)).isEmpty();
         assertThat(context.getBeansOfType(EntityManagerFactory.class)).isEmpty();
-        reset(userRepository, loginService, paperService, paperLogsService, officeService);
+        reset(userRepository, loginService, paperService, paperLogsService, paperWriteService);
         when(paperLogsService.getAllPaperLogs()).thenReturn(List.of(new PaperLogs()));
         when(paperService.getAllPapers()).thenReturn(List.of());
     }

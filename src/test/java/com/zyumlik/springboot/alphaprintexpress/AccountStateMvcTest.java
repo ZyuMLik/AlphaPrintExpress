@@ -43,6 +43,7 @@ class AccountStateMvcTest {
     @MockBean PaperService papers;
     @MockBean PaperLogsService logs;
     @MockBean OfficeService offices;
+    @MockBean PaperWriteService paperWriteService;
     @MockBean PricesService<PriceOfPrinting> printing;
     @MockBean PricesService<PaperPrices> paperPrices;
     @MockBean PricesService<PricesForEnvelopes> envelopes;

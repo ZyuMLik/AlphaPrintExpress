@@ -6,7 +6,7 @@ import com.zyumlik.springboot.alphaprintexpress.model.Office;
 import com.zyumlik.springboot.alphaprintexpress.model.Paper;
 import com.zyumlik.springboot.alphaprintexpress.repository.UserRepository;
 import com.zyumlik.springboot.alphaprintexpress.service.OfficeService;
-import com.zyumlik.springboot.alphaprintexpress.service.PaperLogsService;
+import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperService;
 import jakarta.persistence.EntityManagerFactory;
 import java.nio.charset.StandardCharsets;
@@ -61,7 +61,7 @@ class PapersViewContractMvcTest {
     @MockBean UserRepository userRepository;
     @MockBean PaperService paperService;
     @MockBean OfficeService officeService;
-    @MockBean PaperLogsService paperLogsService;
+    @MockBean PaperWriteService paperWriteService;
 
     @BeforeEach
     void setUpIsolatedInventory() {

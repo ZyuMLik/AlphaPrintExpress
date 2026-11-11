@@ -18,19 +18,21 @@
 
 
     <form th:action="@{savePaper}" th:object="${paper}" method="post" class="row g-1 align-items-center">
+        <ul th:if="${#fields.hasAnyErrors()}" class="col-12 alert alert-danger" role="alert">
+            <li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li>
+        </ul>
 
 
         <div class="form-floating col-2" data-bs-theme="blue">
             <input name="cell" th:value="*{cell}" class="form-control" id="floatingCell" />
             <label for="floatingCell">Номер ячейки</label>
-            <p th:errors="*{cell}" class="text-danger"/>
         </div>
 
         <div class="col-2">
             <div class="form-floating" data-bs-theme="blue">
                 <select class="form-select"  th:name="officeid" id="officeid" >
-                    <option th:value="2">Маркса</option>
-                    <option th:value="1">Крылова</option>
+                    <option th:value="2" th:selected="*{officeid == 2}">Маркса</option>
+                    <option th:value="1" th:selected="*{officeid == 1}">Крылова</option>
                 </select>
                 <label for="officeid">Филиал</label>
             </div>
@@ -40,7 +42,6 @@
         <div class="form-floating col-4">
             <input name="name" th:value="*{name}" class="form-control" id="floatingName" />
             <label for="floatingCell">Наименование бумаги</label>
-            <p th:errors="*{name}" class="text-danger"/>
         </div>
         <div class="w-100"></div>
 
@@ -66,7 +67,7 @@
                     <label for="floatingdSheets">Количество листов</label>
                 </div>
                 <div class="form-floating col-2">
-                    <input type="number" name="addSheets" th:value="0" class="form-control" id="addSheets"/>
+                    <input type="number" name="addSheets" th:value="*{addSheets}" class="form-control" id="addSheets"/>
                     <label for="addSheets">Добавить листов</label>
                 </div>
             </div>

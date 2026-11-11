@@ -18,18 +18,9 @@ public class PaperServiceImpl implements PaperService{
     }
 
     @Override
-    public void savePaper(Paper paper) {
-        paperRepository.save(paper);
-    }
-
-    @Override
     public Paper getPaper(int id) {
         Paper paper = paperRepository.getReferenceById(id);
         return paper;
     }
 
-    @Override
-    public void deletePaper(int id) {
-        paperRepository.deleteById(id);
-    }
 }

@@ -6,7 +6,7 @@ import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperRestControl
 import com.zyumlik.springboot.alphaprintexpress.config.SecurityConfig;
 import com.zyumlik.springboot.alphaprintexpress.repository.UserRepository;
 import com.zyumlik.springboot.alphaprintexpress.service.LoginService;
-import com.zyumlik.springboot.alphaprintexpress.service.OfficeService;
+import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperLogsService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperService;
 import org.junit.jupiter.api.Test;
@@ -57,7 +57,7 @@ class SecurityMvcTests {
     PaperLogsService paperLogsService;
 
     @MockBean
-    OfficeService officeService;
+    PaperWriteService paperWriteService;
 
     @Autowired
     PasswordEncoder passwordEncoder;
