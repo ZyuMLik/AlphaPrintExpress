@@ -7,7 +7,7 @@
     <span>Меню</span>
   </button>
   <nav class="pv2-links" id="sectionLinks" aria-label="Разделы">
-    <a class="pv2-navlink" th:href="@{/papers}" aria-current="page">
+    <a class="pv2-navlink" th:href="${labPreview} ? @{/lab/papers-v2} : @{/papers}" aria-current="page">
       <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7 12 2Z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg> <span>Бумага</span>
     </a>
     <a class="pv2-navlink" th:href="@{/prices}">
@@ -29,7 +29,7 @@
     </a>
   </nav>
   <div class="pv2-navright">
-    <a class="pv2-brand-logo" th:href="@{/}">
+    <a class="pv2-brand-logo" th:href="${labPreview} ? @{/lab/papers-v2} : @{/}">
       <img th:src="@{/img/papers-v2/ape-logo.svg}" alt="Альфа Принт Экспресс">
     </a>
     <span class="pv2-brand-divider" aria-hidden="true"></span>
@@ -95,13 +95,13 @@
 
 <th:block th:fragment="filters">
   <nav class="pv2-tabs" aria-label="Филиал">
-    <a class="pv2-tab" th:href="@{/papersKrilova}" th:attr="aria-current=${activeOfficeId == 1 ? 'page' : null}">
+    <a class="pv2-tab" th:href="${labPreview} ? @{/lab/papers-v2(officeId=1)} : @{/papersKrilova}" th:attr="aria-current=${activeOfficeId == 1 ? 'page' : null}">
       <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> <span>Крылова</span>
     </a>
-    <a class="pv2-tab" th:href="@{/papersMarksa}" th:attr="aria-current=${activeOfficeId == 2 ? 'page' : null}">
+    <a class="pv2-tab" th:href="${labPreview} ? @{/lab/papers-v2(officeId=2)} : @{/papersMarksa}" th:attr="aria-current=${activeOfficeId == 2 ? 'page' : null}">
       <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> <span>Маркса</span>
     </a>
-    <a class="pv2-tab" th:href="@{/papers}" th:attr="aria-current=${activeOfficeId == null ? 'page' : null}">
+    <a class="pv2-tab" th:href="${labPreview} ? @{/lab/papers-v2} : @{/papers}" th:attr="aria-current=${activeOfficeId == null ? 'page' : null}">
       <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7 12 2Z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg> <span>Вся бумага</span>
     </a>
   </nav>
@@ -109,15 +109,15 @@
     <div class="pv2-search-control">
       <label for="paperSearch">Поиск по названию</label>
       <div class="pv2-field">
-        <button class="pv2-search-submit" type="submit" aria-label="Найти бумагу"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg></button>
-        <input id="paperSearch" name="name" type="search" autocomplete="off" th:value="${name}" placeholder="Например, мелованная">
+        <button class="pv2-search-submit" type="submit" th:disabled="${labPreview}" aria-label="Найти бумагу"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg></button>
+        <input id="paperSearch" name="name" type="search" autocomplete="off" th:value="${name}" th:disabled="${labPreview}" placeholder="Например, мелованная">
       </div>
     </div>
     <div class="pv2-search-control">
       <label for="cellSearch">Поиск по ячейке</label>
       <div class="pv2-field">
         <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg>
-        <input id="cellSearch" name="cell" type="search" autocomplete="off" th:value="${cell}" placeholder="Например, A-01">
+        <input id="cellSearch" name="cell" type="search" autocomplete="off" th:value="${cell}" th:disabled="${labPreview}" placeholder="Например, A-01">
       </div>
     </div>
     <input type="hidden" name="sort" th:value="${sort != null ? sort : 1}">
@@ -139,7 +139,7 @@
         </tr>
       </thead>
       <tbody id="stock">
-        <tr th:each="paper : ${allPapers}">
+        <tr th:each="paper : ${allPapers}" th:attr="data-paper-id=${paper.id}">
           <td><span class="pv2-pill" th:text="${paper.cell}"></span></td>
           <td th:text="${paper.name}"></td>
           <td th:text="${paper.density + (#strings.containsIgnoreCase(paper.name, 'пластик') ? ' мкн' : ' г/м²')}"></td>
