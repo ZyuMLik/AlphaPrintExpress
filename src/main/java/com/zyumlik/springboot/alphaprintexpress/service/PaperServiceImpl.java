@@ -19,8 +19,8 @@ public class PaperServiceImpl implements PaperService{
 
     @Override
     public Paper getPaper(int id) {
-        Paper paper = paperRepository.getReferenceById(id);
-        return paper;
+        return paperRepository.findById(id).orElseThrow(() ->
+                new PaperWriteException(PaperWriteException.Reason.NOT_FOUND, "Позиция бумаги не найдена"));
     }
 
 }

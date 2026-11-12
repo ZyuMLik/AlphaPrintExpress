@@ -8,9 +8,11 @@ import com.zyumlik.springboot.alphaprintexpress.service.PaperLogsService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteService;
 import jakarta.validation.Valid;
+import java.util.Comparator;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.ModelAndView;
 
 @RestController
 @RequestMapping("/api")
@@ -46,5 +48,13 @@ public class PaperRestController {
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')")
     public List<PaperLogs> getPaperLogs() {
         return paperLogsService.getAllPaperLogs();
+    }
+
+    @GetMapping(value = "/paperLogs", params = "view=page")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')")
+    public ModelAndView paperLogPage() {
+        var entries = paperLogsService.getAllPaperLogs().stream()
+                .sorted(Comparator.comparingLong(PaperLogs::getId).reversed()).toList();
+        return new ModelAndView("papers/v2/journal", "journalEntries", entries);
     }
 }

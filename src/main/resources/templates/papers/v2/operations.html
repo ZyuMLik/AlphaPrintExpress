@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+<div class="pv2-stock-actions" th:fragment="actions" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')">
+  <a class="pv2-operation-button pv2-operation-primary" data-paper-create
+     th:if="${paperCreateDeleteEnabled}" sec:authorize="hasAuthority('ROLE_ADMIN')"
+     th:href="${activeOfficeId == 2} ? @{/addNewPaperMarksa} : @{/addNewPaper}">Добавить бумагу</a>
+  <a class="pv2-operation-button" th:attr="data-paper-journal=@{/api/paperLogs}"
+     th:href="@{/api/paperLogs(view='page')}">Журнал операций</a>
+</div>
+
+<th:block th:fragment="rowActions(paper)" th:with="menuId=${paper == null ? null : 'paperRowActions-' + paper.id}">
+  <button class="pv2-row-menu-toggle" type="button" data-paper-menu-toggle
+          th:attr="popovertarget=${menuId},aria-label=${paper == null ? null : 'Действия для позиции «' + paper.name + '»'}">⋯</button>
+  <div class="pv2-row-menu" popover="auto" data-paper-menu th:id="${menuId}">
+    <a class="pv2-row-delete" th:href="${paper == null} ? @{/updatePaper} : @{/updatePaper(paperID=${paper.id})}"
+       th:attr="aria-label=${paper == null ? null : 'Удалить позицию «' + paper.name + '»'}" data-paper-delete>Удалить</a>
+  </div>
+</th:block>
+
+<dialog class="pv2-operation" id="paperCreate" th:fragment="create" aria-labelledby="paperCreateTitle">
+  <header class="pv2-operation-header">
+    <h2 id="paperCreateTitle">Добавить бумагу</h2>
+    <button type="button" class="pv2-operation-close" data-operation-close aria-label="Закрыть">✕</button>
+  </header>
+  <form th:action="@{/savePaper(catalogueAction='create')}" method="post">
+    <div class="pv2-operation-body">
+      <div class="pv2-operation-fields">
+        <label class="pv2-operation-wide">Название
+          <input name="name" maxlength="255" required autofocus>
+        </label>
+        <label>Ячейка
+          <input name="cell" maxlength="255" required>
+        </label>
+        <label>Плотность
+          <input type="number" name="density" value="300" min="1" max="2147483647" required>
+        </label>
+        <label>Ширина, мм
+          <input type="number" name="width" value="324" min="1" max="2147483647" required>
+        </label>
+        <label>Высота, мм
+          <input type="number" name="height" value="487" min="1" max="2147483647" required>
+        </label>
+        <label class="pv2-operation-wide">Филиал
+          <select name="officeid" required>
+            <option th:each="office : ${paperEditorOffices}" th:value="${office.id}" th:text="${office.office}"
+                    th:selected="${office.id == (activeOfficeId == null ? 1 : activeOfficeId)}"></option>
+          </select>
+        </label>
+        <label>Начальный остаток
+          <input type="number" name="sheets" value="1" min="0" max="2147483647" required>
+        </label>
+        <label class="pv2-operation-checkbox">
+          <input type="checkbox" data-untracked> Без учёта
+        </label>
+      </div>
+      <input type="hidden" name="addSheets" value="0">
+      <p class="pv2-operation-message" data-operation-message role="status"></p>
+      <ul class="pv2-operation-errors" data-field-errors hidden></ul>
+    </div>
+    <footer class="pv2-operation-footer">
+      <button class="pv2-operation-button pv2-operation-primary" type="submit">Добавить</button>
+      <button class="pv2-operation-button" type="button" data-operation-close>Отмена</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog class="pv2-operation pv2-operation-remove" id="paperDelete" th:fragment="remove"
+        aria-labelledby="paperDeleteTitle" th:attr="data-paper-url=@{/api/papers}">
+  <header class="pv2-operation-header">
+    <h2 id="paperDeleteTitle">Удалить бумагу</h2>
+    <button type="button" class="pv2-operation-close" data-operation-close aria-label="Закрыть">✕</button>
+  </header>
+  <form th:action="@{/deletePaper(catalogueAction='delete')}" method="post">
+    <div class="pv2-operation-body">
+      <div data-delete-details hidden>
+        <p class="pv2-operation-paper-name" data-delete-name></p>
+        <dl class="pv2-delete-summary">
+          <div><dt>Ячейка</dt><dd data-delete-cell></dd></div>
+          <div><dt>Филиал</dt><dd data-delete-office></dd></div>
+          <div><dt>Текущий остаток</dt><dd data-delete-stock></dd></div>
+        </dl>
+        <p class="pv2-operation-hint">Позиция исчезнет из каталога. Запись об удалении останется в журнале.</p>
+      </div>
+      <input type="hidden" name="paperID">
+      <p class="pv2-operation-message" data-operation-message role="status"></p>
+    </div>
+    <footer class="pv2-operation-footer">
+      <button class="pv2-operation-button" type="button" data-operation-close autofocus>Отмена</button>
+      <button class="pv2-operation-button pv2-operation-danger" type="submit" disabled>Удалить</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog class="pv2-operation pv2-operation-journal" id="paperJournal" th:fragment="journal"
+        aria-labelledby="paperJournalTitle">
+  <header class="pv2-operation-header">
+    <h2 id="paperJournalTitle">Журнал операций</h2>
+    <button type="button" class="pv2-operation-close" data-operation-close aria-label="Закрыть" autofocus>✕</button>
+  </header>
+  <div class="pv2-operation-body">
+    <p class="pv2-operation-message" data-operation-message role="status"></p>
+    <button class="pv2-operation-button" type="button" data-journal-retry hidden>Повторить загрузку</button>
+    <div class="pv2-journal-results" data-journal-results hidden>
+      <p class="pv2-operation-hint pv2-journal-hint">Прокрутите таблицу вправо, чтобы увидеть все столбцы.</p>
+      <div th:replace="~{papers/v2/operations :: journalTable}"></div>
+    </div>
+  </div>
+</dialog>
+
+<div class="pv2-journal-scroll" th:fragment="journalTable" tabindex="0" role="region" aria-label="Таблица журнала операций">
+  <table>
+    <thead>
+      <tr><th scope="col">Дата и время</th><th scope="col">Филиал</th><th scope="col">До</th>
+          <th scope="col">После</th><th scope="col">Изменения</th></tr>
+    </thead>
+    <tbody>
+      <tr th:each="entry : ${journalEntries}">
+        <td th:text="${entry.dateCorrection == null ? '—' : #dates.format(entry.dateCorrection, 'dd.MM.yyyy HH:mm')}"></td>
+        <td th:text="${entry.officePaperLog?.office ?: '—'}"></td>
+        <td th:each="value : ${ {entry.paperOld, entry.paperUpdate, entry.paperCorrection} }"
+            th:text="${#strings.replace(value ?: '—', '<br>', '&#10;')}"></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+</body>
+</html>

@@ -18,6 +18,7 @@ CATALOGUE = "/lab/papers-v2"
 FILTERED = CATALOGUE + "?" + urlencode({"officeId": 2, "name": "мел 300", "cell": "Б"})
 SCENARIOS = Path(__file__).resolve().parents[1] / "js/papersV2Editor.browser.js"
 CATALOGUE_SCENARIOS = SCENARIOS.with_name("papersV2Catalogue.browser.js")
+OPERATION_SCENARIOS = SCENARIOS.with_name("papersV2Operations.browser.js")
 
 
 class Firefox:
@@ -54,14 +55,14 @@ class Firefox:
             "script": source, "args": args, "newSandbox": False, "sandbox": None,
         })["value"]
 
-    def login(self):
+    def login(self, username="paper-lab", ready="#paperEditor"):
         self.navigate("/login")
         self.script("""
-            document.querySelector('[name=username]').value = 'paper-lab';
-            document.querySelector('[name=password]').value = arguments[0];
+            document.querySelector('[name=username]').value = arguments[0];
+            document.querySelector('[name=password]').value = arguments[1];
             document.querySelector('form').submit();
-        """, os.environ["PAPERS_EDITOR_LAB_PASSWORD"])
-        self.wait_for("return !!document.querySelector('#paperEditor');")
+        """, username, os.environ["PAPERS_EDITOR_LAB_PASSWORD"])
+        self.wait_for(f"return !!document.querySelector({json.dumps(ready)});")
 
     def wait_for(self, source, attempts=100):
         for _ in range(attempts):
@@ -363,7 +364,7 @@ def check_layout(browser, width, screenshots):
                     remarkBounds.left >= 0 && remarkBounds.right <= innerWidth &&
                     remarkBounds.bottom <= panelBounds.top && fitsLongRemarks),
             phrase,
-            headers: Array.from(document.querySelectorAll('th'), th => getComputedStyle(th).textAlign)};
+            headers: Array.from(document.querySelectorAll('#stockScroll th'), th => getComputedStyle(th).textAlign)};
     """)
     assert geometry["fits"] and geometry["aligned"] and geometry["decoration"] and geometry["phrase"], geometry
     assert geometry["pageCovered"], geometry
@@ -442,6 +443,209 @@ def check_layout(browser, width, screenshots):
     browser.command("WebDriver:SwitchToFrame", {"id": None})
 
 
+def load_operations_frame(browser, sync_interval=None):
+    browser.navigate("/papersMarksa")
+    browser.script("""
+        const [interval, done] = arguments;
+        fetch(location.href).then(response => response.text()).then(html => {
+            const frame = document.createElement('iframe');
+            frame.srcdoc = interval ?
+                html.replace(/data-catalogue-interval="[0-9]+"/, 'data-catalogue-interval="' + interval + '"') : html;
+            frame.style = 'position:fixed; inset:0; width:390px; height:720px; border:0';
+            frame.onload = () => done(true);
+            document.body.replaceChildren(frame);
+        });
+    """, sync_interval, asynchronous=True)
+
+
+def check_stock_toolbar(browser, screenshots):
+    load_operations_frame(browser, sync_interval=300000)
+    button_bounds = """
+        const {x, y, width, height} = document.querySelector('[data-catalogue-refresh]').getBoundingClientRect();
+        return [x, y, width, height];
+    """
+    for width in (390, 1440):
+        browser.script("document.querySelector('iframe').style.width = arguments[0] + 'px';", width)
+        browser.command("WebDriver:SwitchToFrame", {"id": 0})
+        browser.wait_for(f"return innerWidth === {width};")
+        if width == 390:
+            browser.script("""
+                const test = document.createElement('script');
+                test.textContent = `
+                    (() => {
+                        const fetchNormally = window.fetch.bind(window);
+                        let armed = false;
+                        document.addEventListener('test:arm-refresh-error', () => { armed = true; });
+                        window.fetch = (url, options) => {
+                            if (!armed || new URL(url, document.baseURI).pathname !== '/api/papers') {
+                                return fetchNormally(url, options);
+                            }
+                            armed = false;
+                            return new Promise(resolve => {
+                                document.addEventListener('test:complete-refresh-error',
+                                    () => resolve(new Response(null, {status: 500})), {once: true});
+                            });
+                        };
+                    })();
+                `;
+                document.head.append(test);
+            """)
+        previous = browser.script("""
+            document.querySelector('.pv2-stock-toolbar').scrollIntoView({block: 'center'});
+            document.querySelector('[data-catalogue-refresh]').focus({preventScroll: true});
+            return document.querySelector('[data-catalogue-updated]').dateTime;
+        """)
+        baseline = browser.script(button_bounds)
+        browser.press_key("\ue007")
+        browser.wait_for("return document.querySelector('[data-catalogue-updated]').dateTime !== " +
+                         json.dumps(previous) + ";")
+        assert browser.script("""
+            const toolbar = document.querySelector('.pv2-stock-toolbar').getBoundingClientRect();
+            const actions = document.querySelector('.pv2-stock-actions').getBoundingClientRect();
+            const sync = document.querySelector('.pv2-catalogue-sync').getBoundingClientRect();
+            const time = document.querySelector('[data-catalogue-updated]');
+            const button = document.activeElement.getBoundingClientRect();
+            const sameLine = actions.top < sync.bottom && sync.top < actions.bottom;
+            return sameLine === (innerWidth === 1440) &&
+                [actions, sync].every(group => group.left >= toolbar.left && group.right <= toolbar.right) &&
+                /^Обновлено в [0-9]{2}:[0-9]{2}$/.test(time.textContent) &&
+                time.getBoundingClientRect().right <= button.left && Math.abs(button.right - sync.right) < 1 &&
+                document.activeElement.matches('[data-catalogue-refresh]');
+        """), width
+        assert browser.script(button_bounds) == baseline, (width, "success", baseline)
+        if screenshots:
+            browser.screenshot_frame(screenshots / f"stock-toolbar-{width}.png")
+
+        browser.script("document.dispatchEvent(new Event('test:arm-refresh-error'));")
+        browser.press_key("\ue007")
+        browser.wait_for("""
+            return document.querySelector('[data-catalogue-refresh]').hasAttribute('aria-disabled') &&
+                getComputedStyle(document.querySelector('[data-catalogue-progress]')).visibility === 'visible' &&
+                getComputedStyle(document.querySelector('[data-catalogue-updated]')).visibility === 'hidden' &&
+                document.querySelector('[data-catalogue-message]').textContent.includes('Обновляем');
+        """)
+        assert browser.script(button_bounds) == baseline, (width, "loading", baseline)
+        if screenshots:
+            browser.screenshot_frame(screenshots / f"stock-toolbar-loading-{width}.png")
+
+        browser.script("document.dispatchEvent(new Event('test:complete-refresh-error'));")
+        browser.wait_for("""
+            const message = document.querySelector('[data-catalogue-message]');
+            const toolbar = document.querySelector('.pv2-stock-toolbar');
+            return message.textContent.includes('Не удалось обновить каталог') &&
+                !toolbar.contains(message) && message.getBoundingClientRect().top >= toolbar.getBoundingClientRect().bottom &&
+                getComputedStyle(document.querySelector('[data-catalogue-updated]')).visibility === 'visible';
+        """)
+        assert browser.script(button_bounds) == baseline, (width, "error", baseline)
+        if screenshots:
+            browser.screenshot_frame(screenshots / f"stock-toolbar-error-{width}.png")
+
+        browser.press_key("\ue007")
+        browser.wait_for("return !document.querySelector('[data-catalogue-message]').textContent;")
+        assert browser.script(button_bounds) == baseline, (width, "recovered", baseline)
+        browser.command("WebDriver:SwitchToFrame", {"id": None})
+        print(f"OK {width}px, положение и размер кнопки при успехе, загрузке, ошибке и повторном обновлении", flush=True)
+
+
+def check_operation_layout(browser, dialog, opener, ready, screenshot_name, screenshots):
+    load_operations_frame(browser)
+    for width in (390, 900, 1440):
+        browser.script("document.querySelector('iframe').style.width = arguments[0] + 'px';", width)
+        browser.command("WebDriver:SwitchToFrame", {"id": 0})
+        browser.wait_for(f"return innerWidth === {width};")
+        if dialog == "#paperDelete":
+            browser.script("""
+                const trigger = document.querySelector(arguments[0]);
+                trigger.scrollIntoView({block: 'center'});
+                trigger.focus({preventScroll: true});
+            """, opener)
+            browser.press_key("\ue007")
+            browser.wait_for("return document.activeElement.matches('[data-paper-delete]');")
+            browser.wait_for("""
+                const menu = document.querySelector('[data-paper-menu]:popover-open');
+                if (!menu) return false;
+                const bounds = menu.getBoundingClientRect();
+                const button = menu.previousElementSibling;
+                const trigger = button.getBoundingClientRect();
+                const name = button.parentElement.querySelector('span').getBoundingClientRect();
+                const center = (trigger.top + trigger.bottom) / 2;
+                return bounds.left >= -1 && bounds.right <= innerWidth + 1 &&
+                    trigger.left >= name.right - 1 && center >= name.top - 1 && center <= name.bottom + 1 &&
+                    (Math.abs(bounds.top - trigger.bottom) <= 7 || Math.abs(bounds.bottom - trigger.top) <= 7);
+            """)
+            if screenshots and width in (390, 1440):
+                browser.screenshot_frame(screenshots / f"stock-row-menu-{width}.png")
+            browser.escape()
+            browser.wait_for("return !document.querySelector('[data-paper-menu]:popover-open') && "
+                             "document.activeElement.matches('[data-paper-menu-toggle]');")
+            browser.press_key("\ue00d")
+            browser.wait_for("return document.activeElement.matches('[data-paper-delete]');")
+            browser.press_key("\ue007")
+        else:
+            browser.script("document.querySelector(arguments[0]).focus();", opener)
+            browser.press_key("\ue007")
+        browser.wait_for(ready)
+        geometry = browser.script("""
+            const dialog = document.querySelector(arguments[0]);
+            const rect = dialog.getBoundingClientRect();
+            const scroll = dialog.querySelector('.pv2-journal-scroll');
+            const button = dialog.querySelector('[data-operation-close]');
+            const close = button.getBoundingClientRect();
+            const danger = dialog.querySelector('.pv2-operation-danger');
+            const primary = dialog.querySelector('.pv2-operation-primary');
+            const actionStyle = danger ? getComputedStyle(danger).color === 'rgb(255, 255, 255)' :
+                !primary || getComputedStyle(primary).backgroundImage !== 'none';
+            let journalScroll = true;
+            if (scroll && innerWidth === 390) {
+                scroll.scrollLeft = 120;
+                journalScroll = scroll.scrollLeft > 0;
+                scroll.scrollLeft = 0;
+            }
+            const page = document.documentElement;
+            return {fits: dialog.open && rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight,
+                dialogWidths: [dialog.scrollWidth, dialog.clientWidth], pageWidths: [page.scrollWidth, page.clientWidth],
+                canClose: button.contains(document.elementFromPoint(close.x + close.width / 2, close.y + close.height / 2)),
+                journalScroll, actionStyle};
+        """, dialog)
+        if screenshots:
+            browser.screenshot_frame(screenshots / f"{screenshot_name}-{width}.png")
+        assert geometry["fits"] and geometry["canClose"] and geometry["journalScroll"] and geometry["actionStyle"] and all(
+            widths[0] <= widths[1] for widths in (geometry["dialogWidths"], geometry["pageWidths"])
+        ), (dialog, width, geometry)
+        browser.escape()
+        browser.wait_for(f"return !document.querySelector({json.dumps(dialog)}).open;")
+        browser.wait_for(f"return document.activeElement.matches({json.dumps(opener)});")
+        browser.command("WebDriver:SwitchToFrame", {"id": None})
+        print(f"OK {width}px, {screenshot_name}, прокрутка внутри окна, Escape и возврат фокуса", flush=True)
+
+
+def check_catalogue_operations(browser, screenshots):
+    browser.navigate("/papersMarksa?" + urlencode({"name": "проверка", "cell": "Z-", "sort": "2"}))
+    browser.run("create", OPERATION_SCENARIOS)
+    browser.run("journal", OPERATION_SCENARIOS)
+    browser.navigate("/api/paperLogs?view=page")
+    assert browser.script("""
+        return document.querySelector('h1')?.textContent === 'Журнал операций' &&
+            document.querySelector('table')?.textContent.includes('Проверка 4В матовая') &&
+            !document.querySelector('script');
+    """)
+    print("OK HTML-страница журнала без JavaScript", flush=True)
+    check_stock_toolbar(browser, screenshots)
+    check_operation_layout(browser, "#paperCreate", "[data-paper-create]",
+                           "return document.querySelector('#paperCreate').open;", "add-paper", screenshots)
+    check_operation_layout(browser, "#paperJournal", "[data-paper-journal]",
+                           "return !document.querySelector('[data-journal-results]').hidden;", "paper-journal", screenshots)
+    browser.navigate("/papersMarksa")
+    browser.script("document.querySelector('.pv2-account-menu form').requestSubmit();")
+    browser.wait_for("return !document.querySelector('#paperCreate, #paperDelete, #paperJournal');")
+    browser.login("paper-lab-super", "#paperDelete")
+    check_operation_layout(browser, "#paperDelete", "[data-paper-menu-toggle]",
+                           "return !document.querySelector('[data-delete-details]').hidden;", "delete-paper", screenshots)
+    browser.navigate("/papersMarksa")
+    browser.run("delete", OPERATION_SCENARIOS)
+    browser.run("journal", OPERATION_SCENARIOS)
+
+
 def main():
     global BASE, CATALOGUE, FILTERED
     parser = argparse.ArgumentParser(description=__doc__)
@@ -485,7 +689,10 @@ def main():
                     with connection.makefile("rwb") as stream:
                         browser = Firefox(stream)
                         browser.navigate(CATALOGUE)
-                        assert browser.script("return !document.querySelector('#paperEditor, [data-edit-paper]');")
+                        assert browser.script("""
+                            return !document.querySelector('#paperEditor, [data-edit-paper], [data-paper-create], ' +
+                                '[data-paper-delete], [data-paper-journal]');
+                        """)
                         print("OK гостевой каталог без редактора", flush=True)
                         if options.mvc:
                             check_mvc_routes(browser)
@@ -528,6 +735,8 @@ def main():
                         browser.run("resume")
                         browser.navigate(FILTERED)
                         browser.run("catalogue-sync", CATALOGUE_SCENARIOS)
+                        if options.mvc:
+                            check_catalogue_operations(browser, screenshots)
                         browser.command("WebDriver:DeleteSession")
             finally:
                 process.terminate()

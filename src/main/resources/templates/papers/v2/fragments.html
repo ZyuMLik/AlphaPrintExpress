@@ -138,24 +138,40 @@
 </th:block>
 
 <div class="pv2-tablebox" th:fragment="stockTable">
-  <div class="pv2-catalogue-sync" th:if="${paperCatalogueSyncInterval != null}" hidden
-       th:attr="data-catalogue-url=@{/api/papers},data-catalogue-interval=${paperCatalogueSyncInterval}">
-    <button type="button" class="pv2-catalogue-refresh" data-catalogue-refresh>Обновить</button>
-    <div class="pv2-catalogue-status" role="status" aria-atomic="true">
-      <time data-catalogue-updated hidden></time>
-      <span data-catalogue-message></span>
+  <div class="pv2-stock-toolbar">
+    <th:block th:if="${paperCatalogueActions == true}">
+      <div th:replace="~{papers/v2/operations :: actions}"></div>
+    </th:block>
+    <div class="pv2-catalogue-sync" th:if="${paperCatalogueSyncInterval != null}" hidden
+         th:attr="data-catalogue-url=@{/api/papers},data-catalogue-interval=${paperCatalogueSyncInterval}">
+      <div class="pv2-catalogue-status" role="status" aria-atomic="true">
+        <time data-catalogue-updated hidden></time>
+        <span data-catalogue-progress aria-hidden="true">Обновляем каталог…</span>
+      </div>
+      <button type="button" class="pv2-catalogue-refresh" data-catalogue-refresh>Обновить</button>
     </div>
   </div>
+  <p class="pv2-catalogue-message" th:if="${paperCatalogueSyncInterval != null}"
+     data-catalogue-message role="status" aria-atomic="true"></p>
+  <p id="paperOperationStatus" class="pv2-operation-status" role="status"
+     th:if="${paperCatalogueActions == true or paperEditorEnabled == true}"
+     sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')"></p>
   <template id="paperStockRow" th:if="${liveCatalogue == true}">
     <table><tbody><tr>
       <td><span class="pv2-pill"></span></td>
       <td>
-        <th:block th:if="${paperEditorEnabled == true}" sec:authorize="hasAuthority('ROLE_ADMIN')">
-          <button type="button" class="pv2-edit-paper" data-edit-paper aria-haspopup="dialog" aria-controls="paperEditor">
-            <svg th:replace="~{papers/v2/editor :: editIcon}"></svg>
-          </button>
-        </th:block>
-        <span></span>
+        <div class="pv2-paper-name">
+          <th:block th:if="${paperEditorEnabled == true}" sec:authorize="hasAuthority('ROLE_ADMIN')">
+            <button type="button" class="pv2-edit-paper" data-edit-paper aria-haspopup="dialog" aria-controls="paperEditor">
+              <svg th:replace="~{papers/v2/editor :: editIcon}"></svg>
+            </button>
+          </th:block>
+          <span></span>
+          <th:block th:if="${paperCatalogueActions == true and paperCreateDeleteEnabled}"
+                    sec:authorize="hasAuthority('ROLE_SUPER_ADMIN')">
+            <th:block th:replace="~{papers/v2/operations :: rowActions(null)}"></th:block>
+          </th:block>
+        </div>
       </td>
       <td></td><td></td><td><span class="pv2-remaining"></span></td><td></td>
     </tr></tbody></table>
@@ -180,12 +196,18 @@
             th:attr="data-paper-id=${paper.id},data-density=${paper.density},data-width=${paper.width},data-height=${paper.height},data-sheets=${paper.sheets},data-changed=${paper.dateOfChanges?.time}">
           <td><span class="pv2-pill" th:text="${paper.cell}"></span></td>
           <td>
-            <th:block th:if="${paperEditorEnabled == true}" sec:authorize="hasAuthority('ROLE_ADMIN')">
-              <button type="button" class="pv2-edit-paper" data-edit-paper aria-haspopup="dialog" aria-controls="paperEditor" hidden>
-                <svg th:replace="~{papers/v2/editor :: editIcon}"></svg>
-              </button>
-            </th:block>
-            <span th:text="${paper.name}"></span>
+            <div class="pv2-paper-name">
+              <th:block th:if="${paperEditorEnabled == true}" sec:authorize="hasAuthority('ROLE_ADMIN')">
+                <button type="button" class="pv2-edit-paper" data-edit-paper aria-haspopup="dialog" aria-controls="paperEditor" hidden>
+                  <svg th:replace="~{papers/v2/editor :: editIcon}"></svg>
+                </button>
+              </th:block>
+              <span th:text="${paper.name}"></span>
+              <th:block th:if="${paperCatalogueActions == true and paperCreateDeleteEnabled}"
+                        sec:authorize="hasAuthority('ROLE_SUPER_ADMIN')">
+                <th:block th:replace="~{papers/v2/operations :: rowActions(${paper})}"></th:block>
+              </th:block>
+            </div>
           </td>
           <td th:text="${paper.density + (#strings.containsIgnoreCase(paper.name, 'пластик') ? ' мкн' : ' г/м²')}"></td>
           <td th:text="|${paper.width} × ${paper.height} мм|"></td>

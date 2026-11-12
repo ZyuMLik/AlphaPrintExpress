@@ -5,12 +5,17 @@ package com.zyumlik.springboot.alphaprintexpress.controller;
 import com.zyumlik.springboot.alphaprintexpress.config.PaperWritePolicy;
 import com.zyumlik.springboot.alphaprintexpress.model.Paper;
 import com.zyumlik.springboot.alphaprintexpress.dto.PaperSaveForm;
+import com.zyumlik.springboot.alphaprintexpress.dto.PaperWriteResult;
 import com.zyumlik.springboot.alphaprintexpress.service.OfficeService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteException;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +24,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 
 @Controller
@@ -92,8 +98,9 @@ public class PaperController {
         PaperCatalogueView.populate(model, query, ordered, matches, new PaperCatalogueView.Paths(
                 formPath, "/papers", "/papersKrilova", "/papersMarksa", false), legacySearchDefault);
         model.addAttribute("paperCatalogueSyncInterval", catalogueInterval);
+        model.addAttribute("paperCatalogueActions", true);
         model.addAttribute("paperEditorEnabled", writePolicy.protectedEnabled());
-        if (writePolicy.protectedEnabled()) {
+        if (writePolicy.createOrDeleteEnabled()) {
             model.addAttribute("paperEditorOffices", officeService.getAllOffice());
         }
         return "papers/v2/index";
@@ -111,12 +118,12 @@ public class PaperController {
         return paperForm(PaperSaveForm.defaults(2), model);
     }
 
-    @PostMapping("/savePaper")
+    @PostMapping(value = "/savePaper", params = "!catalogueAction")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public String savePaper(@Valid @ModelAttribute("paper") PaperSaveForm paper,
                             BindingResult bindingResult, Model model) {
-        if (!paper.editing() && paper.sheets() == null && !bindingResult.hasFieldErrors("sheets")) {
-            bindingResult.rejectValue("sheets", "required", "Укажите начальный остаток");
+        if (!paper.editing()) {
+            requireInitialSheets(paper, bindingResult);
         }
         if (bindingResult.hasErrors()) {
             return paperForm(paper, model);
@@ -144,6 +151,39 @@ public class PaperController {
         };
     }
 
+    @PostMapping(value = "/savePaper", params = "catalogueAction=create",
+            consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
+    @ResponseBody
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<?> createPaperFromCatalogue(@Valid @ModelAttribute("paper") PaperSaveForm paper,
+                                                     BindingResult bindingResult) {
+        writePolicy.requireCreateOrDelete();
+        requireInitialSheets(paper, bindingResult);
+        if (paper.editing()) {
+            bindingResult.rejectValue("id", "createOnly", "Эта форма предназначена для добавления бумаги");
+        }
+        if (paper.addSheets() != null && paper.addSheets() != 0) {
+            bindingResult.rejectValue("addSheets", "initialStockOnly", "Укажите только начальный остаток");
+        }
+        if (bindingResult.hasErrors()) {
+            var fields = new LinkedHashMap<String, String>();
+            bindingResult.getFieldErrors().forEach(error -> fields.putIfAbsent(error.getField(), error.getDefaultMessage()));
+            var problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, "Проверьте поля бумаги.");
+            problem.setProperty("code", "INVALID_PAPER_CREATION");
+            problem.setProperty("fields", fields);
+            return ResponseEntity.unprocessableEntity().contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problem);
+        }
+
+        PaperWriteResult created = paperWriteService.create(paper.fields(), paper.sheets(), 0);
+        return ResponseEntity.status(HttpStatus.CREATED).contentType(MediaType.APPLICATION_JSON).body(created);
+    }
+
+    private static void requireInitialSheets(PaperSaveForm paper, BindingResult bindingResult) {
+        if (paper.sheets() == null && !bindingResult.hasFieldErrors("sheets")) {
+            bindingResult.rejectValue("sheets", "required", "Укажите начальный остаток");
+        }
+    }
+
     private static String paperForm(PaperSaveForm paper, Model model) {
         model.addAttribute("paper", paper);
         model.addAttribute("title", paper.editing() ? "Редактирование бумаги" : "Добавление бумаги");
@@ -159,10 +199,19 @@ public class PaperController {
         return "papers/paper-editing";
     }
 
-    @PostMapping("/deletePaper")
+    @PostMapping(value = "/deletePaper", params = "!catalogueAction")
     @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
     public String deletePaper(@RequestParam("paperID") int id) {
         paperWriteService.delete(id);
         return "redirect:/";
+    }
+
+    @PostMapping(value = "/deletePaper", params = "catalogueAction=delete",
+            consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @ResponseBody
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
+    public void deletePaperFromCatalogue(@RequestParam("paperID") int id) {
+        paperWriteService.delete(id);
     }
 }

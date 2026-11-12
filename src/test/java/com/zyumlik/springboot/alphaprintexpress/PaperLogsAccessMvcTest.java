@@ -18,6 +18,7 @@ import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteException;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteService;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.List;
 import java.util.stream.Stream;
@@ -123,6 +124,24 @@ class PaperLogsAccessMvcTest {
         mvc.perform(get("/api/paperLogs").with(authenticated("ROLE_SUPER_ADMIN")))
                 .andExpect(status().isOk());
         verify(paperLogsService).getAllPaperLogs();
+    }
+
+    @Test
+    void journalHtmlFallbackUsesTheSameRolesAndEscapesHistoricalText() throws Exception {
+        var entry = new PaperLogs();
+        entry.setPaperOld("До<br><img src=x>");
+        entry.setPaperUpdate("<b>После</b>");
+        when(paperLogsService.getAllPaperLogs()).thenReturn(List.of(entry));
+        mvc.perform(get("/api/paperLogs").param("view", "page")).andExpect(status().is3xxRedirection());
+        mvc.perform(get("/api/paperLogs").param("view", "page").with(authenticated("ROLE_USER")))
+                .andExpect(status().isForbidden());
+        verify(paperLogsService, never()).getAllPaperLogs();
+        for (String role : List.of("ROLE_ADMIN", "ROLE_SUPER_ADMIN")) {
+            String html = mvc.perform(get("/api/paperLogs").param("view", "page").with(authenticated(role)))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(html).contains("Журнал операций", "До\n&lt;img src=x&gt;", "&lt;b&gt;После&lt;/b&gt;")
+                    .doesNotContain("<img src=x>", "<b>После</b>", "<script");
+        }
     }
 
     @Test

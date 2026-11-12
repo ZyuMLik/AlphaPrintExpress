@@ -418,18 +418,28 @@ body.papers-v2::after {
   box-shadow: var(--shadow);
 }
 
+:where(body.papers-v2) .pv2-stock-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
+}
+
+:where(body.papers-v2) .pv2-stock-toolbar:has(> :not([hidden])) { padding: .35rem .4rem .55rem; }
+
 :where(body.papers-v2) .pv2-catalogue-sync:not([hidden]) {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: .25rem .75rem;
-  min-height: 2.75rem;
-  padding: .25rem .4rem;
+  gap: .35rem .65rem;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  margin-inline-start: auto;
   color: var(--muted);
   font-size: .875rem;
 }
 
 :where(body.papers-v2) .pv2-catalogue-refresh {
+  flex: none;
   min-height: 2rem;
   padding: .25rem .65rem;
   border: 1px solid var(--border);
@@ -441,9 +451,274 @@ body.papers-v2::after {
 :where(body.papers-v2) .pv2-catalogue-refresh:hover { background: var(--action-hover); }
 :where(body.papers-v2) .pv2-catalogue-refresh[aria-disabled="true"] { cursor: wait; color: var(--muted); }
 :where(body.papers-v2) .pv2-catalogue-status {
+  display: grid;
+  justify-items: end;
+  inline-size: 9.5rem;
+  min-inline-size: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+:where(body.papers-v2) .pv2-catalogue-status > * { grid-area: 1 / 1; }
+:where(body.papers-v2) [data-catalogue-progress] { visibility: hidden; }
+
+:where(body.papers-v2) .pv2-catalogue-sync:has([aria-disabled="true"]) [data-catalogue-updated] {
+  visibility: hidden;
+}
+
+:where(body.papers-v2) .pv2-catalogue-sync:has([aria-disabled="true"]) [data-catalogue-progress] {
+  visibility: visible;
+}
+
+:where(body.papers-v2) .pv2-catalogue-message {
+  margin: 0;
+  color: var(--muted);
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+
+:where(body.papers-v2) .pv2-catalogue-message:not(:empty) { margin: .1rem .4rem .55rem; }
+
+/* The loading message stays available to assistive technology. */
+:where(body.papers-v2) .pv2-stock-toolbar:has([data-catalogue-refresh][aria-disabled="true"]) + .pv2-catalogue-message {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+:where(body.papers-v2) .pv2-stock-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: .25rem .65rem;
+  align-items: center;
+  gap: .5rem;
+}
+
+:where(body.papers-v2) .pv2-operation-status {
+  margin: 0;
+  font-size: .875rem;
+}
+
+:where(body.papers-v2) .pv2-operation-status:not(:empty) {
+  margin: .15rem .4rem .55rem;
+  padding: .45rem .65rem;
+  border-inline-start: 2px solid var(--stock-text);
+  border-radius: .25rem;
+  background: var(--table-hover);
+  color: var(--stock-text);
+}
+
+@media (max-width: 600px) {
+  :where(body.papers-v2) .pv2-catalogue-sync:not([hidden]) { margin-inline-start: 0; }
+}
+
+:where(body.papers-v2) .pv2-operation-message:empty { display: none; }
+
+:where(body.papers-v2) .pv2-operation-button,
+:where(body.papers-v2) .pv2-operation-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 2.4rem;
+  padding: .4rem .8rem;
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  background: var(--surface);
+  color: var(--action-text);
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+:where(body.papers-v2) .pv2-operation-button[hidden] { display: none; }
+
+:where(body.papers-v2) .pv2-operation-button:hover:not(:disabled),
+:where(body.papers-v2) .pv2-operation-close:hover:not(:disabled) { background: var(--action-hover); }
+
+:where(body.papers-v2) .pv2-operation-primary {
+  border-color: var(--action-border);
+  background: var(--action-bg);
+}
+
+:where(body.papers-v2) .pv2-operation-danger {
+  border-color: #ad3029;
+  background: #ad3029;
+  color: #fff;
+}
+
+:where(body.papers-v2) .pv2-operation-danger:hover:not(:disabled) { background: #90251f; }
+:where(body.papers-v2) .pv2-operation button:disabled { opacity: .55; cursor: default; }
+
+:where(body.papers-v2) .pv2-paper-name:has(> .pv2-row-menu-toggle) {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+
+:where(body.papers-v2) .pv2-paper-name > span,
+:where(body.papers-v2) .pv2-paper-name > .pv2-edit-paper { min-inline-size: 0; }
+
+:where(body.papers-v2) .pv2-row-menu-toggle {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 1.9rem;
+  block-size: 1.9rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: .45rem;
+  background: transparent;
+  color: var(--action-text);
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+:where(body.papers-v2) .pv2-row-menu-toggle:hover,
+:where(body.papers-v2) .pv2-row-menu-toggle:has(+ :popover-open) {
+  border-color: var(--border);
+  background: var(--table-hover);
+}
+
+:where(body.papers-v2) .pv2-row-menu:popover-open {
+  position: fixed;
+  min-inline-size: 7.5rem;
+  padding: .25rem;
+  border: 1px solid var(--border);
+  border-radius: .6rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+:where(body.papers-v2) .pv2-row-delete {
+  display: block;
+  padding: .45rem .65rem;
+  border-radius: .35rem;
+  color: #a02b25;
+  font-size: .8125rem;
+  white-space: nowrap;
+}
+
+:where(body.papers-v2) .pv2-row-delete:hover,
+:where(body.papers-v2) .pv2-row-delete:focus-visible { background: var(--table-hover); }
+
+@supports not selector(:popover-open) {
+  :where(body.papers-v2) .pv2-row-menu-toggle { display: none; }
+}
+
+:where(body.papers-v2) .pv2-operation {
+  width: min(30rem, calc(100% - 1.5rem));
+  max-block-size: calc(100dvh - 1.5rem);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--dialog-shadow);
+}
+
+:where(body.papers-v2) .pv2-operation::backdrop { background: var(--backdrop); }
+:where(body.papers-v2) .pv2-operation-remove { width: min(26.5rem, calc(100% - 1.5rem)); }
+:where(body.papers-v2) .pv2-operation-journal { width: min(63rem, calc(100% - 1.5rem)); }
+
+:where(body.papers-v2) .pv2-operation-header,
+:where(body.papers-v2) .pv2-operation-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+  padding: .65rem 1rem;
+  background: var(--table-header);
+}
+
+:where(body.papers-v2) .pv2-operation-header { justify-content: space-between; flex-wrap: nowrap; }
+:where(body.papers-v2) .pv2-operation-header h2 { margin: 0; font-size: 1.17rem; }
+:where(body.papers-v2) .pv2-operation-close { padding: 0; min-inline-size: 2.4rem; }
+:where(body.papers-v2) .pv2-operation-body { padding: .85rem 1rem; }
+
+:where(body.papers-v2) .pv2-operation-fields,
+:where(body.papers-v2) .pv2-delete-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem .8rem;
+}
+
+:where(body.papers-v2) .pv2-operation-wide { grid-column: 1 / -1; }
+:where(body.papers-v2) .pv2-operation-fields label { min-width: 0; font-size: .875rem; font-weight: 650; }
+
+:where(body.papers-v2) .pv2-operation-fields input:not([type="checkbox"]),
+:where(body.papers-v2) .pv2-operation-fields select {
+  display: block;
+  width: 100%;
+  min-height: 2.35rem;
+  margin-top: .25rem;
+  padding: .35rem .6rem;
+  border: 1px solid var(--border);
+  border-radius: .6rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+:where(body.papers-v2) .pv2-operation-fields input:disabled { opacity: .55; }
+:where(body.papers-v2) .pv2-operation-fields [aria-invalid="true"] { border-color: #ad3029; }
+:where(body.papers-v2) .pv2-operation-checkbox {
+  display: flex;
+  align-self: end;
+  align-items: center;
+  gap: .4rem;
+  min-block-size: 2.35rem;
+}
+:where(body.papers-v2) .pv2-operation-checkbox input { inline-size: 1rem; block-size: 1rem; }
+
+:where(body.papers-v2) .pv2-operation-message,
+:where(body.papers-v2) .pv2-operation-errors {
+  margin: .65rem 0 0;
+  color: #8b302a;
+  font-size: .875rem;
+}
+:where(body.papers-v2) .pv2-operation-errors { padding-inline-start: 1.25rem; }
+:where(body.papers-v2) .pv2-operation-hint { margin: .7rem 0 0; color: var(--muted); font-size: .875rem; }
+:where(body.papers-v2) .pv2-operation-paper-name { margin: 0 0 .7rem; font-weight: 700; overflow-wrap: anywhere; }
+:where(body.papers-v2) .pv2-delete-summary { margin: 0; }
+:where(body.papers-v2) .pv2-delete-summary dt { color: var(--muted); font-size: .875rem; }
+:where(body.papers-v2) .pv2-delete-summary dd { margin: .15rem 0 0; overflow-wrap: anywhere; }
+:where(body.papers-v2) .pv2-journal-hint { display: none; margin: 0 0 .55rem; }
+
+:where(body.papers-v2) .pv2-journal-scroll {
+  max-block-size: min(62dvh, 34rem);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: .7rem;
+}
+
+:where(body.papers-v2) .pv2-journal-scroll table {
+  width: 100%;
+  min-width: 43rem;
+  border-spacing: 0;
+  table-layout: fixed;
+  text-align: left;
+  font-size: .875rem;
+}
+
+:where(body.papers-v2) .pv2-journal-scroll th,
+:where(body.papers-v2) .pv2-journal-scroll td {
+  padding: .6rem .65rem;
+  border-block-end: 1px solid var(--border);
+  vertical-align: top;
+}
+
+:where(body.papers-v2) .pv2-journal-scroll th { position: sticky; top: 0; background: var(--table-header); }
+:where(body.papers-v2) .pv2-journal-scroll th:first-child { width: 8rem; }
+:where(body.papers-v2) .pv2-journal-scroll th:nth-child(2) { width: 6rem; }
+:where(body.papers-v2) .pv2-journal-scroll td { white-space: pre-line; overflow-wrap: anywhere; }
+:where(body.papers-v2) .pv2-journal-scroll tr:last-child td { border-block-end: 0; }
+:where(body.papers-v2) .pv2-journal-scroll tbody tr:nth-child(even) { background: var(--table-hover); }
+
+@media (max-width: 760px) {
+  :where(body.papers-v2) .pv2-journal-hint { display: block; }
 }
 
 :where(body.papers-v2) .pv2-table-scroll {
@@ -802,8 +1077,7 @@ body.papers-v2::after {
 
 :where(body.papers-v2) .pv2-edit-paper:hover { color: var(--action-text); }
 :where(body.papers-v2) .pv2-edit-paper[hidden],
-:where(body.papers-v2) .pv2-editor-recovery[hidden],
-:where(body.papers-v2) .pv2-editor-saved:empty { display: none; }
+:where(body.papers-v2) .pv2-editor-recovery[hidden] { display: none; }
 :where(body.papers-v2) .pv2-edit-paper .pv2-icon-svg { flex: 0 0 1rem; color: var(--action-text); }
 
 :where(body.papers-v2):has(.pv2-editor[open]) { overflow: hidden; }

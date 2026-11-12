@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>APE · Журнал операций</title>
+  <link rel="stylesheet" th:href="@{/css/papers-v2.css}">
+</head>
+<body class="papers-v2" data-theme="base">
+<main class="pv2-app">
+  <a class="pv2-operation-button" th:href="@{/papers}">Вернуться к бумаге</a>
+  <h1 class="pv2-sect">Журнал операций</h1>
+  <p th:if="${#lists.isEmpty(journalEntries)}">В журнале пока нет операций.</p>
+  <th:block th:unless="${#lists.isEmpty(journalEntries)}">
+    <p class="pv2-operation-hint pv2-journal-hint">Прокрутите таблицу вправо, чтобы увидеть все столбцы.</p>
+    <div th:replace="~{papers/v2/operations :: journalTable}"></div>
+  </th:block>
+</main>
+</body>
+</html>

@@ -419,6 +419,63 @@ class PaperWriteModesMySqlIT {
         assertThat(count("paper_write_requests")).isEqualTo(1);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"legacy", "paused", "protected"})
+    void catalogueFormsKeepRoleCsrfAndWriteModeRestrictions(String mode) throws Exception {
+        start(mode, "v2");
+        String before = snapshot();
+        mvc.perform(catalogueCreate(null, "-1").with(as("ROLE_ADMIN"))).andExpect(status().isForbidden());
+        mvc.perform(catalogueCreate(null, "-1").with(as("ROLE_SUPER_ADMIN")).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(catalogueDelete(1).with(as("ROLE_SUPER_ADMIN")).with(csrf().useInvalidToken()))
+                .andExpect(status().isForbidden());
+        mvc.perform(catalogueDelete(1).with(as("ROLE_ADMIN")).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(get("/api/paperLogs").with(as("ROLE_USER"))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/paperLogs").with(as("ROLE_ADMIN"))).andExpect(status().isOk());
+        mvc.perform(get("/api/paperLogs").with(as("ROLE_SUPER_ADMIN"))).andExpect(status().isOk());
+        assertThat(snapshot()).isEqualTo(before);
+
+        var creation = mvc.perform(catalogueCreate(null, "-1").with(as("ROLE_ADMIN")).with(csrf()));
+        if (mode.equals("paused")) {
+            creation.andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("PAPER_WRITES_PAUSED"));
+            mvc.perform(catalogueDelete(1).with(as("ROLE_SUPER_ADMIN")).with(csrf()))
+                    .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("PAPER_WRITES_PAUSED"));
+            assertThat(snapshot()).isEqualTo(before);
+            return;
+        }
+        byte[] body = creation.andExpect(status().isCreated()).andExpect(jsonPath("$.sheets").value(-1))
+                .andExpect(jsonPath("$.officePaper.id").value(2)).andReturn().getResponse().getContentAsByteArray();
+        int id = new ObjectMapper().readTree(body).get("id").asInt();
+        mvc.perform(get("/api/papers/{id}", id)).andExpect(status().isOk()).andExpect(jsonPath("$.sheets").value(-1));
+        mvc.perform(catalogueDelete(id).with(as("ROLE_SUPER_ADMIN")).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(get("/api/papers/{id}", id)).andExpect(status().isNotFound());
+        mvc.perform(catalogueDelete(id).with(as("ROLE_SUPER_ADMIN")).with(csrf())).andExpect(status().isNotFound());
+        assertThat(stock()).isEqualTo(20);
+        assertThat(count("papers")).isEqualTo(1);
+        assertThat(count("paper_write_requests")).isZero();
+        mvc.perform(get("/api/paperLogs").with(as("ROLE_SUPER_ADMIN")))
+                .andExpect(jsonPath("$[*].paperOld").value(org.hamcrest.Matchers.hasItem("Добавление")))
+                .andExpect(jsonPath("$[*].paperUpdate").value(org.hamcrest.Matchers.hasItem("Удаление")))
+                .andExpect(jsonPath("$[*].officePaperLog.id").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is(2))));
+        assertThat(count("paper_logs")).isEqualTo(2);
+    }
+
+    @Test
+    void catalogueCreationCannotBeTurnedIntoALegacyEditAndValidatesInputs() throws Exception {
+        start("legacy", "v2");
+        String before = snapshot();
+        mvc.perform(catalogueCreate("1", "20").with(as("ROLE_ADMIN")).with(csrf()))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.fields.id").isString());
+        mvc.perform(catalogueCreate("-1", "").with(as("ROLE_ADMIN")).with(csrf()))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.fields.id").isString())
+                .andExpect(jsonPath("$.fields.sheets").isString());
+        mvc.perform(catalogueCreate(null, "2147483648").with(as("ROLE_ADMIN")).with(csrf()))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.fields.sheets").isString());
+        mvc.perform(post("/savePaper").queryParam("catalogueAction", "unknown").param("id", "1")
+                        .with(as("ROLE_ADMIN")).with(csrf())).andExpect(status().isBadRequest());
+        assertThat(snapshot()).isEqualTo(before);
+    }
+
     private RequestPostProcessor as(String role) {
         var account = TestAccounts.account(1, "mode-test", role);
         when(context.getBean(UserRepository.class).findById(1L)).thenReturn(Optional.of(account));
@@ -437,6 +494,20 @@ class PaperWriteModesMySqlIT {
                 .param("density", "300").param("width", "324").param("height", "487")
                 .param("officeid", "1").param("sheets", "20").param("addSheets", "1");
         return id == null ? request : request.param("id", id);
+    }
+
+    private static MockHttpServletRequestBuilder catalogueCreate(String id, String sheets) {
+        var request = post("/savePaper").queryParam("catalogueAction", "create")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .param("cell", "Б-01").param("name", "Бумага для проверки")
+                .param("density", "300").param("width", "324").param("height", "487")
+                .param("officeid", "2").param("sheets", sheets).param("addSheets", "0");
+        return id == null ? request : request.param("id", id);
+    }
+
+    private static MockHttpServletRequestBuilder catalogueDelete(int id) {
+        return post("/deletePaper").queryParam("catalogueAction", "delete")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED).param("paperID", Integer.toString(id));
     }
 
     private static MockHttpServletRequestBuilder editorPut(UUID key, long version) {

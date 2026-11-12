@@ -33,8 +33,11 @@ function setup(interval) {
     const panel = new Element();
     panel.dataset = {catalogueUrl: '/api/papers', catalogueInterval: interval};
     const elements = {'[data-catalogue-refresh]': button, '[data-catalogue-updated]': updated,
-        '[data-catalogue-message]': message};
+        '[data-catalogue-progress]': {textContent: 'Обновляем каталог…'}};
     panel.querySelector = key => elements[key];
+    panel.closest = key => key === '.pv2-tablebox' ? {
+        querySelector: selector => selector === '[data-catalogue-message]' ? message : null
+    } : null;
     const requests = [];
     const applied = [];
     vm.runInNewContext(source, {

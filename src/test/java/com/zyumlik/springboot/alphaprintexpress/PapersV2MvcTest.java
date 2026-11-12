@@ -84,6 +84,7 @@ class PapersV2MvcTest {
                         "data-catalogue-url=\"/api/papers\"", "data-catalogue-interval=\"300000\"",
                         "paperStockRow", "data-clear-search=\"name\"", "shakti-professor.png")
                 .doesNotContain("/lab/papers-v2", "data-edit-paper", "pv2-csrf", "Локальный предпросмотр");
+        assertThat(html).doesNotContain("data-paper-create", "data-paper-delete", "data-paper-journal", "operations.js");
         assertThat(html.contains("data-paper-id=\"1\"")).isEqualTo(!path.equals("/papersMarksa"));
         assertThat(html.contains("data-paper-id=\"2\"")).isEqualTo(!path.equals("/papersKrilova"));
         mvc.perform(head(path)).andExpect(status().isOk());
@@ -138,10 +139,16 @@ class PapersV2MvcTest {
         String admin = mvc.perform(get("/papersMarksa").with(TestAccounts.login(users, "ADMIN")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertThat(admin).contains("data-edit-paper", "data-api=\"/api/papers-v2\"", "name=\"pv2-csrf\"",
-                "value=\"2\">Маркса</option>", "name=\"_csrf\"");
+                "value=\"2\">Маркса</option>", "name=\"_csrf\"", "href=\"/addNewPaperMarksa\"",
+                "action=\"/savePaper?catalogueAction=create\"", "data-paper-journal", "operations.js")
+                .containsPattern("<option[^>]*value=\"2\"[^>]*selected[^>]*>Маркса")
+                .doesNotContain("data-paper-menu-toggle", "data-paper-delete", "id=\"paperDelete\"");
         String superAdmin = mvc.perform(get("/papers").with(TestAccounts.login(users, "SUPER_ADMIN")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        assertThat(superAdmin).doesNotContain("data-edit-paper", "name=\"pv2-csrf\"");
+        assertThat(superAdmin).contains("data-paper-journal", "data-paper-delete", "href=\"/updatePaper?paperID=1\"",
+                        "action=\"/deletePaper?catalogueAction=delete\"", "name=\"_csrf\"",
+                        "popovertarget=\"paperRowActions-1\"", "popover=\"auto\"", "id=\"paperRowActions-1\"")
+                .doesNotContain("data-edit-paper", "name=\"pv2-csrf\"", "data-paper-create", "id=\"paperCreate\"");
         mvc.perform(get("/addNewPaper").with(TestAccounts.login(users, "ADMIN")))
                 .andExpect(view().name("papers/paper-add"));
         mvc.perform(get("/addNewPaperMarksa").with(TestAccounts.login(users, "ADMIN")))

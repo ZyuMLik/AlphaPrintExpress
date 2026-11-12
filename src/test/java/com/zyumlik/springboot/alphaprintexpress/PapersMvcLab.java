@@ -54,8 +54,13 @@ class PapersMvcLab {
 
     @Bean
     ApplicationRunner seedLabAccount(JdbcTemplate jdbc, PasswordEncoder encoder) {
-        return args -> jdbc.update("INSERT INTO users (id, name, password, roles) VALUES (7, ?, ?, ?)",
-                "paper-lab", encoder.encode(System.getenv("PAPERS_EDITOR_LAB_PASSWORD")), "ROLE_ADMIN");
+        return args -> {
+            String password = encoder.encode(System.getenv("PAPERS_EDITOR_LAB_PASSWORD"));
+            jdbc.update("INSERT INTO users (id, name, password, roles) VALUES (?, ?, ?, ?)",
+                    7, "paper-lab", password, "ROLE_ADMIN");
+            jdbc.update("INSERT INTO users (id, name, password, roles) VALUES (?, ?, ?, ?)",
+                    8, "paper-lab-super", password, "ROLE_SUPER_ADMIN");
+        };
     }
 
     @ControllerAdvice(assignableTypes = PaperController.class)

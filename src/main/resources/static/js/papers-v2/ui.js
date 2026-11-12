@@ -189,6 +189,23 @@
                     element.textContent = label;
                 }
             }
+            const deleteLink = row.querySelector('[data-paper-delete]');
+            if (deleteLink) {
+                const menu = deleteLink.closest('[data-paper-menu]');
+                const trigger = menu.previousElementSibling;
+                if (!menu.id) {
+                    menu.id = 'paperRowActions-' + id;
+                    trigger.setAttribute('popovertarget', menu.id);
+                }
+                const url = new URL(deleteLink.href);
+                url.searchParams.set('paperID', id);
+                if (deleteLink.href !== url.href) deleteLink.href = url.href;
+                const actionLabel = 'Действия для позиции «' + paper.name + '»';
+                if (trigger.getAttribute('aria-label') !== actionLabel) {
+                    trigger.setAttribute('aria-label', actionLabel);
+                    deleteLink.setAttribute('aria-label', 'Удалить позицию «' + paper.name + '»');
+                }
+            }
             remaining.classList.toggle('pv2-stock-untracked', paper.sheets < 0);
             remaining.classList.toggle('pv2-stock-low', paper.sheets >= 0 && paper.sheets < 20);
             const date = paper.dateOfChanges;

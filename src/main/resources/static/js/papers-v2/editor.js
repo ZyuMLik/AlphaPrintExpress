@@ -6,7 +6,7 @@
 
     const stock = document.querySelector('#stock');
     const recovery = document.querySelector('#paperEditorRecovery');
-    const saved = document.querySelector('#paperEditorSaved');
+    const saved = document.querySelector('#paperOperationStatus');
     const form = dialog.querySelector('form');
     const title = dialog.querySelector('h2');
     const shakti = dialog.querySelector('.pv2-editor-shakti');

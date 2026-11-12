@@ -8,6 +8,10 @@
   <link rel="stylesheet" th:href="@{/css/papers-v2.css}">
   <script th:if="${paperCatalogueSyncInterval != null}" th:src="@{/js/papers-v2/catalogue-sync.js}" defer></script>
   <script th:src="@{/js/papers-v2/ui.js}" defer></script>
+  <th:block th:if="${paperCatalogueActions == true}">
+    <script sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')"
+            th:src="@{/js/papers-v2/operations.js}" defer></script>
+  </th:block>
   <th:block th:if="${paperEditorEnabled == true}">
     <th:block sec:authorize="hasAuthority('ROLE_ADMIN')">
       <meta name="pv2-csrf" th:content="${_csrf.token}">
@@ -32,7 +36,6 @@
     <th:block th:replace="~{papers/v2/fragments :: filters}"></th:block>
     <th:block th:if="${paperEditorEnabled == true}">
       <div id="paperEditorRecovery" class="pv2-editor-recovery" sec:authorize="hasAuthority('ROLE_ADMIN')" hidden></div>
-      <p id="paperEditorSaved" class="pv2-editor-saved" sec:authorize="hasAuthority('ROLE_ADMIN')" role="status"></p>
     </th:block>
     <div th:replace="~{papers/v2/fragments :: stockTable}"></div>
     <p class="pv2-notice" th:if="${preview}">Предпросмотр. В таблице демонстрационные данные.</p>
@@ -41,6 +44,17 @@
   </main>
 </div>
 <dialog th:replace="~{papers/v2/fragments :: shaktiDialog}"></dialog>
+<th:block th:if="${paperCatalogueActions == true}" sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')">
+  <dialog th:replace="~{papers/v2/operations :: journal}"></dialog>
+  <th:block th:if="${paperCreateDeleteEnabled}">
+    <th:block sec:authorize="hasAuthority('ROLE_ADMIN')">
+      <dialog th:replace="~{papers/v2/operations :: create}"></dialog>
+    </th:block>
+    <th:block sec:authorize="hasAuthority('ROLE_SUPER_ADMIN')">
+      <dialog th:replace="~{papers/v2/operations :: remove}"></dialog>
+    </th:block>
+  </th:block>
+</th:block>
 <th:block th:if="${paperEditorEnabled == true}">
   <th:block sec:authorize="hasAuthority('ROLE_ADMIN')">
     <dialog th:replace="~{papers/v2/editor :: dialog}"></dialog>

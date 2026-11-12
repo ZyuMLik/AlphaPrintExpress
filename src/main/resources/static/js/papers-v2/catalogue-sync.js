@@ -25,7 +25,8 @@
     window.startPapersCatalogueSync = function (panel, stock, applyCatalogue) {
         const button = panel.querySelector('[data-catalogue-refresh]');
         const updated = panel.querySelector('[data-catalogue-updated]');
-        const message = panel.querySelector('[data-catalogue-message]');
+        const progress = panel.querySelector('[data-catalogue-progress]').textContent;
+        const message = panel.closest('.pv2-tablebox').querySelector('[data-catalogue-message]');
         const configured = Number(panel.dataset.catalogueInterval);
         const interval = Number.isSafeInteger(configured) && configured > 0 ? configured : defaultInterval;
         let lastApplied = Date.now();
@@ -61,7 +62,7 @@
             due = Date.now() + interval;
             const timeout = setTimeout(() => controller.abort(), 15000);
             button.setAttribute('aria-disabled', 'true');
-            message.textContent = 'Обновляем каталог…';
+            message.textContent = progress;
             try {
                 const response = await fetch(panel.dataset.catalogueUrl, {
                     method: 'GET', cache: 'no-store', credentials: 'same-origin', redirect: 'manual',
