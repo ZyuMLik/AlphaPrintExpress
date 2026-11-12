@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+<svg th:fragment="editIcon" class="pv2-icon-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4"/></svg>
+<dialog id="paperEditor" class="pv2-editor" th:fragment="dialog" aria-labelledby="paperEditorTitle"
+        th:attr="data-api=@{/api/papers-v2},data-actor=${#authentication.principal.accountId}">
+  <template id="paperEditorRow">
+    <table><tbody><tr>
+      <td><span class="pv2-pill"></span></td>
+      <td><button type="button" class="pv2-edit-paper" data-edit-paper aria-haspopup="dialog" aria-controls="paperEditor">
+        <span></span><svg th:replace="~{papers/v2/editor :: editIcon}"></svg>
+      </button></td>
+      <td></td><td></td><td><span class="pv2-remaining"></span></td><td></td>
+    </tr></tbody></table>
+  </template>
+  <div class="pv2-editor-shakti" aria-hidden="true" hidden>
+    <img th:src="@{/img/papers-v2/shakti-editor-peek.png}" width="650" height="411" alt="">
+    <p></p>
+  </div>
+  <div class="pv2-editor-panel">
+    <header class="pv2-editor-header">
+      <h2 id="paperEditorTitle" tabindex="-1">Редактирование бумаги</h2>
+      <button class="pv2-editor-close" type="button" aria-label="Закрыть редактор">×</button>
+    </header>
+    <form class="pv2-editor-form" novalidate>
+      <div class="pv2-editor-body">
+        <p class="pv2-editor-loading" role="status" hidden>Получаем актуальные данные…</p>
+        <div class="pv2-editor-content" hidden>
+          <dl class="pv2-editor-summary">
+            <div><dt>Ячейка</dt><dd data-paper-value="cell"></dd></div>
+            <div><dt>Плотность</dt><dd data-paper-value="density"></dd></div>
+            <div><dt>Формат</dt><dd data-paper-value="format"></dd></div>
+            <div><dt>Филиал</dt><dd data-paper-value="office"></dd></div>
+          </dl>
+          <fieldset class="pv2-editor-fields">
+            <div class="pv2-editor-stock">
+              <div>
+                <span>Текущий остаток</span>
+                <strong data-paper-value="sheets"></strong>
+              </div>
+              <div class="pv2-editor-delta">
+                <label for="paperDelta">Добавить / убавить</label>
+                <input id="paperDelta" name="delta" type="text" autocomplete="off" spellcheck="false"
+                       aria-describedby="paperDeltaHint paperDeltaError">
+                <span id="paperDeltaHint">+ приход / − расход</span>
+              </div>
+              <p id="paperDeltaError" role="status"></p>
+            </div>
+            <details class="pv2-editor-metadata">
+              <summary>Редактировать характеристики</summary>
+              <div class="pv2-editor-metadata-fields">
+                <label class="pv2-editor-name">Название<input name="name" type="text" required maxlength="255"></label>
+                <label>Ячейка<input name="cell" type="text" required maxlength="255"></label>
+                <label>Плотность<input name="density" type="number" required min="1" max="2147483647" step="1"></label>
+                <label>Ширина, мм<input name="width" type="number" required min="1" max="2147483647" step="1"></label>
+                <label>Высота, мм<input name="height" type="number" required min="1" max="2147483647" step="1"></label>
+                <label>Филиал
+                  <select name="officeId" required>
+                    <option value="">Выберите филиал</option>
+                    <option th:each="office : ${paperEditorOffices}" th:value="${office.id}" th:text="${office.office}"></option>
+                  </select>
+                </label>
+              </div>
+            </details>
+          </fieldset>
+        </div>
+        <p id="paperEditorMessage" class="pv2-editor-message" role="status" aria-live="polite" aria-atomic="true"></p>
+        <div class="pv2-editor-recovery">
+          <button type="button" class="pv2-editor-button" data-editor-refresh hidden>Обновить данные</button>
+          <button type="button" class="pv2-editor-button" data-editor-retry hidden>Повторить исходную команду</button>
+          <a th:href="@{/login}" data-editor-login target="_blank" rel="noopener" hidden>Войти снова</a>
+          <button type="button" class="pv2-editor-button" data-editor-reload hidden>Обновить страницу после входа</button>
+        </div>
+        <div class="pv2-editor-close-warning" data-editor-close-warning hidden>
+          <p id="paperEditorCloseWarning">Есть несохранённые изменения. Черновик останется в этой вкладке.</p>
+          <button type="button" class="pv2-editor-button" data-editor-continue
+                  aria-describedby="paperEditorCloseWarning">Продолжить редактирование</button>
+          <button type="button" class="pv2-editor-button" data-editor-close-draft>Закрыть с черновиком</button>
+        </div>
+      </div>
+      <footer class="pv2-editor-footer">
+        <button type="submit" class="pv2-editor-button pv2-editor-save" disabled>Сохранить</button>
+      </footer>
+    </form>
+  </div>
+</dialog>
+</body>
+</html>

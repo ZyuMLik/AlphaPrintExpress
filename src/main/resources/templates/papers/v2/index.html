@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -7,6 +7,13 @@
   <link rel="icon" th:href="@{/favicon/favicon-32x32.png}" type="image/png" sizes="32x32">
   <link rel="stylesheet" th:href="@{/css/papers-v2.css}">
   <script th:src="@{/js/papers-v2/ui.js}" defer></script>
+  <th:block th:if="${paperEditorEnabled == true}">
+    <th:block sec:authorize="hasAuthority('ROLE_ADMIN')">
+      <meta name="pv2-csrf" th:content="${_csrf.token}">
+      <meta name="pv2-csrf-header" th:content="${_csrf.headerName}">
+      <script th:src="@{/js/papers-v2/editor.js}" defer></script>
+    </th:block>
+  </th:block>
 </head>
 <body class="papers-v2" data-theme="base">
 <div class="pv2-app">
@@ -20,11 +27,21 @@
     </h1>
     <section th:replace="~{papers/v2/fragments :: shaktiFact}"></section>
     <th:block th:replace="~{papers/v2/fragments :: filters}"></th:block>
+    <th:block th:if="${paperEditorEnabled == true}">
+      <div id="paperEditorRecovery" class="pv2-editor-recovery" sec:authorize="hasAuthority('ROLE_ADMIN')" hidden></div>
+      <p id="paperEditorSaved" class="pv2-editor-saved" sec:authorize="hasAuthority('ROLE_ADMIN')" role="status"></p>
+    </th:block>
     <div th:replace="~{papers/v2/fragments :: stockTable}"></div>
     <p class="pv2-notice" th:if="${preview}">Предпросмотр. В таблице демонстрационные данные.</p>
-    <p class="pv2-notice" th:if="${labPreview}">Локальный предпросмотр.</p>
+    <p class="pv2-notice" th:if="${labPreview}"
+       th:text="${paperEditorEnabled == true ? 'Лаборатория редактора. Изменения сохраняются во временной базе с синтетическими данными.' : 'Локальный предпросмотр.'}">Локальный предпросмотр.</p>
   </main>
 </div>
 <dialog th:replace="~{papers/v2/fragments :: shaktiDialog}"></dialog>
+<th:block th:if="${paperEditorEnabled == true}">
+  <th:block sec:authorize="hasAuthority('ROLE_ADMIN')">
+    <dialog th:replace="~{papers/v2/editor :: dialog}"></dialog>
+  </th:block>
+</th:block>
 </body>
 </html>

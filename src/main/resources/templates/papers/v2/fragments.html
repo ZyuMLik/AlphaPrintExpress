@@ -113,15 +113,23 @@
       <label for="paperSearch" th:text="${labPreview} ? 'Поиск по названию и плотности' : 'Поиск по названию'">Поиск по названию</label>
       <div class="pv2-field">
         <button class="pv2-search-submit" type="submit" aria-label="Найти бумагу"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg></button>
-        <input id="paperSearch" name="name" type="search" autocomplete="off" th:value="${name}"
+        <input id="paperSearch" name="name" type="search" inputmode="search" autocomplete="off" th:value="${name}"
                th:placeholder="${labPreview} ? 'Например, мел 300' : 'Например, мелованная'">
+        <button class="pv2-search-clear" type="button" data-clear-search="name" hidden
+                aria-controls="paperSearch" aria-label="Очистить поиск по названию и плотности" th:if="${labPreview == true}">
+          <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
       </div>
     </div>
     <div class="pv2-search-control">
       <label for="cellSearch">Поиск по ячейке</label>
       <div class="pv2-field">
         <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg>
-        <input id="cellSearch" name="cell" type="search" autocomplete="off" th:value="${cell}" placeholder="Например, A-01">
+        <input id="cellSearch" name="cell" type="search" inputmode="search" autocomplete="off" th:value="${cell}" placeholder="Например, A-01">
+        <button class="pv2-search-clear" type="button" data-clear-search="cell" hidden
+                aria-controls="cellSearch" aria-label="Очистить поиск по ячейке" th:if="${labPreview == true}">
+          <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
       </div>
     </div>
     <input type="hidden" name="sort" th:if="${labPreview != true or sort != null}" th:value="${sort != null ? sort : 1}">
@@ -130,7 +138,8 @@
 
 <div class="pv2-tablebox" th:fragment="stockTable">
   <p class="pv2-scroll-hint" id="scrollHint" hidden>Прокрутите таблицу вправо, чтобы увидеть остальные столбцы.</p>
-  <div class="pv2-table-scroll" id="stockScroll" role="region" aria-label="Склад бумаги">
+  <div class="pv2-table-scroll" id="stockScroll" role="region" aria-label="Склад бумаги"
+       th:attr="data-office-id=${activeOfficeId}">
     <table class="pv2-tbl">
       <thead>
         <tr>
@@ -145,9 +154,16 @@
       <tbody id="stock">
         <tr th:each="paper : ${labPreview == true ? catalogue : allPapers}"
             th:hidden="${labPreview == true and !matchingPaperIds.contains(paper.id)}"
-            th:attr="data-paper-id=${paper.id},data-density=${paper.density},data-width=${paper.width},data-height=${paper.height},data-sheets=${paper.sheets}">
+            th:attr="data-paper-id=${paper.id},data-density=${paper.density},data-width=${paper.width},data-height=${paper.height},data-sheets=${paper.sheets},data-changed=${paper.dateOfChanges?.time}">
           <td><span class="pv2-pill" th:text="${paper.cell}"></span></td>
-          <td th:text="${paper.name}"></td>
+          <td>
+            <th:block th:if="${paperEditorEnabled == true}" sec:authorize="hasAuthority('ROLE_ADMIN')">
+              <button type="button" class="pv2-edit-paper" data-edit-paper aria-haspopup="dialog" aria-controls="paperEditor" hidden>
+                <svg th:replace="~{papers/v2/editor :: editIcon}"></svg>
+              </button>
+            </th:block>
+            <span th:text="${paper.name}"></span>
+          </td>
           <td th:text="${paper.density + (#strings.containsIgnoreCase(paper.name, 'пластик') ? ' мкн' : ' г/м²')}"></td>
           <td th:text="|${paper.width} × ${paper.height} мм|"></td>
           <td>

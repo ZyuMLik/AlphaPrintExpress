@@ -85,8 +85,18 @@ function preview(query = '') {
     const fallback = new Element('button');
     fallback.append(new Element('svg'));
     form.append(fallback);
-    form.querySelector = () => fallback;
-    const fields = {name: {name: 'name', value: ''}, cell: {name: 'cell', value: ''}};
+    const fields = {};
+    const clearButtons = {};
+    let focusedField;
+    for (const name of ['name', 'cell']) {
+        const field = Object.assign(new Element('input'), {name, value: '', type: 'search'});
+        field.focus = () => { focusedField = field; };
+        fields[name] = field;
+        clearButtons[name] = Object.assign(new Element('button'), {hidden: true, type: 'button'});
+    }
+    const formControls = {'.pv2-search-submit': fallback,
+        '[data-clear-search="name"]': clearButtons.name, '[data-clear-search="cell"]': clearButtons.cell};
+    form.querySelector = selector => formControls[selector];
     form.elements = {namedItem: key => fields[key]};
     const tabs = [route + '?officeId=1', route + '?officeId=2', route].map(href => {
         const url = new URL(href);
@@ -107,7 +117,9 @@ function preview(query = '') {
         fetch: () => assert.fail('Filtering must not make network requests')
     });
     return {
-        fields, form, tabs, location, empty, headers, historyWrites,
+        fields, clearButtons, form, tabs, location, empty, headers, historyWrites,
+        focused: () => focusedField,
+        clear: key => clearButtons[key].dispatchEvent(new Event('click')),
         search(name, cell = '') {
             fields.name.value = name;
             fields.cell.value = cell;
@@ -209,4 +221,50 @@ test('restores saved filters, preserves branch and legacy sort, and updates all 
     const submit = new Event('submit', {cancelable: true});
     view.form.dispatchEvent(submit);
     assert.equal(submit.defaultPrevented, true);
+});
+
+test('clear buttons track each field independently, including when restoring history', () => {
+    const view = preview('?name=%D0%BC%D0%B5%D0%BB');
+    assert.equal(view.clearButtons.name.hidden, false);
+    assert.equal(view.clearButtons.cell.hidden, true);
+    assert.equal(view.fields.name.type, 'text');
+    assert.equal(view.fields.name.getAttribute('role'), 'searchbox');
+    view.search('', 'А-10');
+    assert.equal(view.clearButtons.name.hidden, true);
+    assert.equal(view.clearButtons.cell.hidden, false);
+    view.openHistory(route);
+    assert.equal(view.clearButtons.name.hidden, true);
+    assert.equal(view.clearButtons.cell.hidden, true);
+});
+
+test('clearing one filter refreshes the rows and URL and returns focus without changing the other filter', () => {
+    const view = preview('?officeId=2&name=%D0%BC%D0%B5%D0%BB&cell=%D0%90-2&sort=4');
+    view.sort('sheets');
+    view.sort('sheets');
+    view.clear('name');
+    assert.equal(view.focused(), view.fields.name);
+    assert.equal(view.fields.name.value, '');
+    assert.equal(view.fields.cell.value, 'А-2');
+    assert.equal(view.clearButtons.name.hidden, true);
+    assert.equal(view.clearButtons.cell.hidden, false);
+    assert.deepEqual(view.visible(), [2]);
+    assert.deepEqual(Object.fromEntries(new URL(view.location.href).searchParams),
+        {officeId: '2', sort: '4', cell: 'А-2'});
+
+    view.search('мел', 'А-2');
+    view.clear('cell');
+    assert.equal(view.focused(), view.fields.cell);
+    assert.equal(view.fields.name.value, 'мел');
+    assert.equal(view.fields.cell.value, '');
+    assert.equal(view.clearButtons.name.hidden, false);
+    assert.equal(view.clearButtons.cell.hidden, true);
+    assert.equal(view.headers.sheets.getAttribute('aria-sort'), 'descending');
+    assert.deepEqual(view.visible(), [4, 2]);
+    assert.deepEqual(Object.fromEntries(new URL(view.location.href).searchParams),
+        {officeId: '2', sort: '4', name: 'мел'});
+    assert.deepEqual(view.tabs.map(tab => Object.fromEntries(new URL(tab.href).searchParams)), [
+        {officeId: '1', sort: '4', name: 'мел'},
+        {officeId: '2', sort: '4', name: 'мел'},
+        {sort: '4', name: 'мел'}
+    ]);
 });

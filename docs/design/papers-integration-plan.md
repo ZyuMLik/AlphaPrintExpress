@@ -149,7 +149,7 @@ SHOW GRANTS FOR 'ape_papers_preview'@'127.0.0.1';
   read -r -s -p 'Пароль лабораторной MySQL: ' PAPERS_LAB_DB_PASSWORD || exit 1
   printf '\n'
   export PAPERS_LAB_DB_USER PAPERS_LAB_DB_PASSWORD
-  bash ./mvnw -Dspring-boot.run.main-class=com.zyumlik.springboot.alphaprintexpress.PapersV2Lab spring-boot:test-run
+  bash ./mvnw -Dstart-class=com.zyumlik.springboot.alphaprintexpress.PapersV2Lab spring-boot:test-run
 )
 ```
 

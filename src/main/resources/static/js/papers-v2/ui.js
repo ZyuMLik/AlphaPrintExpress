@@ -76,10 +76,23 @@
     function enableLiveStock(form, tableScroll, emptyMessage, officeTabs) {
         const nameField = form.elements.namedItem('name');
         const cellField = form.elements.namedItem('cell');
+        const searchFields = [nameField, cellField].map(field => {
+            const clear = form.querySelector(`[data-clear-search="${field.name}"]`);
+            // Keep the search semantics and use a single clear button across browsers.
+            field.type = 'text';
+            field.setAttribute('role', 'searchbox');
+            clear.addEventListener('click', () => {
+                field.value = '';
+                field.focus();
+                updateSearch();
+            });
+            return {field, clear};
+        });
+        const serverSort = Number(form.elements.namedItem('sort')?.value ?? 0);
         const stock = tableScroll.querySelector('#stock');
         const collator = new Intl.Collator('ru', {numeric: true, sensitivity: 'base'});
         const normalize = value => value.toLowerCase().replaceAll('ё', 'е');
-        const rows = Array.from(stock.rows, row => ({
+        const readRow = row => ({
             row,
             name: normalize(row.cells[1].textContent.trim()),
             cell: normalize(row.cells[0].textContent.trim()),
@@ -87,15 +100,18 @@
             density: Number(row.dataset.density),
             width: Number(row.dataset.width),
             height: Number(row.dataset.height),
-            sheets: Number(row.dataset.sheets)
-        }));
+            sheets: Number(row.dataset.sheets),
+            changed: Number(row.dataset.changed || -Infinity)
+        });
+        const rows = Array.from(stock.rows, readRow);
         const comparators = {
             cell: (a, b) => collator.compare(a.cell, b.cell),
             name: (a, b) => collator.compare(a.name, b.name),
             office: (a, b) => collator.compare(a.office, b.office),
             density: (a, b) => a.density - b.density,
             format: (a, b) => a.width - b.width || a.height - b.height,
-            sheets: (a, b) => a.sheets - b.sheets
+            sheets: (a, b) => a.sheets - b.sheets,
+            changed: (a, b) => b.changed - a.changed
         };
         let activeHeader;
         let direction = 1;
@@ -125,7 +141,7 @@
         }
 
         function setQuery(url) {
-            for (const field of [nameField, cellField]) {
+            for (const {field} of searchFields) {
                 if (field.value.trim()) {
                     url.searchParams.set(field.name, field.value);
                 } else {
@@ -142,9 +158,16 @@
             }
         }
 
-        function updateSearch() {
+        function updateSearchView() {
+            for (const {field, clear} of searchFields) {
+                clear.hidden = field.value === '';
+            }
             updateRows();
             updateOfficeLinks();
+        }
+
+        function updateSearch() {
+            updateSearchView();
             const url = new URL(window.location.href);
             setQuery(url);
             if (url.href !== window.location.href) {
@@ -156,8 +179,7 @@
             const params = new URL(window.location.href).searchParams;
             nameField.value = params.get('name') ?? '';
             cellField.value = params.get('cell') ?? '';
-            updateRows();
-            updateOfficeLinks();
+            updateSearchView();
         }
 
         for (const header of tableScroll.querySelectorAll('th[data-sort]')) {
@@ -188,6 +210,25 @@
             if (event.persisted) {
                 restoreQuery();
             }
+        });
+        stock.addEventListener('papers:updated', event => {
+            const row = event.detail;
+            const index = rows.findIndex(item => item.row === row);
+            if (row.parentNode === stock) {
+                if (index < 0) {
+                    rows.push(readRow(row));
+                } else {
+                    rows[index] = readRow(row);
+                }
+                if (!activeHeader) {
+                    const key = ['changed', 'name', 'cell', 'sheets', 'density'][serverSort];
+                    rows.sort(comparators[key]);
+                    stock.append(...rows.map(item => item.row));
+                }
+            } else if (index >= 0) {
+                rows.splice(index, 1);
+            }
+            updateRows();
         });
         restoreQuery();
 

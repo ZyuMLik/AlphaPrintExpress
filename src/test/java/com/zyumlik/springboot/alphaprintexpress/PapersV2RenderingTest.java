@@ -28,6 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -101,6 +102,34 @@ class PapersV2RenderingTest {
                 .doesNotContain("href=\"/login\"", "href=\"/addUser\"", "href=\"/adminPanel\"");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"ROLE_ADMIN", "ROLE_SUPER_ADMIN", "ROLE_USER"})
+    void editorMarkupRequiresBothTheOptInAndTheAdminRole(String role) throws Exception {
+        var account = TestAccounts.account(1, "preview-user", role);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(account));
+        var principal = user(new MyUserDetails(account));
+
+        assertThat(render(get("/papers").with(principal))).doesNotContain("id=\"paperEditor\"", "data-edit-paper");
+        String html = render(get("/papers").param("editor", "true").with(principal));
+        if (role.equals("ROLE_ADMIN")) {
+            assertThat(html).contains("id=\"paperEditor\"", "data-edit-paper", "data-actor=\"1\"",
+                    "data-api=\"/api/papers-v2\"", "name=\"pv2-csrf\"", "src=\"/js/papers-v2/editor.js\"",
+                    "Добавить / убавить", "Текущий остаток", "Закрыть с черновиком",
+                    "class=\"pv2-editor-shakti\" aria-hidden=\"true\" hidden",
+                    "src=\"/img/papers-v2/shakti-editor-peek.png\"",
+                    "<option value=\"1\">Крылова</option>")
+                    .doesNotContain("После изменения", "paperStockPreview", "data-editor-cancel");
+        } else {
+            assertThat(html).doesNotContain("id=\"paperEditor\"", "data-edit-paper", "name=\"pv2-csrf\"");
+        }
+    }
+
+    @Test
+    void guestCannotRenderEditorEvenWhenPreviewOptsIn() throws Exception {
+        assertThat(render(get("/papers").param("editor", "true")))
+                .doesNotContain("id=\"paperEditor\"", "data-edit-paper", "name=\"pv2-csrf\"");
+    }
+
     @Test
     void inventoryUsesExistingUnitsAndAllThreeStockStates() throws Exception {
         String html = render(get("/papers"));
@@ -134,8 +163,9 @@ class PapersV2RenderingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/css/papers-v2.css", "/js/papers-v2/ui.js", "/img/papers-v2/ape-logo.svg",
-            "/img/papers-v2/shakti-professor.png", "/img/papers-v2/shakti-professor-full.png"})
+    @ValueSource(strings = {"/css/papers-v2.css", "/js/papers-v2/ui.js", "/js/papers-v2/editor.js", "/img/papers-v2/ape-logo.svg",
+            "/img/papers-v2/shakti-professor.png", "/img/papers-v2/shakti-professor-full.png",
+            "/img/papers-v2/shakti-editor-peek.png"})
     void approvedResourcesAreServedToGuests(String path) throws Exception {
         var response = mvc.perform(get(path)).andExpect(status().isOk()).andReturn().getResponse();
         assertThat(response.getContentAsByteArray()).isNotEmpty();
@@ -178,9 +208,11 @@ class PapersV2RenderingTest {
         }
 
         @GetMapping("/papers")
-        String preview(Model model) {
+        String preview(@RequestParam(defaultValue = "false") boolean editor, Model model) {
             model.addAttribute("allPapers", paperService.getAllPapers());
             model.addAttribute("preview", true);
+            model.addAttribute("paperEditorEnabled", editor);
+            model.addAttribute("paperEditorOffices", List.of(office(1, "Крылова")));
             return "papers/v2/index";
         }
     }

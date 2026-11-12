@@ -221,7 +221,10 @@ class PapersV2LabMvcTest {
         String html = assertInventory(get(saved), List.of(krilovaPaper));
         assertThat(html).containsPattern("method=\"get\"\\s+action=\"/lab/papers-v2\"")
                 .contains("name=\"officeId\" value=\"1\"", "value=\"МЁЛ--бумага +\"",
-                "value=\"а-01 + &amp;\"", "type=\"hidden\" name=\"sort\" value=\"3\"")
+                "value=\"а-01 + &amp;\"", "type=\"hidden\" name=\"sort\" value=\"3\"",
+                "id=\"paperSearch\" name=\"name\" type=\"search\"", "id=\"cellSearch\" name=\"cell\" type=\"search\"",
+                "class=\"pv2-search-submit\" type=\"submit\"",
+                "type=\"button\" data-clear-search=\"name\" hidden", "type=\"button\" data-clear-search=\"cell\" hidden")
                 .doesNotContain("disabled=\"disabled\"");
         List<String> tabs = OFFICE_TAB.matcher(html).results()
                 .map(tab -> HtmlUtils.htmlUnescape(tab.group(1))).toList();

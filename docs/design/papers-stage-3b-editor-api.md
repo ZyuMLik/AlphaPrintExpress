@@ -65,3 +65,23 @@ MAVEN_OPTS=-Xmx256m bash ./mvnw -Pmysql-it -Dit.test=PaperWriteMySqlIT \
 Для отдельного распакованного MySQL 5.7 передать `-Dape.paper.mysql.binary=/path/to/mysqld`, `-Dape.paper.mysql.expected-version=5.7.42` и при необходимости `-Dape.paper.mysql.basedir=…`, `-Dape.paper.mysql.lc-messages-dir=…`, `-Dape.paper.mysql.plugin-dir=…`, `-Dape.paper.mysql.library-dir=…`. Запускать версии последовательно. [MVC-тест](../../src/test/java/com/zyumlik/springboot/alphaprintexpress/PaperEditorMvcTest.java) · [Тест MySQL](../../src/test/java/com/zyumlik/springboot/alphaprintexpress/PaperWriteMySqlIT.java)
 
 На MySQL 5.7.42 Hibernate 6.4 сообщает, что штатный `MySQLDialect` официально рассчитан на MySQL 8.0 и выше. Проверенные сценарии записи и блокировки проходят на 5.7.42. Новые запросы к MySQL 5.7 следует проверять отдельными интеграционными тестами.
+
+## Лаборатория редактора 3В
+
+На Linux запустите из корня проекта под обычным пользователем с доступным `/usr/sbin/mysqld`. Выберите отдельный пароль только для этого запуска. Команда запускает тестовый класс на `127.0.0.1:18083`.
+
+```bash
+read -rsp 'Пароль лаборатории: ' PAPERS_EDITOR_LAB_PASSWORD
+printf '\n'
+export PAPERS_EDITOR_LAB_PASSWORD
+MAVEN_OPTS=-Xmx256m bash ./mvnw \
+  -Dstart-class=com.zyumlik.springboot.alphaprintexpress.PapersV2EditorLab \
+  -Dspring-boot.run.jvmArguments=-Xmx256m spring-boot:test-run
+unset PAPERS_EDITOR_LAB_PASSWORD
+```
+
+Войдите как `paper-lab` на [локальной странице входа](http://127.0.0.1:18083/login) и нажмите на название позиции в [каталоге](http://127.0.0.1:18083/lab/papers-v2). В каталоге представлены оба филиала и позиции с учётом и «Без учёта». Запись проходит через защищённый API с CSRF в отдельной временной схеме InnoDB. При каждом запуске стенд создаёт собственный `mysqld` на случайном loopback-порту, проверяет его идентичность, выполняет SQL V1–V3 и загружает синтетические данные. Конфигурация основного приложения и старые обработчики записи в этом процессе отсутствуют. Завершите процесс сочетанием Ctrl+C. Стенд останавливает созданный им MySQL и удаляет его временный каталог.
+
+Для браузерной проверки запустите `python3 src/test/browser/run_papers_v2_editor.py` в отдельном терминале с тем же `PAPERS_EDITOR_LAB_PASSWORD` и установленным Firefox. Проверка меняет синтетические позиции. Для повторного прогона сначала перезапустите лабораторию с чистой схемой.
+
+Редактор сохраняет черновики и неподтверждённые операции в пределах вкладки и учётной записи. После повторного входа обновите исходную вкладку, затем явно повторите сохранённую команду. При конфликте версии обновление снимка сохраняет введённую дельту и поля, которые изменил пользователь. Поля, которые пользователь не редактировал, берутся из нового снимка.
