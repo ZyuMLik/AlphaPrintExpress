@@ -90,54 +90,146 @@
         });
         const serverSort = Number(form.elements.namedItem('sort')?.value ?? 0);
         const stock = tableScroll.querySelector('#stock');
+        const office = tableScroll.dataset?.officeId;
         const collator = new Intl.Collator('ru', {numeric: true, sensitivity: 'base'});
         const normalize = value => value.toLowerCase().replaceAll('ё', 'е');
-        const readRow = row => ({
-            row,
-            name: normalize(row.cells[1].textContent.trim()),
-            cell: normalize(row.cells[0].textContent.trim()),
-            office: row.cells[5].textContent.trim(),
-            density: Number(row.dataset.density),
-            width: Number(row.dataset.width),
-            height: Number(row.dataset.height),
-            sheets: Number(row.dataset.sheets),
-            changed: Number(row.dataset.changed || -Infinity)
-        });
-        const rows = Array.from(stock.rows, readRow);
+        const readRow = row => {
+            const text = cell => cell.querySelector?.('span')?.textContent ?? cell.textContent.trim();
+            const name = text(row.cells[1]);
+            const cell = text(row.cells[0]);
+            return {row, name, cell, searchName: normalize(name.trim()), searchCell: normalize(cell.trim()),
+                office: row.cells[5].textContent.trim(), density: Number(row.dataset.density),
+                width: Number(row.dataset.width), height: Number(row.dataset.height),
+                sheets: Number(row.dataset.sheets), changed: Number(row.dataset.changed || -Infinity)};
+        };
+        const rows = new Map(Array.from(stock.rows, row => [row.dataset.paperId, readRow(row)]));
         const comparators = {
-            cell: (a, b) => collator.compare(a.cell, b.cell),
-            name: (a, b) => collator.compare(a.name, b.name),
+            cell: (a, b) => collator.compare(a.searchCell, b.searchCell),
+            name: (a, b) => collator.compare(a.searchName, b.searchName),
             office: (a, b) => collator.compare(a.office, b.office),
             density: (a, b) => a.density - b.density,
             format: (a, b) => a.width - b.width || a.height - b.height,
             sheets: (a, b) => a.sheets - b.sheets,
             changed: (a, b) => b.changed - a.changed
         };
+        const compareText = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+        const serverComparators = [comparators.changed, (a, b) => compareText(a.name, b.name),
+            (a, b) => compareText(a.cell, b.cell), comparators.sheets, comparators.density];
         let activeHeader;
         let direction = 1;
 
-        function updateRows() {
+        function updateRows(reorderBase = false) {
             const tokens = normalize(nameField.value).split(/[\s|-]+/).filter(Boolean)
                 .map(token => /^[0-9]+$/.test(token) ? Number(token) : token);
             const cellQuery = normalize(cellField.value.trim());
-            const visible = rows.filter(item => {
-                const matches = item.cell.includes(cellQuery) && tokens.every(token =>
-                    typeof token === 'number' ? item.density === token : item.name.includes(token));
+            const ordered = [...rows.values()];
+            const visible = ordered.filter(item => {
+                const matches = item.searchCell.includes(cellQuery) && tokens.every(token =>
+                    typeof token === 'number' ? item.density === token : item.searchName.includes(token));
                 item.row.hidden = !matches;
                 return matches;
             });
             emptyMessage.hidden = visible.length > 0;
 
-            if (activeHeader) {
-                const key = activeHeader.dataset.sort;
-                visible.sort((a, b) => {
+            if (activeHeader || reorderBase) {
+                const key = activeHeader?.dataset.sort;
+                const compare = key ? comparators[key] : serverComparators[serverSort];
+                ordered.sort((a, b) => {
                     if (key === 'sheets' && (a.sheets < 0 || b.sheets < 0)) {
                         return Number(a.sheets < 0) - Number(b.sheets < 0);
                     }
-                    return direction * comparators[key](a, b);
+                    return direction * compare(a, b);
                 });
-                stock.append(...visible.map(item => item.row));
+                const focusedRow = document.activeElement?.closest('tr');
+                let next = null;
+                for (const {row} of ordered.reverse()) {
+                    if (row !== focusedRow && (row.parentNode !== stock || row.nextElementSibling !== next)) {
+                        stock.insertBefore(row, next);
+                    }
+                    next = row;
+                }
             }
+        }
+
+        function removePaper(id) {
+            rows.get(id)?.row.remove();
+            rows.delete(id);
+        }
+
+        function belongsToOffice(paper) {
+            return !office || String(paper.officePaper?.id) === office;
+        }
+
+        function upsertPaper(paper) {
+            const id = String(paper.id);
+            let row = rows.get(id)?.row;
+            if (!row) {
+                row = page.querySelector('#paperStockRow').content.querySelector('tr').cloneNode(true);
+                row.dataset.paperId = id;
+                const edit = row.querySelector('[data-edit-paper]');
+                if (edit) {
+                    edit.prepend(edit.nextElementSibling);
+                }
+            }
+            const [cell, name, density, format, stockCell, officeCell] = row.cells;
+            const remaining = stockCell.querySelector('span');
+            const units = paper.name.toLowerCase().includes('пластик') ? ' мкн' : ' г/м²';
+            const labels = [
+                [cell.querySelector('span'), paper.cell], [name.querySelector('span'), paper.name],
+                [density, paper.density + units], [format, paper.width + ' × ' + paper.height + ' мм'],
+                [remaining, paper.sheets < 0 ? 'Без учёта' : paper.sheets + ' л.'],
+                [officeCell, paper.officePaper?.office ?? '—']
+            ];
+            for (const [element, label] of labels) {
+                if (element.textContent !== label) {
+                    element.textContent = label;
+                }
+            }
+            remaining.classList.toggle('pv2-stock-untracked', paper.sheets < 0);
+            remaining.classList.toggle('pv2-stock-low', paper.sheets >= 0 && paper.sheets < 20);
+            const date = paper.dateOfChanges;
+            const data = {density: paper.density, width: paper.width, height: paper.height, sheets: paper.sheets,
+                changed: date == null ? '' : typeof date === 'number' ? date : Date.parse(date)};
+            for (const [key, value] of Object.entries(data)) {
+                if (row.dataset[key] !== String(value)) {
+                    row.dataset[key] = value;
+                }
+            }
+            rows.set(id, readRow(row));
+        }
+
+        function reconcileTable(update) {
+            const active = document.activeElement;
+            const focusedInStock = active && stock.contains(active);
+            const {scrollLeft, scrollTop} = tableScroll;
+            const {scrollX, scrollY} = window;
+            update();
+            updateRows(true);
+            if (focusedInStock && (!active.isConnected || active.closest('[hidden]'))) {
+                nameField.focus({preventScroll: true});
+            }
+            tableScroll.scrollLeft = scrollLeft;
+            tableScroll.scrollTop = scrollTop;
+            if (window.scrollX !== scrollX || window.scrollY !== scrollY) {
+                window.scrollTo(scrollX, scrollY);
+            }
+        }
+
+        function applyCatalogue(catalogue) {
+            reconcileTable(() => {
+                const current = new Set();
+                for (const paper of catalogue) {
+                    if (belongsToOffice(paper)) {
+                        current.add(String(paper.id));
+                        upsertPaper(paper);
+                    }
+                }
+                for (const id of rows.keys()) {
+                    if (!current.has(id)) {
+                        removePaper(id);
+                    }
+                }
+            });
         }
 
         function setQuery(url) {
@@ -211,28 +303,22 @@
                 restoreQuery();
             }
         });
-        stock.addEventListener('papers:updated', event => {
-            const row = event.detail;
-            const index = rows.findIndex(item => item.row === row);
-            if (row.parentNode === stock) {
-                if (index < 0) {
-                    rows.push(readRow(row));
+        stock.addEventListener('papers:updated', ({detail: {id, paper}}) => {
+            reconcileTable(() => {
+                if (paper && belongsToOffice(paper)) {
+                    upsertPaper(paper);
                 } else {
-                    rows[index] = readRow(row);
+                    removePaper(String(id));
                 }
-                if (!activeHeader) {
-                    const key = ['changed', 'name', 'cell', 'sheets', 'density'][serverSort];
-                    rows.sort(comparators[key]);
-                    stock.append(...rows.map(item => item.row));
-                }
-            } else if (index >= 0) {
-                rows.splice(index, 1);
-            }
-            updateRows();
+            });
         });
         restoreQuery();
 
         const submit = form.querySelector('.pv2-search-submit');
         submit.replaceWith(submit.firstElementChild);
+        const sync = page.querySelector('[data-catalogue-url]');
+        if (sync) {
+            window.startPapersCatalogueSync(sync, stock, applyCatalogue);
+        }
     }
 })();

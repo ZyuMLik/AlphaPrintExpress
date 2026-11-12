@@ -5,7 +5,6 @@
     }
 
     const stock = document.querySelector('#stock');
-    const stockScroll = document.querySelector('#stockScroll');
     const recovery = document.querySelector('#paperEditorRecovery');
     const saved = document.querySelector('#paperEditorSaved');
     const form = dialog.querySelector('form');
@@ -327,8 +326,7 @@
             return;
         }
         const draft = drafts.get(id) ?? {delta: '', changes: {}};
-        const row = Array.from(stock.rows).find(item => item.dataset.paperId === id);
-        current = {id, opener, row, draft};
+        current = {id, opener, draft};
         shakti.hidden = true;
         closeWarning.hidden = true;
         title.textContent = 'Редактирование бумаги';
@@ -390,35 +388,7 @@
     }
 
     function updateTable(state, paper) {
-        const office = stockScroll.dataset.officeId;
-        let row = state.row;
-        if (!paper || (office && String(paper.officePaper?.id) !== office)) {
-            if (!row) {
-                return;
-            }
-            row.remove();
-        } else {
-            if (!row) {
-                row = state.row = dialog.querySelector('#paperEditorRow').content.querySelector('tr').cloneNode(true);
-                row.dataset.paperId = paper.id;
-            }
-            const cells = row.cells;
-            cells[0].querySelector('span').textContent = paper.cell;
-            cells[1].querySelector('span').textContent = paper.name;
-            cells[2].textContent = densityLabel(paper);
-            cells[3].textContent = formatLabel(paper);
-            const remaining = cells[4].querySelector('span');
-            remaining.textContent = stockLabel(paper.sheets);
-            remaining.classList.toggle('pv2-stock-untracked', paper.sheets < 0);
-            remaining.classList.toggle('pv2-stock-low', paper.sheets >= 0 && paper.sheets < 20);
-            cells[5].textContent = paper.officePaper?.office ?? '—';
-            Object.assign(row.dataset, {density: paper.density, width: paper.width, height: paper.height,
-                sheets: paper.sheets, changed: paper.dateOfChanges == null ? '' : Date.parse(paper.dateOfChanges)});
-            if (row.parentNode !== stock) {
-                stock.append(row);
-            }
-        }
-        stock.dispatchEvent(new CustomEvent('papers:updated', {detail: row}));
+        stock.dispatchEvent(new CustomEvent('papers:updated', {detail: {id: state.id, paper}}));
     }
 
     function finishFailure(state, result) {

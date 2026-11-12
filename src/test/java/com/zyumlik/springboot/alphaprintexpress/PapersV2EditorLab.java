@@ -15,6 +15,7 @@ import com.zyumlik.springboot.alphaprintexpress.service.OfficeService;
 import com.zyumlik.springboot.alphaprintexpress.service.OfficeServiceImpl;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperEditorService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperLogsServiceImpl;
+import com.zyumlik.springboot.alphaprintexpress.service.PaperService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperServiceImpl;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteService;
 import com.zaxxer.hikari.HikariDataSource;
@@ -22,9 +23,11 @@ import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.context.TestComponent;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
@@ -48,7 +51,9 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.support.StandardServletEnvironment;
 
 @TestConfiguration(proxyBeanMethods = false)
@@ -57,12 +62,13 @@ import org.springframework.web.context.support.StandardServletEnvironment;
 @EnableJpaRepositories(basePackageClasses = PaperRepository.class,
         includeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,
                 classes = {PaperRepository.class, OfficeRepository.class, PaperLogsRepository.class}))
-@Import({PapersV2LabController.class, PapersV2EditorLab.EditorModel.class, PaperServiceImpl.class,
+@Import({PapersV2LabController.class, PapersV2EditorLab.EditorModel.class, PapersV2EditorLab.CatalogueRead.class, PaperServiceImpl.class,
         OfficeServiceImpl.class, PaperEditorController.class, PaperWriteErrorHandler.class,
         PaperEditorActivation.class, PaperWriteService.class, PaperLogsServiceImpl.class,
         PaperEditorService.class, PaperOperationRepository.class})
 public class PapersV2EditorLab {
     private static final String CATALOGUE = "/lab/papers-v2";
+    private static final String CATALOGUE_API = "/api/papers";
     private static final String USER = "paper-lab";
 
     public static void main(String[] args) {
@@ -78,13 +84,15 @@ public class PapersV2EditorLab {
         sources.addFirst(new MapPropertySource("papersV2EditorLab", Map.ofEntries(
                 Map.entry("spring.config.location", "optional:classpath:/papers-v2-editor-no-config/"),
                 Map.entry("server.address", "127.0.0.1"),
-                Map.entry("server.port", "18083"),
+                Map.entry("server.port", System.getenv().getOrDefault("PAPERS_EDITOR_LAB_PORT", "18083")),
                 Map.entry("spring.jpa.hibernate.ddl-auto", "validate"),
                 Map.entry("spring.jpa.open-in-view", "false"),
                 Map.entry("spring.sql.init.mode", "never"),
                 Map.entry("spring.flyway.enabled", "false"),
                 Map.entry("spring.liquibase.enabled", "false"),
                 Map.entry("spring.devtools.add-properties", "false"),
+                Map.entry("ape.papers.catalogue.interval-ms",
+                        System.getenv().getOrDefault("PAPERS_EDITOR_LAB_SYNC_INTERVAL_MS", "300000")),
                 Map.entry("ape.papers.protected-editor.enabled", "true"),
                 Map.entry("ape.papers.protected-editor.legacy-writers-drained", "true"))));
         var application = new SpringApplication(PapersV2EditorLab.class);
@@ -144,7 +152,7 @@ public class PapersV2EditorLab {
     @Bean
     SecurityFilterChain labAccess(HttpSecurity http) throws Exception {
         String api = PaperEditorController.PATH + "/*";
-        String[] readPaths = {CATALOGUE, "/css/papers-v2.css", "/js/papers-v2/**",
+        String[] readPaths = {CATALOGUE, CATALOGUE_API, "/css/papers-v2.css", "/js/papers-v2/**",
                 "/img/papers-v2/**", "/favicon/favicon-32x32.png"};
         return http.csrf(Customizer.withDefaults())
                 .authorizeHttpRequests(auth -> auth
@@ -163,12 +171,30 @@ public class PapersV2EditorLab {
                 .build();
     }
 
+    @RestController
+    @TestComponent
+    static class CatalogueRead {
+        private final PaperService papers;
+
+        CatalogueRead(PaperService papers) {
+            this.papers = papers;
+        }
+
+        // The production controller also owns legacy write routes. The lab mirrors only its GET.
+        @GetMapping(CATALOGUE_API)
+        List<Paper> catalogue() {
+            return papers.getAllPapers();
+        }
+    }
+
     @ControllerAdvice(assignableTypes = PapersV2LabController.class)
     static class EditorModel {
         private final OfficeService offices;
+        private final int catalogueInterval;
 
-        EditorModel(OfficeService offices) {
+        EditorModel(OfficeService offices, @Value("${ape.papers.catalogue.interval-ms:300000}") int catalogueInterval) {
             this.offices = offices;
+            this.catalogueInterval = catalogueInterval;
         }
 
         @ModelAttribute("paperEditorEnabled")
@@ -180,6 +206,11 @@ public class PapersV2EditorLab {
         @ModelAttribute("paperEditorOffices")
         List<Office> offices() {
             return offices.getAllOffice();
+        }
+
+        @ModelAttribute("paperCatalogueSyncInterval")
+        int catalogueInterval() {
+            return catalogueInterval;
         }
     }
 }

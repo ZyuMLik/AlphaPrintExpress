@@ -6,6 +6,7 @@
   <title>APE · Бумага</title>
   <link rel="icon" th:href="@{/favicon/favicon-32x32.png}" type="image/png" sizes="32x32">
   <link rel="stylesheet" th:href="@{/css/papers-v2.css}">
+  <script th:if="${paperCatalogueSyncInterval != null}" th:src="@{/js/papers-v2/catalogue-sync.js}" defer></script>
   <script th:src="@{/js/papers-v2/ui.js}" defer></script>
   <th:block th:if="${paperEditorEnabled == true}">
     <th:block sec:authorize="hasAuthority('ROLE_ADMIN')">

@@ -418,6 +418,34 @@ body.papers-v2::after {
   box-shadow: var(--shadow);
 }
 
+:where(body.papers-v2) .pv2-catalogue-sync:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
+  min-height: 2.75rem;
+  padding: .25rem .4rem;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+:where(body.papers-v2) .pv2-catalogue-refresh {
+  min-height: 2rem;
+  padding: .25rem .65rem;
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  background: var(--surface);
+  color: var(--action-text);
+}
+
+:where(body.papers-v2) .pv2-catalogue-refresh:hover { background: var(--action-hover); }
+:where(body.papers-v2) .pv2-catalogue-refresh[aria-disabled="true"] { cursor: wait; color: var(--muted); }
+:where(body.papers-v2) .pv2-catalogue-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .65rem;
+}
+
 :where(body.papers-v2) .pv2-table-scroll {
   overflow-x: auto;
   border-radius: 14px;

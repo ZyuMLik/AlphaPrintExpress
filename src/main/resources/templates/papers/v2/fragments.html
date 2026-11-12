@@ -137,6 +137,28 @@
 </th:block>
 
 <div class="pv2-tablebox" th:fragment="stockTable">
+  <div class="pv2-catalogue-sync" th:if="${paperCatalogueSyncInterval != null}" hidden
+       th:attr="data-catalogue-url=@{/api/papers},data-catalogue-interval=${paperCatalogueSyncInterval}">
+    <button type="button" class="pv2-catalogue-refresh" data-catalogue-refresh>Обновить</button>
+    <div class="pv2-catalogue-status" role="status" aria-atomic="true">
+      <time data-catalogue-updated hidden></time>
+      <span data-catalogue-message></span>
+    </div>
+  </div>
+  <template id="paperStockRow" th:if="${labPreview == true}">
+    <table><tbody><tr>
+      <td><span class="pv2-pill"></span></td>
+      <td>
+        <th:block th:if="${paperEditorEnabled == true}" sec:authorize="hasAuthority('ROLE_ADMIN')">
+          <button type="button" class="pv2-edit-paper" data-edit-paper aria-haspopup="dialog" aria-controls="paperEditor">
+            <svg th:replace="~{papers/v2/editor :: editIcon}"></svg>
+          </button>
+        </th:block>
+        <span></span>
+      </td>
+      <td></td><td></td><td><span class="pv2-remaining"></span></td><td></td>
+    </tr></tbody></table>
+  </template>
   <p class="pv2-scroll-hint" id="scrollHint" hidden>Прокрутите таблицу вправо, чтобы увидеть остальные столбцы.</p>
   <div class="pv2-table-scroll" id="stockScroll" role="region" aria-label="Склад бумаги"
        th:attr="data-office-id=${activeOfficeId}">

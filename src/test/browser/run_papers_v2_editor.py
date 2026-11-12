@@ -1,4 +1,4 @@
-"""Exercise Papers v2 in Firefox against the synthetic editor lab on port 18083."""
+"""Exercise Papers v2 in Firefox against the synthetic editor lab on loopback."""
 
 import argparse
 import base64
@@ -13,10 +13,11 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 
-BASE = "http://127.0.0.1:18083"
+BASE = "http://127.0.0.1:" + str(int(os.environ.get("PAPERS_EDITOR_LAB_PORT", "18083")))
 CATALOGUE = "/lab/papers-v2"
 FILTERED = CATALOGUE + "?" + urlencode({"officeId": 2, "name": "мел 300", "cell": "Б"})
 SCENARIOS = Path(__file__).resolve().parents[1] / "js/papersV2Editor.browser.js"
+CATALOGUE_SCENARIOS = SCENARIOS.with_name("papersV2Catalogue.browser.js")
 
 
 class Firefox:
@@ -94,9 +95,9 @@ class Firefox:
         self.screenshot(path, "iframe")
         self.command("WebDriver:SwitchToFrame", {"id": 0})
 
-    def run(self, phase):
+    def run(self, phase, scenarios=SCENARIOS):
         # Inject into the page realm so the scenario can observe fetch from the real editor.
-        source = "(" + SCENARIOS.read_text(encoding="utf-8") + ")"
+        source = "(" + scenarios.read_text(encoding="utf-8") + ")"
         result = self.script("""
             const [scenario, phase, done] = arguments;
             const test = document.createElement('script');
@@ -214,6 +215,50 @@ def check_search_clear_layout(browser, width, screenshots):
         browser.screenshot_frame(screenshots / f"search-clear-{width}.png")
     browser.command("WebDriver:SwitchToFrame", {"id": None})
     print(f"OK {width}px, крестики внутри полей и не перекрывают длинный текст", flush=True)
+
+
+def check_catalogue_indicator(browser, width, screenshots):
+    height = 650 if width == 1440 else 780
+    browser.script("""
+        const frame = document.querySelector('iframe');
+        frame.style.width = arguments[0] + 'px';
+        frame.style.height = arguments[1] + 'px';
+    """, width, height)
+    browser.command("WebDriver:SwitchToFrame", {"id": 0})
+    browser.wait_for(f"return innerWidth === {width} && innerHeight === {height};")
+    browser.script("""
+        const done = arguments[arguments.length - 1];
+        requestAnimationFrame(() => requestAnimationFrame(() => done(true)));
+    """, asynchronous=True)
+    before = browser.script("""
+        const search = document.querySelector('#paperSearch');
+        for (const input of [search, document.querySelector('#cellSearch')]) {
+            input.value = '';
+            input.dispatchEvent(new Event('input', {bubbles: true}));
+        }
+        const table = document.querySelector('#stockScroll');
+        table.scrollLeft = 80;
+        window.scrollTo(0, 55);
+        search.focus({preventScroll: true});
+        document.querySelector('[data-catalogue-refresh]').click();
+        return [table.scrollLeft, window.scrollY];
+    """)
+    browser.wait_for("return !document.querySelector('[data-catalogue-refresh]').hasAttribute('aria-disabled') && "
+                     "!document.querySelector('[data-catalogue-updated]').hidden;")
+    after = browser.script("""
+        const table = document.querySelector('#stockScroll');
+        return [table.scrollLeft, window.scrollY, document.activeElement.id];
+    """)
+    assert after == [*before, "paperSearch"], (before, after)
+    assert before[1] > 0, before
+    if width == 390:
+        assert before[0] > 0, before
+    if screenshots:
+        browser.script("document.querySelector('#stockScroll').scrollLeft = 0; window.scrollTo(0, 0);")
+        browser.screenshot_frame(screenshots / f"catalogue-sync-{width}.png")
+    browser.command("WebDriver:SwitchToFrame", {"id": None})
+    browser.script("document.querySelector('iframe').style.height = '780px';")
+    print(f"OK {width}px, ручное обновление, время, прокрутка и фокус", flush=True)
 
 
 def check_layout(browser, width, screenshots):
@@ -424,6 +469,8 @@ def main():
                             check_layout(browser, width, screenshots)
                         for width in (390, 1440):
                             check_search_clear_layout(browser, width, screenshots)
+                        for width in (390, 1440):
+                            check_catalogue_indicator(browser, width, screenshots)
                         browser.navigate(FILTERED)
                         browser.run("main")
                         browser.navigate(CATALOGUE + "?officeId=1")
@@ -438,6 +485,8 @@ def main():
                         browser.login()
                         browser.navigate(FILTERED)
                         browser.run("resume")
+                        browser.navigate(FILTERED)
+                        browser.run("catalogue-sync", CATALOGUE_SCENARIOS)
                         browser.command("WebDriver:DeleteSession")
             finally:
                 process.terminate()

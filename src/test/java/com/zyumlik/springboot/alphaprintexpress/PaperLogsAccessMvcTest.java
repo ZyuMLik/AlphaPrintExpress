@@ -9,6 +9,7 @@ import com.zyumlik.springboot.alphaprintexpress.model.PaperLogs;
 import com.zyumlik.springboot.alphaprintexpress.dto.PaperFields;
 import com.zyumlik.springboot.alphaprintexpress.dto.PaperWriteResult;
 import com.zyumlik.springboot.alphaprintexpress.model.Office;
+import com.zyumlik.springboot.alphaprintexpress.model.Paper;
 import com.zyumlik.springboot.alphaprintexpress.repository.UserRepository;
 import com.zyumlik.springboot.alphaprintexpress.service.OfficeService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperLogsService;
@@ -17,6 +18,7 @@ import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteException;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteService;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.sql.DataSource;
@@ -158,6 +160,40 @@ class PaperLogsAccessMvcTest {
                 .andExpect(status().isOk());
         mvc.perform(head("/searchPapers").param("name", "paper").param("sort", "0"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void publicCatalogueSuppliesAllSynchronizationFieldsWithoutEditorVersion() throws Exception {
+        var office = new Office();
+        office.setId(2);
+        office.setOffice("Маркса");
+        var paper = new Paper();
+        paper.setId(21);
+        paper.setName("Мелованная <b>");
+        paper.setCell("Б-01");
+        paper.setDensity(300);
+        paper.setWidth(660);
+        paper.setHeight(960);
+        paper.setSheets(19);
+        paper.setDateOfChanges(Date.from(Instant.parse("2025-01-01T10:00:00Z")));
+        paper.setOfficePaper(office);
+        paper.setVersion(7L);
+        when(paperService.getAllPapers()).thenReturn(List.of(paper));
+
+        mvc.perform(get("/api/papers").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(21))
+                .andExpect(jsonPath("$[0].name").value("Мелованная <b>"))
+                .andExpect(jsonPath("$[0].cell").value("Б-01"))
+                .andExpect(jsonPath("$[0].density").value(300))
+                .andExpect(jsonPath("$[0].width").value(660))
+                .andExpect(jsonPath("$[0].height").value(960))
+                .andExpect(jsonPath("$[0].sheets").value(19))
+                .andExpect(jsonPath("$[0].dateOfChanges").exists())
+                .andExpect(jsonPath("$[0].officePaper.id").value(2))
+                .andExpect(jsonPath("$[0].officePaper.office").value("Маркса"))
+                .andExpect(jsonPath("$[0].version").doesNotExist());
+        verifyNoInteractions(paperWriteService);
     }
 
     @Test

@@ -19,6 +19,19 @@ class Element extends EventTarget {
     getAttribute(name) { return this.attributes.get(name) ?? null; }
     removeAttribute(name) { this.attributes.delete(name); }
     get firstElementChild() { return this.childNodes[0]; }
+    get parentNode() { return this.parent ?? null; }
+    get nextElementSibling() {
+        const siblings = this.parent?.childNodes;
+        return siblings?.[siblings.indexOf(this) + 1] ?? null;
+    }
+
+    insertBefore(child, next) {
+        this.append(child);
+        if (next) {
+            this.childNodes.pop();
+            this.childNodes.splice(this.childNodes.indexOf(next), 0, child);
+        }
+    }
 
     append(...children) {
         for (const child of children) {
@@ -106,8 +119,9 @@ function preview(query = '') {
     const page = new Element();
     const dialog = new Element('dialog');
     dialog.querySelector = () => new Element('button');
-    const selectors = {'#dialog': dialog, '#stockScroll': tableScroll, '[data-live-search]': form, '.pv2-empty': empty};
-    page.querySelector = selector => selectors[selector] ?? new Element();
+    const selectors = {'#dialog': dialog, '#stockScroll': tableScroll, '[data-live-search]': form, '.pv2-empty': empty,
+        '[data-catalogue-url]': null};
+    page.querySelector = selector => Object.hasOwn(selectors, selector) ? selectors[selector] : new Element();
     page.querySelectorAll = selector => selector === '.pv2-tab' ? tabs : [];
     vm.runInNewContext(source, {
         URL,
