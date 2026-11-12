@@ -32,7 +32,8 @@
     <br>
     <br>
     <br>
-    <form th:action="@{deletePaper}" th:object="${paper}" method="post">
+    <p class="alert alert-info" th:if="${!paperCreateDeleteEnabled}">Изменения бумаги временно приостановлены.</p>
+    <form th:if="${paperCreateDeleteEnabled}" th:action="@{deletePaper}" th:object="${paper}" method="post">
 
         <!-- Button trigger modal -->
         <button sec:authorize="hasRole('ROLE_SUPER_ADMIN')" type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deletePaper">

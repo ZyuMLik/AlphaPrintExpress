@@ -61,8 +61,8 @@ const inventory = [
 ];
 const sortKeys = ['cell', 'name', 'density', 'format', 'sheets', 'office'];
 
-function preview(query = '') {
-    const location = {href: route + query};
+function preview(query = '', catalogueRoute = route) {
+    const location = {href: catalogueRoute + query};
     const window = new EventTarget();
     const historyWrites = [];
     window.location = location;
@@ -95,6 +95,8 @@ function preview(query = '') {
     tableScroll.querySelectorAll = () => Object.values(headers);
     const empty = new Element('p');
     const form = new Element('form');
+    form.dataset = {legacySearchDefault: String(new URL(catalogueRoute).pathname === '/searchPapers')};
+    const nameLabel = new Element('label');
     const fallback = new Element('button');
     fallback.append(new Element('svg'));
     form.append(fallback);
@@ -107,7 +109,7 @@ function preview(query = '') {
         fields[name] = field;
         clearButtons[name] = Object.assign(new Element('button'), {hidden: true, type: 'button'});
     }
-    const formControls = {'.pv2-search-submit': fallback,
+    const formControls = {'.pv2-search-submit': fallback, '#paperSearchLabel': nameLabel,
         '[data-clear-search="name"]': clearButtons.name, '[data-clear-search="cell"]': clearButtons.cell};
     form.querySelector = selector => formControls[selector];
     form.elements = {namedItem: key => fields[key]};
@@ -131,13 +133,13 @@ function preview(query = '') {
         fetch: () => assert.fail('Filtering must not make network requests')
     });
     return {
-        fields, clearButtons, form, tabs, location, empty, headers, historyWrites,
+        fields, clearButtons, form, tabs, location, empty, headers, historyWrites, nameLabel,
         focused: () => focusedField,
         clear: key => clearButtons[key].dispatchEvent(new Event('click')),
         search(name, cell = '') {
             fields.name.value = name;
             fields.cell.value = cell;
-            form.dispatchEvent(new Event('input'));
+            fields.name.dispatchEvent(new Event('input'));
         },
         visible: () => stock.rows.filter(row => !row.hidden).map(row => Number(row.dataset.paperId)),
         sort: key => headers[key].firstElementChild.dispatchEvent(new Event('click')),
@@ -147,6 +149,25 @@ function preview(query = '') {
         }
     };
 }
+
+test('old search URLs keep literal numeric tokens until a new name search', () => {
+    const oldRoute = new URL('/searchPapers', route).href;
+    const bookmark = oldRoute + '?name=300&sort=4';
+    const view = preview('?name=300&sort=4', oldRoute);
+    assert.deepEqual(view.visible(), [4]);
+    assert.equal(view.nameLabel.textContent, 'Поиск по названию');
+    assert.equal(new URL(view.tabs[0].href).searchParams.get('searchMode'), 'legacy');
+    view.fields.cell.value = 'А-10';
+    view.fields.cell.dispatchEvent(new Event('input'));
+    assert.deepEqual(view.visible(), []);
+    assert.equal(new URL(view.location.href).searchParams.has('searchMode'), false);
+    view.search('300');
+    assert.deepEqual(view.visible(), [2, 1]);
+    assert.equal(new URL(view.location.href).searchParams.get('searchMode'), 'v2');
+    assert.equal(new URL(view.tabs[0].href).searchParams.has('searchMode'), false);
+    view.openHistory(bookmark);
+    assert.deepEqual(view.visible(), [4]);
+});
 
 test('live input matches every text token and exact numeric density alongside the separate cell', () => {
     const view = preview();

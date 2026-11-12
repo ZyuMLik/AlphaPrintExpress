@@ -7,7 +7,7 @@
     <span>Меню</span>
   </button>
   <nav class="pv2-links" id="sectionLinks" aria-label="Разделы">
-    <a class="pv2-navlink" th:href="${labPreview} ? @{/lab/papers-v2} : @{/papers}" aria-current="page">
+    <a class="pv2-navlink" th:href="${paperNavigationPath != null} ? @{${paperNavigationPath}} : @{/papers}" aria-current="page">
       <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7 12 2Z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg> <span>Бумага</span>
     </a>
     <a class="pv2-navlink" th:href="@{/prices}">
@@ -29,7 +29,7 @@
     </a>
   </nav>
   <div class="pv2-navright">
-    <a class="pv2-brand-logo" th:href="${labPreview} ? @{/lab/papers-v2} : @{/}">
+    <a class="pv2-brand-logo" th:href="${paperBrandPath != null} ? @{${paperBrandPath}} : @{/}">
       <img th:src="@{/img/papers-v2/ape-logo.svg}" alt="Альфа Принт Экспресс">
     </a>
     <span class="pv2-brand-divider" aria-hidden="true"></span>
@@ -95,28 +95,29 @@
 
 <th:block th:fragment="filters">
   <nav class="pv2-tabs" aria-label="Филиал">
-    <a class="pv2-tab" th:href="${labPreview} ? @{${krilovaLink}} : @{/papersKrilova}" th:attr="aria-current=${activeOfficeId == 1 ? 'page' : null}">
+    <a class="pv2-tab" th:href="${liveCatalogue} ? @{${krilovaLink}} : @{/papersKrilova}" th:attr="aria-current=${activeOfficeId == 1 ? 'page' : null}">
       <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> <span>Крылова</span>
     </a>
-    <a class="pv2-tab" th:href="${labPreview} ? @{${marksaLink}} : @{/papersMarksa}" th:attr="aria-current=${activeOfficeId == 2 ? 'page' : null}">
+    <a class="pv2-tab" th:href="${liveCatalogue} ? @{${marksaLink}} : @{/papersMarksa}" th:attr="aria-current=${activeOfficeId == 2 ? 'page' : null}">
       <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> <span>Маркса</span>
     </a>
-    <a class="pv2-tab" th:href="${labPreview} ? @{${allPapersLink}} : @{/papers}" th:attr="aria-current=${activeOfficeId == null ? 'page' : null}">
+    <a class="pv2-tab" th:href="${liveCatalogue} ? @{${allPapersLink}} : @{/papers}" th:attr="aria-current=${activeOfficeId == null ? 'page' : null}">
       <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7 12 2Z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg> <span>Вся бумага</span>
     </a>
   </nav>
   <form class="pv2-search-row" role="search" aria-label="Поиск по складу бумаги" method="get"
-        th:action="${labPreview} ? @{/lab/papers-v2} : @{/searchPapers}"
-        th:attr="data-live-search=${labPreview == true ? 'true' : null}">
-    <input type="hidden" name="officeId" th:if="${labPreview == true and activeOfficeId != null}" th:value="${activeOfficeId}">
+        th:action="${liveCatalogue} ? @{${catalogueFormPath}} : @{/searchPapers}"
+        th:attr="data-live-search=${liveCatalogue == true ? 'true' : null},data-legacy-search-default=${legacySearchDefault == true ? 'true' : null}">
+    <input type="hidden" name="officeId" th:if="${liveCatalogue == true and activeOfficeId != null}" th:value="${activeOfficeId}">
+    <input type="hidden" name="searchMode" value="v2" th:if="${legacySearchDefault == true}">
     <div class="pv2-search-control">
-      <label for="paperSearch" th:text="${labPreview} ? 'Поиск по названию и плотности' : 'Поиск по названию'">Поиск по названию</label>
+      <label id="paperSearchLabel" for="paperSearch" th:text="${liveCatalogue == true and legacySearch != true} ? 'Поиск по названию и плотности' : 'Поиск по названию'">Поиск по названию</label>
       <div class="pv2-field">
         <button class="pv2-search-submit" type="submit" aria-label="Найти бумагу"><svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg></button>
         <input id="paperSearch" name="name" type="search" inputmode="search" autocomplete="off" th:value="${name}"
-               th:placeholder="${labPreview} ? 'Например, мел 300' : 'Например, мелованная'">
+               th:placeholder="${liveCatalogue == true and legacySearch != true} ? 'Например, мел 300' : 'Например, мелованная'">
         <button class="pv2-search-clear" type="button" data-clear-search="name" hidden
-                aria-controls="paperSearch" aria-label="Очистить поиск по названию и плотности" th:if="${labPreview == true}">
+                aria-controls="paperSearch" aria-label="Очистить поиск по названию и плотности" th:if="${liveCatalogue == true}">
           <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
         </button>
       </div>
@@ -127,12 +128,12 @@
         <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg>
         <input id="cellSearch" name="cell" type="search" inputmode="search" autocomplete="off" th:value="${cell}" placeholder="Например, A-01">
         <button class="pv2-search-clear" type="button" data-clear-search="cell" hidden
-                aria-controls="cellSearch" aria-label="Очистить поиск по ячейке" th:if="${labPreview == true}">
+                aria-controls="cellSearch" aria-label="Очистить поиск по ячейке" th:if="${liveCatalogue == true}">
           <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
         </button>
       </div>
     </div>
-    <input type="hidden" name="sort" th:if="${labPreview != true or sort != null}" th:value="${sort != null ? sort : 1}">
+    <input type="hidden" name="sort" th:if="${liveCatalogue != true or sort != null}" th:value="${sort != null ? sort : 1}">
   </form>
 </th:block>
 
@@ -145,7 +146,7 @@
       <span data-catalogue-message></span>
     </div>
   </div>
-  <template id="paperStockRow" th:if="${labPreview == true}">
+  <template id="paperStockRow" th:if="${liveCatalogue == true}">
     <table><tbody><tr>
       <td><span class="pv2-pill"></span></td>
       <td>
@@ -174,8 +175,8 @@
         </tr>
       </thead>
       <tbody id="stock">
-        <tr th:each="paper : ${labPreview == true ? catalogue : allPapers}"
-            th:hidden="${labPreview == true and !matchingPaperIds.contains(paper.id)}"
+        <tr th:each="paper : ${liveCatalogue == true ? catalogue : allPapers}"
+            th:hidden="${liveCatalogue == true and !matchingPaperIds.contains(paper.id)}"
             th:attr="data-paper-id=${paper.id},data-density=${paper.density},data-width=${paper.width},data-height=${paper.height},data-sheets=${paper.sheets},data-changed=${paper.dateOfChanges?.time}">
           <td><span class="pv2-pill" th:text="${paper.cell}"></span></td>
           <td>
@@ -198,7 +199,7 @@
       </tbody>
     </table>
   </div>
-  <p class="pv2-empty" th:if="${labPreview == true or #lists.isEmpty(allPapers)}"
+  <p class="pv2-empty" th:if="${liveCatalogue == true or #lists.isEmpty(allPapers)}"
      th:hidden="${!#lists.isEmpty(allPapers)}" role="status">По вашему запросу ничего не найдено</p>
 </div>
 </body>

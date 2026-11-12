@@ -76,6 +76,8 @@
     function enableLiveStock(form, tableScroll, emptyMessage, officeTabs) {
         const nameField = form.elements.namedItem('name');
         const cellField = form.elements.namedItem('cell');
+        const nameLabel = form.querySelector('#paperSearchLabel');
+        const legacyDefault = form.dataset.legacySearchDefault === 'true';
         const searchFields = [nameField, cellField].map(field => {
             const clear = form.querySelector(`[data-clear-search="${field.name}"]`);
             // Keep the search semantics and use a single clear button across browsers.
@@ -84,7 +86,7 @@
             clear.addEventListener('click', () => {
                 field.value = '';
                 field.focus();
-                updateSearch();
+                updateSearch(field === nameField);
             });
             return {field, clear};
         });
@@ -117,10 +119,12 @@
             (a, b) => compareText(a.cell, b.cell), comparators.sheets, comparators.density];
         let activeHeader;
         let direction = 1;
+        let legacySearch = false;
 
         function updateRows(reorderBase = false) {
-            const tokens = normalize(nameField.value).split(/[\s|-]+/).filter(Boolean)
-                .map(token => /^[0-9]+$/.test(token) ? Number(token) : token);
+            const separator = legacySearch ? /[ |-]/ : /[\s|-]+/;
+            const tokens = normalize(nameField.value.trim()).split(separator).filter(Boolean)
+                .map(token => !legacySearch && /^[0-9]+$/.test(token) ? Number(token) : token);
             const cellQuery = normalize(cellField.value.trim());
             const ordered = [...rows.values()];
             const visible = ordered.filter(item => {
@@ -246,22 +250,43 @@
             for (const tab of officeTabs) {
                 const url = new URL(tab.href);
                 setQuery(url);
+                if (legacySearch && url.searchParams.has('name')) {
+                    url.searchParams.set('searchMode', 'legacy');
+                } else {
+                    url.searchParams.delete('searchMode');
+                }
                 tab.href = url.href;
             }
         }
 
         function updateSearchView() {
+            nameLabel.textContent = legacySearch ? 'Поиск по названию' : 'Поиск по названию и плотности';
+            nameField.placeholder = legacySearch ? 'Например, мелованная' : 'Например, мел 300';
             for (const {field, clear} of searchFields) {
                 clear.hidden = field.value === '';
+                if (field === nameField) {
+                    clear.setAttribute('aria-label', legacySearch ? 'Очистить поиск по названию' :
+                        'Очистить поиск по названию и плотности');
+                }
             }
             updateRows();
             updateOfficeLinks();
         }
 
-        function updateSearch() {
+        function updateSearch(useV2Name) {
+            if (useV2Name) {
+                legacySearch = false;
+            }
             updateSearchView();
             const url = new URL(window.location.href);
             setQuery(url);
+            if (legacyDefault && legacySearch) {
+                url.searchParams.set('name', nameField.value);
+            } else if (legacyDefault) {
+                url.searchParams.set('searchMode', 'v2');
+            } else if (!legacySearch) {
+                url.searchParams.delete('searchMode');
+            }
             if (url.href !== window.location.href) {
                 window.history.replaceState(window.history.state, '', url);
             }
@@ -269,6 +294,7 @@
 
         function restoreQuery() {
             const params = new URL(window.location.href).searchParams;
+            legacySearch = params.get('searchMode') === 'legacy' || (!params.has('searchMode') && legacyDefault);
             nameField.value = params.get('name') ?? '';
             cellField.value = params.get('cell') ?? '';
             updateSearchView();
@@ -292,10 +318,11 @@
             });
         }
 
-        form.addEventListener('input', updateSearch);
+        nameField.addEventListener('input', () => updateSearch(true));
+        cellField.addEventListener('input', () => updateSearch(false));
         form.addEventListener('submit', event => {
             event.preventDefault();
-            updateSearch();
+            updateSearch(document.activeElement !== cellField);
         });
         window.addEventListener('popstate', restoreQuery);
         window.addEventListener('pageshow', event => {

@@ -105,7 +105,10 @@ async ({phase}) => {
             await open(21);
             enter(delta, '2');
             await realFetch('/logout', {method: 'POST', headers: {[csrfHeader]: csrf}});
-            check((await realFetch(updateUrl)).status === 401, 'Expired session still permits reading editor data');
+            const expiredRead = await realFetch(updateUrl, {
+                headers: {Accept: 'application/json, application/problem+json'}, redirect: 'manual'
+            });
+            check(expiredRead.status === 401, 'Expired session still permits reading editor data');
             let status;
             put = async (url, options) => {
                 const response = await realFetch(url, options);

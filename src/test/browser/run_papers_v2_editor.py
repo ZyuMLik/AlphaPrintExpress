@@ -61,10 +61,10 @@ class Firefox:
             document.querySelector('[name=password]').value = arguments[0];
             document.querySelector('form').submit();
         """, os.environ["PAPERS_EDITOR_LAB_PASSWORD"])
-        self.wait_for("return location.pathname === '/lab/papers-v2' && !!document.querySelector('#paperEditor');")
+        self.wait_for("return !!document.querySelector('#paperEditor');")
 
-    def wait_for(self, source):
-        for _ in range(100):
+    def wait_for(self, source, attempts=100):
+        for _ in range(attempts):
             if self.script(source):
                 return
             time.sleep(.05)
@@ -126,7 +126,7 @@ def check_server_search_without_scripts(browser):
             frame.onload = () => {
                 const page = frame.contentDocument;
                 const form = page.querySelector('[data-live-search]');
-                done(form.method === 'get' && new URL(form.action).pathname === '/lab/papers-v2' &&
+                done(form.method === 'get' && new URL(form.action).pathname === location.pathname &&
                     form.elements.name.type === 'search' && form.elements.cell.type === 'search' &&
                     form.querySelector('.pv2-search-submit').type === 'submit' &&
                     [...form.querySelectorAll('[data-clear-search]')].every(button => button.hidden) &&
@@ -182,6 +182,38 @@ def check_search_clear(browser):
             [...document.querySelectorAll('#stock tr:not([hidden])')].map(row => row.dataset.paperId).join() === '21';
     """)
     print("OK очистка поисков кликом и с клавиатуры, фокус, таблица и URL без перезагрузки", flush=True)
+
+
+def check_mvc_routes(browser):
+    for path, ids in {"/": "24,23,22,21,12,11", "/papers": "24,23,22,21,12,11",
+                      "/papersKrilova": "22,12,11", "/papersMarksa": "24,23,21"}.items():
+        browser.navigate(path)
+        assert browser.script("""
+            return [...document.querySelectorAll('#stock tr:not([hidden])')]
+                .map(row => row.dataset.paperId).join() === arguments[0] &&
+                !document.querySelector('a[href*="/lab/papers-v2"], .pv2-notice') &&
+                !!document.querySelector('[data-catalogue-refresh]:not([hidden])');
+        """, ids), path
+    browser.navigate("/searchPapers?name=100&sort=0")
+    assert browser.script("""
+        const field = document.querySelector('#paperSearch');
+        const result = () => [...document.querySelectorAll('#stock tr:not([hidden])')]
+            .map(row => row.dataset.paperId).join();
+        if (result() !== '' || !document.querySelector('.pv2-tab[href*="searchMode=legacy"]')) return false;
+        field.dispatchEvent(new Event('input'));
+        return result() === '24,11' && new URLSearchParams(location.search).get('searchMode') === 'v2';
+    """), "Old bookmark and new density search must stay distinct"
+    browser.command("WebDriver:Refresh")
+    browser.wait_for("return [...document.querySelectorAll('#stock tr:not([hidden])')].length === 2;")
+    interval = browser.script("return Number(document.querySelector('[data-catalogue-url]').dataset.catalogueInterval);")
+    if interval <= 5000:
+        browser.wait_for("return !document.querySelector('[data-catalogue-updated]').hidden;", attempts=160)
+        print("OK автоматическая синхронизация рабочего каталога без нажатия кнопки", flush=True)
+    browser.script("document.querySelector('#about').click();")
+    browser.wait_for("return document.querySelector('#dialog').open;")
+    browser.escape()
+    browser.wait_for("return !document.querySelector('#dialog').open;")
+    print("OK рабочие MVC-маршруты, два филиала, старый URL поиска, восстановление V2 и модальное окно Шакти", flush=True)
 
 
 def check_search_clear_layout(browser, width, screenshots):
@@ -411,9 +443,16 @@ def check_layout(browser, width, screenshots):
 
 
 def main():
+    global BASE, CATALOGUE, FILTERED
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screenshots", type=Path, help="Save Firefox screenshots to this directory")
-    screenshots = parser.parse_args().screenshots
+    parser.add_argument("--mvc", action="store_true", help="Use the production MVC catalogue routes on the synthetic lab")
+    options = parser.parse_args()
+    if options.mvc:
+        BASE = "http://127.0.0.1:" + str(int(os.environ.get("PAPERS_EDITOR_LAB_PORT", "18084")))
+        CATALOGUE = "/papers"
+        FILTERED = CATALOGUE + "?" + urlencode({"officeId": 2, "name": "мел 300", "cell": "Б"})
+    screenshots = options.screenshots
     if screenshots:
         screenshots.mkdir(parents=True, exist_ok=True)
     with urlopen(BASE + CATALOGUE, timeout=5) as response:
@@ -448,6 +487,8 @@ def main():
                         browser.navigate(CATALOGUE)
                         assert browser.script("return !document.querySelector('#paperEditor, [data-edit-paper]');")
                         print("OK гостевой каталог без редактора", flush=True)
+                        if options.mvc:
+                            check_mvc_routes(browser)
                         browser.login()
                         browser.navigate(FILTERED)
                         check_server_search_without_scripts(browser)

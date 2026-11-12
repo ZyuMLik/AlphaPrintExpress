@@ -5,7 +5,7 @@
     <th:block th:replace="~{blocks :: bootstrap}"></th:block>
     <link href="/css/css.css" rel="stylesheet" type="text/css">
     <script defer src="/js/papersSort.js"></script>
-    <script sec:authorize="hasRole('ROLE_ADMIN')" defer src="/js/papersEditing.js"></script>
+    <script th:if="${legacyPaperEditEnabled}" sec:authorize="hasAuthority('ROLE_ADMIN')" defer src="/js/papersEditing.js"></script>
     <script defer src="/js/paperLogs.js"></script>
 
     <title>Бумага АльфаПринт Экспресс</title>
@@ -17,6 +17,10 @@
 
 <body>
 <th:block th:insert="~{blocks :: header}" ></th:block>
+<p class="container alert alert-info" th:if="${!paperCreateDeleteEnabled}"
+   sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')">Изменения бумаги временно приостановлены.</p>
+<p class="container alert alert-info" th:if="${paperCreateDeleteEnabled and !legacyPaperEditEnabled}"
+   sec:authorize="hasAuthority('ROLE_ADMIN')">Редактирование в старом представлении отключено.</p>
 
 
 <div class="container ">
@@ -52,7 +56,7 @@
 
 
                 <div class="col-auto">
-                    <input sec:authorize="hasRole('ROLE_ADMIN')" type="button" value="Добавить" onclick="window.location.href = 'addNewPaper'" />
+                    <input th:if="${paperCreateDeleteEnabled}" sec:authorize="hasAuthority('ROLE_ADMIN')" type="button" value="Добавить" onclick="window.location.href = 'addNewPaper'" />
                 </div>
 
                 <div sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')" class="col-auto btn btn-light paper-logs">
@@ -88,7 +92,7 @@
                     <td th:if="${paper.sheets < 20 && paper.sheets >= 0}" th:text="${paper.sheets}" class="text-bg-info"/>
                     <form th:action="@{updatePaper}">
                         <td>
-                                <button sec:authorize="hasRole('ROLE_SUPER_ADMIN')" type="submit" th:name="paperID" th:value="${paper.id}" class="btn btn-secondary btn-sm">Удалить</button>
+                                <button th:if="${paperCreateDeleteEnabled}" sec:authorize="hasAuthority('ROLE_SUPER_ADMIN')" type="submit" th:name="paperID" th:value="${paper.id}" class="btn btn-secondary btn-sm">Удалить</button>
 
                         </td>
                     </form>
@@ -96,14 +100,14 @@
 
             </table>
 
-            <input sec:authorize="hasRole('ROLE_ADMIN')" type="button" value="Добавить" onclick="window.location.href = 'addNewPaper'" />
+            <input th:if="${paperCreateDeleteEnabled}" sec:authorize="hasAuthority('ROLE_ADMIN')" type="button" value="Добавить" onclick="window.location.href = 'addNewPaper'" />
         </div>
     </div>
 </div>
 <br>
 
 <!--Модальное окно-->
-<div class="modal-window hidden">
+<div class="modal-window hidden" th:if="${legacyPaperEditEnabled}" sec:authorize="hasAuthority('ROLE_ADMIN')">
 
     <div class="container">
         <div class="row justify-content-center gy-2 p-4">

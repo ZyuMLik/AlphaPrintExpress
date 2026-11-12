@@ -191,6 +191,7 @@
                         <include>**/PaperLogsAccessMvcTest.java</include>
                         <include>**/PaperEditorMvcTest.java</include>
                         <include>**/PaperWritePolicyTest.java</include>
+                        <include>**/PapersV2MvcTest.java</include>
                         <include>**/PriceEditingRenderingTest.java</include>
                         <include>**/PricesRenderingTest.java</include>
                         <include>**/SecurityMvcTests.java</include>

@@ -2,7 +2,7 @@ package com.zyumlik.springboot.alphaprintexpress.controller;
 
 
 
-import com.zyumlik.springboot.alphaprintexpress.model.Office;
+import com.zyumlik.springboot.alphaprintexpress.config.PaperWritePolicy;
 import com.zyumlik.springboot.alphaprintexpress.model.Paper;
 import com.zyumlik.springboot.alphaprintexpress.dto.PaperSaveForm;
 import com.zyumlik.springboot.alphaprintexpress.service.OfficeService;
@@ -10,58 +10,93 @@ import com.zyumlik.springboot.alphaprintexpress.service.PaperService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteException;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteService;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
+import org.springframework.util.MultiValueMap;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.*;
+import java.util.List;
 
 @Controller
-//@RequestMapping("/test")
 public class PaperController {
 
     private final PaperService paperService;
     private final PaperWriteService paperWriteService;
     private final OfficeService officeService;
+    private final PaperWritePolicy writePolicy;
+    private final boolean v2View;
+    private final int catalogueInterval;
 
-    public PaperController(PaperService paperService, PaperWriteService paperWriteService, OfficeService officeService) {
+    public PaperController(PaperService paperService, PaperWriteService paperWriteService, OfficeService officeService,
+                           PaperWritePolicy writePolicy, @Value("${ape.papers.view-mode:legacy}") String viewMode,
+                           @Value("${ape.papers.catalogue.interval-ms:300000}") int catalogueInterval) {
         this.paperService = paperService;
         this.paperWriteService = paperWriteService;
         this.officeService = officeService;
+        this.writePolicy = writePolicy;
+        this.catalogueInterval = catalogueInterval;
+        this.v2View = switch (viewMode) {
+            case "legacy" -> false;
+            case "v2" -> true;
+            default -> throw new IllegalStateException("ape.papers.view-mode must be legacy or v2");
+        };
     }
 
-    private final List<Comparator<Paper>> comparatorList =
-            new ArrayList<>(List.of(
-                    Comparator.comparing(Paper::getDateOfChanges).reversed(),
-                    Comparator.comparing(Paper::getName),
-                    Comparator.comparing(Paper::getCell),
-                    Comparator.comparing(Paper::getSheets),
-                    Comparator.comparing(Paper::getDensity)
-            ));
+    @ModelAttribute
+    void paperActions(Model model) {
+        model.addAttribute("legacyPaperEditEnabled", writePolicy.legacyEditEnabled());
+        model.addAttribute("paperCreateDeleteEnabled", writePolicy.createOrDeleteEnabled());
+    }
 
+    @Transactional(readOnly = true)
     @GetMapping({"/papers", "/"})
-    public String paperSearch(Model model){
-        List<Paper> papers = paperService.getAllPapers().stream().sorted(comparatorList.get(0)).toList();
-        model.addAttribute("allPapers", papers);
-        return "papers/papers";
+    public String paperSearch(@RequestParam MultiValueMap<String, String> params, Model model) {
+        return catalogue(params, null, "/papers", "papers/papers", model);
     }
 
+    @Transactional(readOnly = true)
     @GetMapping({"/papersKrilova"})
-    public String paperSearchKrilova(Model model){
-        Office officeKriliva = officeService.getOffice(1);
-        List<Paper> papers = officeKriliva.getPaperList().stream().sorted(comparatorList.get(0)).toList();
-        model.addAttribute("allPapers", papers);
-        return "papers/papers-krilova";
+    public String paperSearchKrilova(@RequestParam MultiValueMap<String, String> params, Model model) {
+        return catalogue(params, 1, "/papersKrilova", "papers/papers-krilova", model);
     }
 
+    @Transactional(readOnly = true)
     @GetMapping({"/papersMarksa"})
-    public String paperSearchMarksa(Model model){
-        Office officeKriliva = officeService.getOffice(2);
-        List<Paper> papers = officeKriliva.getPaperList().stream().sorted(comparatorList.get(0)).toList();
-        model.addAttribute("allPapers", papers);
-        return "papers/papers-marksa";
+    public String paperSearchMarksa(@RequestParam MultiValueMap<String, String> params, Model model) {
+        return catalogue(params, 2, "/papersMarksa", "papers/papers-marksa", model);
+    }
+
+    @Transactional(readOnly = true)
+    @GetMapping("/searchPapers")
+    public String searchPapers(@RequestParam MultiValueMap<String, String> params, Model model) {
+        return catalogue(params, null, "/searchPapers", "papers/papers", model);
+    }
+
+    private String catalogue(MultiValueMap<String, String> params, Integer pathOffice,
+                             String formPath, String legacyView, Model model) {
+        boolean legacySearchDefault = formPath.equals("/searchPapers");
+        var query = PaperCatalogueView.parse(params, pathOffice, legacySearchDefault);
+        List<Paper> papers = query.officeId() == null ? paperService.getAllPapers()
+                : officeService.getOffice(query.officeId()).getPaperList();
+        var ordered = query.ordered(papers);
+        var matches = query.matching(ordered);
+        if (!v2View) {
+            model.addAttribute("allPapers", matches);
+            return legacyView;
+        }
+
+        PaperCatalogueView.populate(model, query, ordered, matches, new PaperCatalogueView.Paths(
+                formPath, "/papers", "/papersKrilova", "/papersMarksa", false), legacySearchDefault);
+        model.addAttribute("paperCatalogueSyncInterval", catalogueInterval);
+        model.addAttribute("paperEditorEnabled", writePolicy.protectedEnabled());
+        if (writePolicy.protectedEnabled()) {
+            model.addAttribute("paperEditorOffices", officeService.getAllOffice());
+        }
+        return "papers/v2/index";
     }
 
     @GetMapping("/addNewPaper")
@@ -76,24 +111,6 @@ public class PaperController {
         return paperForm(PaperSaveForm.defaults(2), model);
     }
 
-    @RequestMapping("/searchPapers")
-    public String searchPapers(@RequestParam String name,
-                               @RequestParam int sort,
-                               Model model) {
-
-        String[] names = name.strip().toLowerCase().replace("ё", "е").split("[ |-]");
-
-        List<Paper> searchPapers = paperService.getAllPapers().stream()
-                .filter(paper ->
-                        Arrays.stream(names).allMatch(n ->
-                                paper.getName().toLowerCase().replace("ё", "е").contains(n))
-                )
-                .sorted(comparatorList.get(sort))
-                .toList();
-
-        model.addAttribute("allPapers", searchPapers);
-        return "papers/papers";
-    }
     @PostMapping("/savePaper")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public String savePaper(@Valid @ModelAttribute("paper") PaperSaveForm paper,

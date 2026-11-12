@@ -21,6 +21,7 @@ import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.*;
 import org.springframework.core.env.MapPropertySource;
@@ -139,13 +140,18 @@ class PaperWriteModesMySqlIT {
     }
 
     private void start(String mode) {
+        start(mode, "legacy");
+    }
+
+    private void start(String mode, String view) {
         stopContext();
         context = new AnnotationConfigWebApplicationContext();
         context.setServletContext(new MockServletContext());
         context.getEnvironment().getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
         context.getEnvironment().getPropertySources().remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
         context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("isolated-paper-write-modes", Map.of(
-                "ape.papers.write-mode", mode, "APE_REMEMBER_ME_KEY", "test-only-write-modes-key",
+                "ape.papers.write-mode", mode, "ape.papers.view-mode", view,
+                "APE_REMEMBER_ME_KEY", "test-only-write-modes-key",
                 "ape.papers.protected-editor.enabled", mode.equals("protected"),
                 "ape.papers.protected-editor.legacy-writers-drained", mode.equals("protected"))));
         context.register(Config.class);
@@ -339,6 +345,58 @@ class PaperWriteModesMySqlIT {
         assertThat(snapshot()).isEqualTo(committed);
         assertThat(stock()).isEqualTo(17);
         assertThat(count("paper_logs")).isEqualTo(2);
+    }
+
+    @Test
+    void revertingOnlyTheViewKeepsProtectedReplayAndDeniesLegacyWrites() throws Exception {
+        start("protected", "v2");
+        UUID key = UUID.randomUUID();
+        byte[] saved = mvc.perform(editorPut(key, 0).with(as("ROLE_ADMIN")).with(csrf())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        String committed = snapshot();
+        start("protected", "legacy");
+        mvc.perform(get("/papers").with(as("ROLE_ADMIN"))).andExpect(view().name("papers/papers"))
+                .andExpect(model().attribute("legacyPaperEditEnabled", false));
+        for (var request : List.of(legacyPut(), saveForm("1"))) {
+            mvc.perform(request.with(as("ROLE_ADMIN")).with(csrf())).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("PAPER_LEGACY_WRITE_DISABLED"));
+        }
+        mvc.perform(editorPut(key, 0).with(as("ROLE_ADMIN")).with(csrf())).andExpect(status().isOk())
+                .andExpect(content().bytes(saved));
+        assertThat(snapshot()).isEqualTo(committed);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"legacy, legacy, 200, 403", "legacy, paused, 503, 403", "legacy, protected, 409, 200",
+            "v2, legacy, 200, 403", "v2, paused, 503, 403", "v2, protected, 409, 200"})
+    void viewAndWriteModesAreIndependent(String viewMode, String mode, int legacyStatus, int protectedStatus)
+            throws Exception {
+        start(mode, viewMode);
+        boolean legacyView = viewMode.equals("legacy");
+        String before = snapshot();
+        for (var route : Map.of("/papers", "papers/papers", "/", "papers/papers",
+                "/papersKrilova", "papers/papers-krilova", "/papersMarksa", "papers/papers-marksa",
+                "/searchPapers?name=Бумага&sort=0", "papers/papers").entrySet()) {
+            var read = mvc.perform(get(route.getKey())).andExpect(status().isOk())
+                    .andExpect(view().name(legacyView ? route.getValue() : "papers/v2/index"))
+                    .andExpect(model().attribute("legacyPaperEditEnabled", mode.equals("legacy")))
+                    .andExpect(model().attribute("paperCreateDeleteEnabled", !mode.equals("paused")));
+            if (!legacyView) {
+                read.andExpect(model().attribute("paperEditorEnabled", mode.equals("protected")));
+            }
+        }
+        mvc.perform(legacyPut().with(as("ROLE_ADMIN"))).andExpect(status().isForbidden());
+        mvc.perform(editorPut(UUID.randomUUID(), 0).with(as("ROLE_ADMIN"))).andExpect(status().isForbidden());
+        assertThat(snapshot()).isEqualTo(before);
+        mvc.perform(legacyPut().with(as("ROLE_ADMIN")).with(csrf())).andExpect(status().is(legacyStatus));
+        mvc.perform(editorPut(UUID.randomUUID(), 0).with(as("ROLE_ADMIN")).with(csrf()))
+                .andExpect(status().is(protectedStatus));
+        if (mode.equals("paused")) {
+            assertThat(snapshot()).isEqualTo(before);
+        } else {
+            assertThat(count("paper_logs")).isEqualTo(1);
+            assertThat(count("paper_write_requests")).isEqualTo(mode.equals("protected") ? 1 : 0);
+        }
     }
 
     @Test

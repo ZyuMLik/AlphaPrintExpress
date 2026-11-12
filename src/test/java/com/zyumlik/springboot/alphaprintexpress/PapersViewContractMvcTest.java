@@ -105,6 +105,20 @@ class PapersViewContractMvcTest {
                 .andExpect(status().isOk());
     }
 
+    @Test
+    void legacyViewKeepsReadingAndJournalWhilePausedWithoutAdvertisingWrites() throws Exception {
+        for (String path : List.of("/papers", "/papersKrilova", "/papersMarksa")) {
+            String admin = mvc.perform(get(path).with(TestAccounts.login(userRepository, "ADMIN")))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(admin).contains("Изменения бумаги временно приостановлены.", "История изменений в бумаге")
+                    .doesNotContain("papersEditing.js", "modal-window", "addNewPaper");
+            String superAdmin = mvc.perform(get(path).with(TestAccounts.login(userRepository, "SUPER_ADMIN")))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            assertThat(superAdmin).contains("Изменения бумаги временно приостановлены.")
+                    .doesNotContain(">Удалить</button>");
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({"11, --, false", "12, 0, true", "21, 19, true", "22, 20, false"})
     void rendersStockBoundaries(int paperId, String displayedStock, boolean lowStock) throws Exception {

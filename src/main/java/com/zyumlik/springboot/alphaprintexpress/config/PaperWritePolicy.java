@@ -32,15 +32,23 @@ public class PaperWritePolicy {
         return mode == Mode.PROTECTED;
     }
 
+    public boolean legacyEditEnabled() {
+        return mode == Mode.LEGACY;
+    }
+
+    public boolean createOrDeleteEnabled() {
+        return mode != Mode.PAUSED;
+    }
+
     public void requireCreateOrDelete() {
-        if (mode == Mode.PAUSED) {
+        if (!createOrDeleteEnabled()) {
             throw new PaperWriteModeException(PAPER_WRITES_PAUSED, "Запись бумаги временно приостановлена.");
         }
     }
 
     public void requireLegacyEdit() {
         requireCreateOrDelete();
-        if (mode != Mode.LEGACY) {
+        if (!legacyEditEnabled()) {
             throw new PaperWriteModeException(PAPER_LEGACY_WRITE_DISABLED,
                     "Старое редактирование отключено. Используйте защищённый редактор бумаги.");
         }

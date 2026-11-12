@@ -17,7 +17,8 @@
 
 
 
-    <form th:action="@{savePaper}" th:object="${paper}" method="post" class="row g-1 align-items-center">
+    <p class="alert alert-info" th:if="${!paperCreateDeleteEnabled}">Изменения бумаги временно приостановлены.</p>
+    <form th:if="${paperCreateDeleteEnabled}" th:action="@{savePaper}" th:object="${paper}" method="post" class="row g-1 align-items-center">
         <ul th:if="${#fields.hasAnyErrors()}" class="col-12 alert alert-danger" role="alert">
             <li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li>
         </ul>

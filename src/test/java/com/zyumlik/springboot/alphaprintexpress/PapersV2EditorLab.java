@@ -23,6 +23,7 @@ import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -65,7 +66,7 @@ import org.springframework.web.context.support.StandardServletEnvironment;
 @Import({PapersV2LabController.class, PapersV2EditorLab.EditorModel.class, PapersV2EditorLab.CatalogueRead.class, PaperServiceImpl.class,
         OfficeServiceImpl.class, PaperEditorController.class, PaperWriteErrorHandler.class,
         PaperEditorActivation.class, PaperWriteService.class, PaperLogsServiceImpl.class,
-        PaperEditorService.class, PaperOperationRepository.class})
+        PaperEditorService.class, PaperOperationRepository.class, PapersV2EditorLab.SyntheticData.class})
 public class PapersV2EditorLab {
     private static final String CATALOGUE = "/lab/papers-v2";
     private static final String CATALOGUE_API = "/api/papers";
@@ -76,6 +77,9 @@ public class PapersV2EditorLab {
                 System.getenv("PAPERS_EDITOR_LAB_PASSWORD").isBlank()) {
             throw new IllegalStateException("Set a separate PAPERS_EDITOR_LAB_PASSWORD before starting the editor lab.");
         }
+        boolean mvc = "true".equals(System.getenv("PAPERS_EDITOR_LAB_MVC"));
+        String writeMode = mvc ? System.getenv().getOrDefault("PAPERS_EDITOR_LAB_WRITE_MODE", "protected") : "protected";
+        boolean protectedMode = "protected".equals(writeMode);
         System.setProperty("spring.devtools.restart.enabled", "false");
         var environment = new StandardServletEnvironment();
         var sources = environment.getPropertySources();
@@ -84,47 +88,52 @@ public class PapersV2EditorLab {
         sources.addFirst(new MapPropertySource("papersV2EditorLab", Map.ofEntries(
                 Map.entry("spring.config.location", "optional:classpath:/papers-v2-editor-no-config/"),
                 Map.entry("server.address", "127.0.0.1"),
-                Map.entry("server.port", System.getenv().getOrDefault("PAPERS_EDITOR_LAB_PORT", "18083")),
+                Map.entry("server.port", System.getenv().getOrDefault("PAPERS_EDITOR_LAB_PORT", mvc ? "18084" : "18083")),
                 Map.entry("spring.jpa.hibernate.ddl-auto", "validate"),
-                Map.entry("spring.jpa.open-in-view", "false"),
+                Map.entry("spring.jpa.open-in-view", mvc),
                 Map.entry("spring.sql.init.mode", "never"),
                 Map.entry("spring.flyway.enabled", "false"),
                 Map.entry("spring.liquibase.enabled", "false"),
                 Map.entry("spring.devtools.add-properties", "false"),
                 Map.entry("ape.papers.catalogue.interval-ms",
                         System.getenv().getOrDefault("PAPERS_EDITOR_LAB_SYNC_INTERVAL_MS", "300000")),
-                Map.entry("ape.papers.write-mode", "protected"),
-                Map.entry("ape.papers.protected-editor.enabled", "true"),
-                Map.entry("ape.papers.protected-editor.legacy-writers-drained", "true"))));
-        var application = new SpringApplication(PapersV2EditorLab.class);
+                Map.entry("APE_REMEMBER_ME_KEY", UUID.randomUUID().toString()),
+                Map.entry("ape.papers.view-mode", System.getenv().getOrDefault("PAPERS_EDITOR_LAB_VIEW_MODE", "v2")),
+                Map.entry("ape.papers.write-mode", writeMode),
+                Map.entry("ape.papers.protected-editor.enabled", protectedMode),
+                Map.entry("ape.papers.protected-editor.legacy-writers-drained", protectedMode))));
+        var application = new SpringApplication(mvc ? PapersMvcLab.class : PapersV2EditorLab.class);
         application.setEnvironment(environment);
         application.run();
     }
 
-    @Bean(destroyMethod = "close")
-    PaperWriteMySqlFixture syntheticDatabase() throws Exception {
-        var mysql = new PaperWriteMySqlFixture();
-        try (var migrationDataSource = mysql.dataSource()) {
-            new ResourceDatabasePopulator(
-                    new ClassPathResource("mysql-it/papers-legacy.sql"),
-                    new FileSystemResource("db/migrations/papers/V1__add_paper_version.sql"),
-                    new FileSystemResource("db/migrations/papers/V2__create_paper_write_requests.sql"),
-                    new FileSystemResource("db/migrations/papers/V3__widen_paper_log_text.sql"),
-                    new ClassPathResource("mysql-it/papers-v2-editor-seed.sql")).execute(migrationDataSource);
-            return mysql;
-        } catch (Exception failure) {
-            try {
-                mysql.close();
-            } catch (Exception cleanupFailure) {
-                failure.addSuppressed(cleanupFailure);
+    @TestConfiguration(proxyBeanMethods = false)
+    static class SyntheticData {
+        @Bean(destroyMethod = "close")
+        PaperWriteMySqlFixture syntheticDatabase() throws Exception {
+            var mysql = new PaperWriteMySqlFixture();
+            try (var migrationDataSource = mysql.dataSource()) {
+                new ResourceDatabasePopulator(
+                        new ClassPathResource("mysql-it/papers-legacy.sql"),
+                        new FileSystemResource("db/migrations/papers/V1__add_paper_version.sql"),
+                        new FileSystemResource("db/migrations/papers/V2__create_paper_write_requests.sql"),
+                        new FileSystemResource("db/migrations/papers/V3__widen_paper_log_text.sql"),
+                        new ClassPathResource("mysql-it/papers-v2-editor-seed.sql")).execute(migrationDataSource);
+                return mysql;
+            } catch (Exception failure) {
+                try {
+                    mysql.close();
+                } catch (Exception cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
+                }
+                throw failure;
             }
-            throw failure;
         }
-    }
 
-    @Bean(destroyMethod = "close")
-    HikariDataSource dataSource(PaperWriteMySqlFixture mysql) {
-        return mysql.dataSource();
+        @Bean(destroyMethod = "close")
+        HikariDataSource dataSource(PaperWriteMySqlFixture mysql) {
+            return mysql.dataSource();
+        }
     }
 
     @Bean

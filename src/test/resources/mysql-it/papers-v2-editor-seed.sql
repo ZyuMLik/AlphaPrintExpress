@@ -1,4 +1,7 @@
 UPDATE offices SET office = 'Крылова' WHERE id = 1;
+CREATE TABLE users (
+    id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(255), password VARCHAR(255), roles VARCHAR(255)
+) ENGINE=InnoDB;
 UPDATE offices SET office = 'Маркса' WHERE id = 2;
 UPDATE papers SET cell = 'А-01', name = 'Пластик матовый' WHERE id = 11;
 UPDATE papers SET cell = 'А-02', name = 'Офсетная бумага' WHERE id = 12;

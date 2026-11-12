@@ -27,6 +27,8 @@
       Бумага
     </h1>
     <section th:replace="~{papers/v2/fragments :: shaktiFact}"></section>
+    <p class="pv2-notice" th:if="${liveCatalogue == true and paperCreateDeleteEnabled == false}"
+       sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')">Изменения бумаги временно приостановлены.</p>
     <th:block th:replace="~{papers/v2/fragments :: filters}"></th:block>
     <th:block th:if="${paperEditorEnabled == true}">
       <div id="paperEditorRecovery" class="pv2-editor-recovery" sec:authorize="hasAuthority('ROLE_ADMIN')" hidden></div>
