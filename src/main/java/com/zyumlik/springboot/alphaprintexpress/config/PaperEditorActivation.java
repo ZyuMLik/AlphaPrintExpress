@@ -1,22 +1,20 @@
 package com.zyumlik.springboot.alphaprintexpress.config;
 
 import org.springframework.beans.factory.SmartInitializingSingleton;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnProperty(prefix = "ape.papers.protected-editor", name = "enabled", havingValue = "true")
+@ConditionalOnProperty(prefix = "ape.papers", name = "write-mode", havingValue = "protected")
+@Import(PaperWritePolicy.class)
 public class PaperEditorActivation {
     @Bean
-    SmartInitializingSingleton paperEditorSchemaGate(JdbcTemplate jdbc,
-            @Value("${ape.papers.protected-editor.legacy-writers-drained:false}") boolean legacyWritersDrained) {
+    SmartInitializingSingleton paperEditorSchemaGate(JdbcTemplate jdbc, PaperWritePolicy policy) {
+        policy.requireProtectedEdit();
         return () -> {
-            if (!legacyWritersDrained) {
-                throw new IllegalStateException("Protected Papers editor requires all pre-version writers to be drained");
-            }
             jdbc.execute("SELECT version FROM papers WHERE 1 = 0");
             jdbc.execute("""
                     SELECT actor_id, operation_key, operation_kind, request_format, request_hash,

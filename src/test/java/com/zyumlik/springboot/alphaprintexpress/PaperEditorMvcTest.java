@@ -45,6 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
                 + "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration",
         "APE_REMEMBER_ME_KEY=test-only-paper-editor-mvc-key",
+        "ape.papers.write-mode=protected",
         "ape.papers.protected-editor.enabled=true",
         "ape.papers.protected-editor.legacy-writers-drained=true"
 })
@@ -161,10 +162,10 @@ class PaperEditorMvcTest {
         var boot = new ApplicationContextRunner().withUserConfiguration(PaperEditorActivation.class)
                 .withBean(JdbcTemplate.class, () -> jdbc);
         boot.run(context -> assertThat(context).doesNotHaveBean("paperEditorSchemaGate"));
-        boot.withPropertyValues("ape.papers.protected-editor.enabled=true").run(context ->
-                assertThat(context).hasFailed().getFailure().hasStackTraceContaining("pre-version writers to be drained"));
+        boot.withPropertyValues("ape.papers.write-mode=protected", "ape.papers.protected-editor.enabled=true").run(context ->
+                assertThat(context).hasFailed().getFailure().hasStackTraceContaining("legacy-writers-drained=true"));
         verify(jdbc, never()).execute(anyString());
-        boot.withPropertyValues("ape.papers.protected-editor.enabled=true",
+        boot.withPropertyValues("ape.papers.write-mode=protected", "ape.papers.protected-editor.enabled=true",
                 "ape.papers.protected-editor.legacy-writers-drained=true").run(context ->
                 assertThat(context).hasBean("paperEditorSchemaGate"));
         verify(jdbc).execute("SELECT version FROM papers WHERE 1 = 0");

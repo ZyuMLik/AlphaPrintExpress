@@ -59,6 +59,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(controllers = {PaperRestController.class, PaperController.class, PaperEditorController.class}, properties = {
         "spring.config.location=optional:classpath:/paper-logs-access-test-no-config/",
+        "ape.papers.write-mode=legacy",
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
                 + "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration",
         "APE_REMEMBER_ME_KEY=test-only-paper-logs-access-key"

@@ -190,6 +190,7 @@
                         <include>**/LoginServiceEditingTest.java</include>
                         <include>**/PaperLogsAccessMvcTest.java</include>
                         <include>**/PaperEditorMvcTest.java</include>
+                        <include>**/PaperWritePolicyTest.java</include>
                         <include>**/PriceEditingRenderingTest.java</include>
                         <include>**/PricesRenderingTest.java</include>
                         <include>**/SecurityMvcTests.java</include>
@@ -214,6 +215,7 @@
                     <includes>
                         <include>**/SuperAdminMySqlIT.java</include>
                         <include>**/PaperWriteMySqlIT.java</include>
+                        <include>**/PaperWriteModesMySqlIT.java</include>
                     </includes>
                     <failIfNoTests>true</failIfNoTests>
                     <systemPropertyVariables>

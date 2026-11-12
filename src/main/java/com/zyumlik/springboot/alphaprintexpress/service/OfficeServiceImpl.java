@@ -2,7 +2,6 @@ package com.zyumlik.springboot.alphaprintexpress.service;
 
 import com.zyumlik.springboot.alphaprintexpress.model.Office;
 import com.zyumlik.springboot.alphaprintexpress.repository.OfficeRepository;
-import com.zyumlik.springboot.alphaprintexpress.repository.PaperRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -19,17 +18,8 @@ public class OfficeServiceImpl implements OfficeService{
     }
 
     @Override
-    public void saveOffice(Office office) {
-        officeRepository.save(office);
-    }
-
-    @Override
     public Office getOffice(int id) {
         return officeRepository.getReferenceById(id);
     }
 
-    @Override
-    public void deleteOffice(int id) {
-        officeRepository.deleteById(id);
-    }
 }

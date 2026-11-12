@@ -93,6 +93,7 @@ public class PapersV2EditorLab {
                 Map.entry("spring.devtools.add-properties", "false"),
                 Map.entry("ape.papers.catalogue.interval-ms",
                         System.getenv().getOrDefault("PAPERS_EDITOR_LAB_SYNC_INTERVAL_MS", "300000")),
+                Map.entry("ape.papers.write-mode", "protected"),
                 Map.entry("ape.papers.protected-editor.enabled", "true"),
                 Map.entry("ape.papers.protected-editor.legacy-writers-drained", "true"))));
         var application = new SpringApplication(PapersV2EditorLab.class);

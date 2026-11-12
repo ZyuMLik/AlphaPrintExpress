@@ -55,6 +55,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(controllers = {AboutCompany.class, Gaming.class, LoginController.class, PaperRestController.class}, properties = {
         "spring.config.location=optional:classpath:/route-access-test-no-config/",
+        "ape.papers.write-mode=legacy",
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
                 + "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration",
         "APE_REMEMBER_ME_KEY=route-access-test-key"

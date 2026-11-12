@@ -1,5 +1,6 @@
 package com.zyumlik.springboot.alphaprintexpress.service;
 
+import com.zyumlik.springboot.alphaprintexpress.config.PaperWritePolicy;
 import com.zyumlik.springboot.alphaprintexpress.dto.PaperFields;
 import com.zyumlik.springboot.alphaprintexpress.dto.PaperEditorSnapshot;
 import com.zyumlik.springboot.alphaprintexpress.dto.PaperWriteResult;
@@ -31,18 +32,21 @@ public class PaperWriteService {
     private final PaperLogsRepository logs;
     private final PaperLogsService journal;
     private final ApplicationEventPublisher events;
+    private final PaperWritePolicy policy;
 
     public PaperWriteService(PaperRepository papers, OfficeRepository offices, PaperLogsRepository logs,
-                             PaperLogsService journal, ApplicationEventPublisher events) {
+                             PaperLogsService journal, ApplicationEventPublisher events, PaperWritePolicy policy) {
         this.papers = papers;
         this.offices = offices;
         this.logs = logs;
         this.journal = journal;
         this.events = events;
+        this.policy = policy;
     }
 
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public PaperWriteResult create(@NotNull @Valid PaperFields fields, int initialSheets, int delta) {
+        policy.requireCreateOrDelete();
         int sheets = applyDelta(initialSheets, delta);
         Office office = office(fields.officeId());
         Instant now = Instant.now();
@@ -55,6 +59,7 @@ public class PaperWriteService {
 
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public PaperWriteResult update(@Positive int id, @NotNull @Valid PaperFields fields, int delta) {
+        policy.requireLegacyEdit();
         return updateLocked(lockedPaper(id), fields, delta).paper();
     }
 
@@ -62,6 +67,7 @@ public class PaperWriteService {
     @Transactional(propagation = Propagation.MANDATORY)
     public JournaledEdit updateFromEditor(@Positive int id, long expectedVersion, int delta,
                                           Integer expectedOfficeId, @Valid PaperFields metadata) {
+        policy.requireProtectedEdit();
         Paper paper = lockedPaper(id);
         long version = paper.getVersion();
         if (expectedVersion > version || metadata != null && expectedVersion != version) {
@@ -95,6 +101,7 @@ public class PaperWriteService {
 
     @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
     public void delete(@Positive int id) {
+        policy.requireCreateOrDelete();
         Paper paper = lockedPaper(id);
         PaperWriteResult before = PaperWriteResult.from(paper);
         Office office = paper.getOfficePaper();

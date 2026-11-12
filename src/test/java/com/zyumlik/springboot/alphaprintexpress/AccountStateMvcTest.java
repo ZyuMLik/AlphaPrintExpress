@@ -35,6 +35,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @Import({SecurityConfig.class, LoginService.class})
 @TestPropertySource(properties = {"spring.config.location=optional:classpath:/isolated-tests/", "APE_REMEMBER_ME_KEY=test-only",
+        "ape.papers.write-mode=legacy",
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration"})
 class AccountStateMvcTest {
     @Autowired MockMvc mvc;

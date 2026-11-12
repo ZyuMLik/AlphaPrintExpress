@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.zyumlik.springboot.alphaprintexpress.config.MyUserDetails;
 import com.zyumlik.springboot.alphaprintexpress.config.PaperEditorActivation;
+import com.zyumlik.springboot.alphaprintexpress.config.PaperWritePolicy;
 import com.zyumlik.springboot.alphaprintexpress.controller.PaperWriteErrorHandler;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperEditorController;
 import com.zyumlik.springboot.alphaprintexpress.dto.PaperFields;
@@ -41,6 +42,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -93,7 +96,7 @@ class PaperWriteMySqlIT {
     @EnableJpaRepositories(basePackageClasses = PaperRepository.class,
             includeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,
                     classes = {PaperRepository.class, OfficeRepository.class, PaperLogsRepository.class}))
-    @Import({PaperWriteService.class, PaperLogsServiceImpl.class, PaperEditorService.class, PaperEditorActivation.class})
+    @Import({PaperWriteService.class, PaperLogsServiceImpl.class, PaperEditorService.class, PaperEditorActivation.class, PaperWritePolicy.class})
     static class Config {
         @Bean ObjectMapper objectMapper() {
             return new ObjectMapper().findAndRegisterModules().disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
@@ -167,9 +170,14 @@ class PaperWriteMySqlIT {
     }
 
     private static void startContext() {
+        startContext("protected");
+    }
+
+    private static void startContext(String mode) {
         context = new AnnotationConfigApplicationContext();
         context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("paper-editor-test", Map.of(
-                "ape.papers.protected-editor.enabled", "true", "ape.papers.protected-editor.legacy-writers-drained", "true")));
+                "ape.papers.write-mode", mode, "ape.papers.protected-editor.enabled", Boolean.toString(mode.equals("protected")),
+                "ape.papers.protected-editor.legacy-writers-drained", Boolean.toString(mode.equals("protected")))));
         context.registerBean("dataSource", HikariDataSource.class, mysql::dataSource);
         context.register(Config.class);
         context.refresh();
@@ -192,7 +200,12 @@ class PaperWriteMySqlIT {
     }
 
     @BeforeEach
-    void resetFixtures() {
+    void resetFixtures(TestInfo test) {
+        boolean legacy = test.getTags().contains("legacy");
+        if (context.getBean(PaperWritePolicy.class).protectedEnabled() == legacy) {
+            context.close();
+            startContext(legacy ? "legacy" : "protected");
+        }
         jdbc.update("delete from paper_write_requests");
         jdbc.update("delete from paper_logs");
         jdbc.update("delete from papers");
@@ -202,6 +215,7 @@ class PaperWriteMySqlIT {
 
     @ParameterizedTest(name = "{0} with deltas {1} and {2}")
     @CsvSource({"20, 5, 7, 25, 32, false", "19, -9, -10, 10, 0, false", "5, -4, -4, 1, 1, true"})
+    @Tag("legacy")
     void concurrentDeltasUseTheLatestCommittedStock(int initial, int firstDelta, int secondDelta,
                                                       int intermediate, int expected, boolean secondRejected) throws Exception {
         seed(initial);
@@ -254,6 +268,7 @@ class PaperWriteMySqlIT {
     @ParameterizedTest
     @CsvSource({"-1, 0, -1", "-7, 0, -7", "0, 0, 0", "19, 1, 20", "20, -20, 0",
             "2147483646, 1, 2147483647", "2147483647, -2147483647, 0"})
+    @Tag("legacy")
     void acceptsBoundariesAndLogsActualValues(int initial, int delta, int expected) {
         seed(initial);
         var result = admin(() -> writer.update(1, MOVED, delta));
@@ -272,6 +287,7 @@ class PaperWriteMySqlIT {
     @ParameterizedTest
     @CsvSource({"-1, 1, UNTRACKED_STOCK", "-7, -1, UNTRACKED_STOCK", "0, -1, NEGATIVE_STOCK",
             "20, -2147483648, NEGATIVE_STOCK", "2147483647, 1, STOCK_OVERFLOW"})
+    @Tag("legacy")
     void rejectsIllegalDeltasWithoutChangingAnyFields(int initial, int delta, PaperWriteException.Reason reason) {
         seed(initial);
         var before = paperState();
@@ -282,6 +298,7 @@ class PaperWriteMySqlIT {
     }
 
     @Test
+    @Tag("legacy")
     void lockTimeoutRollsBackTheWaitingChange() {
         seed(20);
         var worker = Executors.newSingleThreadExecutor();
@@ -311,6 +328,7 @@ class PaperWriteMySqlIT {
     }
 
     @Test
+    @Tag("legacy")
     void aLockedPaperDoesNotLockAnotherPaperInTheSameOffice() {
         seed(20);
         seed(2, 10);
@@ -334,6 +352,7 @@ class PaperWriteMySqlIT {
     }
 
     @Test
+    @Tag("legacy")
     void journalInsertFailureRollsBackCreationMoveAndDeletion() {
         seed(20);
         var before = paperState();
@@ -357,6 +376,7 @@ class PaperWriteMySqlIT {
     }
 
     @Test
+    @Tag("legacy")
     void createAndDeleteRecordFinalStockAndPreserveRoleSeparation() {
         PaperWriteResult result = admin(() -> writer.create(MOVED, 19, 1));
         assertThatThrownBy(() -> admin(() -> { writer.delete(result.id()); return null; }))
@@ -371,6 +391,7 @@ class PaperWriteMySqlIT {
     }
 
     @Test
+    @Tag("legacy")
     void cleanupFailureAfterCommitDoesNotUndoOrRepeatTheChange() {
         seed(20);
         for (int index = 0; index < 100; index++) {
@@ -525,9 +546,12 @@ class PaperWriteMySqlIT {
     }
 
     @Test
+    @Tag("legacy")
     void legacyUpdateBumpsVersionAndStockCommandRejectsAnOfficeMove() {
         seed(20);
         assertThat(admin(() -> writer.update(1, MOVED, -2)).sheets()).isEqualTo(18);
+        context.close();
+        startContext(); // No legacy/protected overlap: retain the committed row across the cutover.
         assertThat(admin(() -> editor.get(1)).version()).isEqualTo("1");
         assertThatThrownBy(() -> edit(UUID.randomUUID(), stockCommand(0, -2)))
                 .isInstanceOfSatisfying(PaperEditorException.class, error ->

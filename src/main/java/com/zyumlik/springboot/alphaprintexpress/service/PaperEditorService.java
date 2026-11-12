@@ -3,6 +3,7 @@ package com.zyumlik.springboot.alphaprintexpress.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zyumlik.springboot.alphaprintexpress.config.MyUserDetails;
+import com.zyumlik.springboot.alphaprintexpress.config.PaperWritePolicy;
 import com.zyumlik.springboot.alphaprintexpress.dto.PaperEditorSnapshot;
 import com.zyumlik.springboot.alphaprintexpress.dto.PaperFields;
 import com.zyumlik.springboot.alphaprintexpress.repository.PaperOperationRepository;
@@ -35,13 +36,15 @@ public class PaperEditorService {
     private final PaperOperationRepository operations;
     private final ObjectMapper mapper;
     private final TransactionTemplate transactions;
+    private final PaperWritePolicy policy;
 
     public PaperEditorService(PaperRepository papers, PaperWriteService writer, PaperOperationRepository operations,
-                              ObjectMapper mapper, PlatformTransactionManager manager) {
+                              ObjectMapper mapper, PlatformTransactionManager manager, PaperWritePolicy policy) {
         this.papers = papers;
         this.writer = writer;
         this.operations = operations;
         this.mapper = mapper;
+        this.policy = policy;
         transactions = new TransactionTemplate(manager);
         transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         transactions.setTimeout(10);
@@ -54,6 +57,7 @@ public class PaperEditorService {
     }
 
     public SavedResponse update(int paperId, UUID key, Command command) {
+        policy.requireProtectedEdit();
         int actor = actorId();
         byte[] hash = fingerprint(paperId, command);
         SavedResponse fresh = transactions.execute(status -> {

@@ -5,6 +5,7 @@ import com.zyumlik.springboot.alphaprintexpress.service.MyUserDetailService;
 import org.springframework.boot.autoconfigure.web.servlet.WebMvcAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.Customizer;
@@ -36,6 +37,7 @@ import jakarta.servlet.DispatcherType;
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
+@Import(PaperWritePolicy.class)
 public class SecurityConfig {
 
     @Value("${APE_REMEMBER_ME_KEY}")
@@ -52,9 +54,8 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
             com.zyumlik.springboot.alphaprintexpress.repository.UserRepository repository,
-            @Value("${ape.papers.protected-editor.enabled:false}") boolean paperEditorEnabled,
-            @Value("${ape.papers.protected-editor.legacy-writers-drained:false}") boolean legacyWritersDrained) throws Exception {
-        if (paperEditorEnabled && legacyWritersDrained) {
+            PaperWritePolicy paperWrites) throws Exception {
+        if (paperWrites.protectedEnabled()) {
             http.authorizeHttpRequests(auth -> auth
                     .requestMatchers(HttpMethod.GET, PaperEditorController.PATH + "/*").hasAuthority("ROLE_ADMIN")
                     .requestMatchers(HttpMethod.HEAD, PaperEditorController.PATH + "/*").hasAuthority("ROLE_ADMIN")

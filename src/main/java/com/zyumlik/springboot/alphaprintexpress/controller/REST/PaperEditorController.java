@@ -26,8 +26,7 @@ import static com.zyumlik.springboot.alphaprintexpress.service.PaperEditorExcept
 @RestController
 @RequestMapping(PaperEditorController.PATH)
 @PreAuthorize("hasAuthority('ROLE_ADMIN')")
-@ConditionalOnProperty(prefix = "ape.papers.protected-editor",
-        name = {"enabled", "legacy-writers-drained"}, havingValue = "true")
+@ConditionalOnProperty(prefix = "ape.papers", name = "write-mode", havingValue = "protected")
 public class PaperEditorController {
     public static final String PATH = "/api/papers-v2";
     private static final Pattern UUID_V4 = Pattern.compile(

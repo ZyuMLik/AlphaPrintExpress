@@ -3,6 +3,7 @@ package com.zyumlik.springboot.alphaprintexpress.controller;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperRestController;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperEditorController;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteException;
+import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteModeException;
 import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.PessimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,6 +22,13 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice(assignableTypes = {PaperController.class, PaperRestController.class, PaperEditorController.class})
 public class PaperWriteErrorHandler {
+    @ExceptionHandler(PaperWriteModeException.class)
+    ProblemDetail disabledWrite(PaperWriteModeException error) {
+        HttpStatus status = error.code() == PaperWriteModeException.Code.PAPER_WRITES_PAUSED
+                ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.CONFLICT;
+        return problem(status, error.code().name(), error.getMessage());
+    }
+
     @ExceptionHandler(PaperWriteException.class)
     ProblemDetail rejectedWrite(PaperWriteException error, HttpServletRequest request) {
         if (error.reason() == PaperWriteException.Reason.NOT_FOUND) {
