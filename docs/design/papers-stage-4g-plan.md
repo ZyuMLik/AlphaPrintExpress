@@ -61,7 +61,7 @@ SHOW CREATE TABLE ape_papers_schema_history;
 
 ### Read-only preflight
 
-После предоставления MySQL 5.7.42 сначала запускать только команду проверки версии и identity. В репозитории подготовлен [read-only preflight](../../src/test/mysql/papers_preflight.py). Он выполняет `SHOW CREATE`, `information_schema`, `SELECT COUNT` и проверку истории Flyway, выводит JSON-протокол без секретов и завершается с ошибкой при расхождении. Скрипт принимает только loopback TCP, ожидаемый datadir и лабораторное имя схемы. Он не содержит `INSERT`, `UPDATE`, `DELETE`, `ALTER`, `CREATE`, `DROP`, `TRUNCATE`, `FLUSH`, `RESET` или `SHUTDOWN`.
+После предоставления MySQL 5.7.42 сначала запускать только команду проверки версии и identity. В репозитории подготовлен [read-only preflight](../../src/test/mysql/papers_preflight.py). По умолчанию он проверяет полный контракт 11 таблиц приложения и V1–V3 через `SHOW CREATE`, `information_schema`, точные типы/nullable/default/extra, InnoDB, charset/collation, PK, receipt/history-индексы, безопасные FK и историю Flyway с checksum. Скрипт выводит JSON-протокол без секретов и завершается с понятной ошибкой при расхождении. Он принимает только loopback TCP, обязательные datadir, UUID и внутренний server port, а также лабораторное имя схемы. Он не содержит `INSERT`, `UPDATE`, `DELETE`, `ALTER`, `CREATE`, `DROP`, `TRUNCATE`, `FLUSH`, `RESET` или `SHUTDOWN`.
 
 Пример будущего запуска preflight до миграций:
 
@@ -70,11 +70,14 @@ python3 src/test/mysql/papers_preflight.py \
   --defaults-file=/secure/local/papers-4g-client.cnf \
   --schema=ape_papers_4g \
   --port=13357 \
+  --expected-server-port=3306 \
+  --expected-server-uuid="$SERVER_UUID" \
   --expected-version=5.7.42 \
-  --expected-datadir=/tmp/ape-papers-4g-mysql/data
+  --expected-datadir=/tmp/ape-papers-4g-mysql/data \
+  --contract=full
 ```
 
-После V1–V3 добавляется `--require-migrations`. Команды миграций выполняются только после отдельного разрешения на 4Г-3 и только с приватным файлом прав `0600`.
+После V1–V3 добавляются `--require-migrations` и `--expected-flyway-user="$FLYWAY_USER"`. Для небольшой миграционной фикстуры без остальных таблиц можно явно выбрать `--contract=papers-minimal`. Команды миграций выполняются только после отдельного разрешения на 4Г-3 и только с приватным файлом прав `0600`.
 
 ```bash
 bash ./mvnw -B -ntp -o -Ppapers-schema-migrations \
@@ -82,6 +85,8 @@ bash ./mvnw -B -ntp -o -Ppapers-schema-migrations \
 bash ./mvnw -B -ntp -o -Ppapers-schema-migrations \
   -Dflyway.configFiles=/secure/local/papers-4g-flyway.conf flyway:validate
 ```
+
+Для автоматической отрицательной проверки используется [papers_preflight_contract_test.py](../../src/test/mysql/papers_preflight_contract_test.py). Скрипт создаёт уникальные схемы `ape_preflight_test_<run-id>`, применяет V1–V3 через Maven profile, затем проверяет корректную схему и пять повреждений: отсутствующий receipt-индекс, суженную TEXT-колонку журнала, drift checksum, неожиданную таблицу и неправильную кодировку. После каждого отказа проверяется отсутствие автоматического ремонта, а в `finally` удаляются только созданные схемы и пользователь мигратора.
 
 На этом этапе команды выполняются только в копии стенда. `baseline` и `migrate` относятся к 4Г-3.
 
@@ -231,6 +236,14 @@ MAVEN_OPTS=-Xmx256m bash ./mvnw -o -B -ntp \
 После этой настройки повторный прогон дал 56 тестов, 56 успешных, 0 failures, 0 errors и 0 skipped. Отдельный `PapersV2RenderingTest` также прошёл 16 из 16. Это workaround окружения, который не должен попадать в production-конфигурацию.
 
 Полный запуск подтверждает совместимость текущего JAR с расширенной синтетической схемой, ролями, CSRF, режимами `paused` и `protected`, идемпотентностью после перезапуска и существующими маршрутами. Это не заменяет 4Г-3Б на свежей согласованной копии реального склада, сверку всех 331 позиций, проверку фактического восстановления backup и отдельное испытание откатного JAR.
+
+## Закрытие замечания Astra P1-3
+
+P1-3 о неполной проверке DDL-инвариантов закрыт на уровне лабораторного preflight. Теперь обязательными являются точный MySQL `5.7.42`, ожидаемый `server_uuid`, внутренний порт, datadir, полный набор таблиц приложения, отсутствие неожиданных таблиц, точные определения колонок, таблиц, ключей и индексов, InnoDB, `utf8mb4_unicode_ci`, безопасные внешние ключи и полная история Flyway с baseline 0, `installed_by`, `success` и checksum V1–V3. Проблемы identity, DDL или истории приводят к ненулевому завершению без исправления базы.
+
+13 ноября 2026 года контрактный тест на новых одноразовых схемах MySQL 5.7.42 прошёл для корректной схемы и отверг все 5 повреждённых вариантов. Проверки неправильных UUID, внутреннего порта и datadir также отвергнуты. Существующие `ape_papers_4g_lab`, `ape_full_4g_lab`, `ape_local`, MySQL 8 и порт 8088 не изменялись.
+
+Остаются отдельные риски, которые этот preflight не закрывает: глобальный write-fence старых писателей, независимый экземпляр MySQL для crash/PITR restore, versioned/idempotent delete API, приёмка фактического склада и совместимость Hibernate на реальной копии. Серверные `character_set_server` и `collation_server` фиксируются в JSON, а контракт требует кодировку таблиц приложения, поскольку миграции не меняют серверные defaults.
 
 ## Воспроизводимая чистая синтетическая схема
 
