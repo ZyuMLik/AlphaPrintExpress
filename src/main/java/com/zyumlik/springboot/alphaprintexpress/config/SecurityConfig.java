@@ -57,9 +57,12 @@ public class SecurityConfig {
             PaperWritePolicy paperWrites) throws Exception {
         if (paperWrites.protectedEnabled()) {
             http.authorizeHttpRequests(auth -> auth
+                    .requestMatchers(HttpMethod.GET, PaperEditorController.PATH + "/*/delete-preview").hasAuthority("ROLE_SUPER_ADMIN")
+                    .requestMatchers(HttpMethod.HEAD, PaperEditorController.PATH + "/*/delete-preview").hasAuthority("ROLE_SUPER_ADMIN")
                     .requestMatchers(HttpMethod.GET, PaperEditorController.PATH + "/*").hasAuthority("ROLE_ADMIN")
                     .requestMatchers(HttpMethod.HEAD, PaperEditorController.PATH + "/*").hasAuthority("ROLE_ADMIN")
-                    .requestMatchers(HttpMethod.PUT, PaperEditorController.PATH + "/*").hasAuthority("ROLE_ADMIN"));
+                    .requestMatchers(HttpMethod.PUT, PaperEditorController.PATH + "/*").hasAuthority("ROLE_ADMIN")
+                    .requestMatchers(HttpMethod.DELETE, PaperEditorController.PATH + "/*").hasAuthority("ROLE_SUPER_ADMIN"));
             http.exceptionHandling(errors -> errors.defaultAuthenticationEntryPointFor(
                     new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
                     new AntPathRequestMatcher(PaperEditorController.PATH + "/**")));

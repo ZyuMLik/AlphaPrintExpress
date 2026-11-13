@@ -66,7 +66,8 @@
 </dialog>
 
 <dialog class="pv2-operation pv2-operation-remove" id="paperDelete" th:fragment="remove"
-        aria-labelledby="paperDeleteTitle" th:attr="data-paper-url=@{/api/papers}">
+        aria-labelledby="paperDeleteTitle"
+        th:attr="data-paper-url=@{/api/papers},data-protected-delete=${paperProtectedDeleteEnabled == true}">
   <header class="pv2-operation-header">
     <h2 id="paperDeleteTitle">Удалить бумагу</h2>
     <button type="button" class="pv2-operation-close" data-operation-close aria-label="Закрыть">✕</button>

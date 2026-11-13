@@ -9,6 +9,11 @@
   <script th:if="${paperCatalogueSyncInterval != null}" th:src="@{/js/papers-v2/catalogue-sync.js}" defer></script>
   <script th:src="@{/js/papers-v2/ui.js}" defer></script>
   <th:block th:if="${paperCatalogueActions == true}">
+    <th:block th:if="${paperProtectedDeleteEnabled == true or paperEditorEnabled == true}"
+              sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')">
+      <meta name="pv2-csrf" th:content="${_csrf.token}">
+      <meta name="pv2-csrf-header" th:content="${_csrf.headerName}">
+    </th:block>
     <script sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')"
             th:src="@{/js/papers-v2/operations.js}" defer></script>
   </th:block>

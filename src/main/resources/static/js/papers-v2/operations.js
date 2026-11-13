@@ -6,9 +6,10 @@
     const accessError = 'Проверьте права доступа. Если сеанс завершён, войдите снова и обновите страницу.';
 
     class RejectedRequest extends Error {
-        constructor(message, fields) {
+        constructor(message, fields, code) {
             super(message);
             this.fields = fields;
+            this.code = code;
         }
     }
 
@@ -67,10 +68,10 @@
 
         const problem = /^application\/problem\+json\b/i.test(type) ? await response.json() : null;
         if (response.status === 404) {
-            throw new RejectedRequest('Позиция бумаги не найдена. Обновите каталог.');
+            throw new RejectedRequest('Позиция бумаги не найдена. Обновите каталог.', null, 'NOT_FOUND');
         }
         if (response.status < 500 || problem?.code === 'PAPER_WRITES_PAUSED') {
-            throw new RejectedRequest(problem?.detail ?? 'Сервер отклонил запрос.', problem?.fields);
+            throw new RejectedRequest(problem?.detail ?? 'Сервер отклонил запрос.', problem?.fields, problem?.code);
         }
         throw new Error('Unexpected response');
     }
@@ -99,6 +100,32 @@
         await checkResponse(response);
         if (response.status !== expected) throw new Error('Unexpected write response');
         return response;
+    }
+
+    async function removeRequest(url, operation) {
+        const csrf = document.querySelector('meta[name="pv2-csrf"]')?.content;
+        const csrfHeader = document.querySelector('meta[name="pv2-csrf-header"]')?.content || 'X-CSRF-TOKEN';
+        if (!csrf) throw new RejectedRequest(accessError, null, 'CSRF');
+        const response = await fetch(url, {
+            method: 'DELETE', credentials: 'same-origin', redirect: 'manual',
+            headers: {...accept, 'Content-Type': 'application/json', [csrfHeader]: csrf,
+                'Idempotency-Key': operation.key},
+            body: JSON.stringify({expectedVersion: operation.version, expectedOfficeId: operation.officeId}),
+            signal: AbortSignal.timeout(15000)
+        });
+        await checkResponse(response);
+        if (response.status !== 204) throw new Error('Unexpected delete response');
+        return response;
+    }
+
+    function uuidV4() {
+        if (crypto.randomUUID) return crypto.randomUUID();
+        const bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        const hex = [...bytes].map(value => value.toString(16).padStart(2, '0')).join('');
+        return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
     }
 
     function publish(id, paper, message) {
@@ -188,9 +215,12 @@
         const submit = form.querySelector('[type="submit"]');
         const details = remove.dialog.querySelector('[data-delete-details]');
         const input = form.elements.namedItem('paperID');
+        const protectedDelete = remove.dialog.dataset.protectedDelete === 'true';
+        const previewUrl = remove.dialog.dataset.paperUrl.replace(/\/api\/papers$/, '/api/papers-v2');
         let snapshot;
         let reading;
         let busy = false;
+        let operation;
 
         if (typeof HTMLElement.prototype.hidePopover === 'function') {
             const openMenu = () => stock.querySelector('[data-paper-menu]:popover-open');
@@ -249,11 +279,20 @@
 
         function sameSnapshot(a, b) {
             return a.name === b.name && a.cell === b.cell && a.sheets === b.sheets &&
-                a.officePaper?.id === b.officePaper?.id && a.officePaper?.office === b.officePaper?.office;
+                a.officePaper?.id === b.officePaper?.id && a.officePaper?.office === b.officePaper?.office &&
+                (!protectedDelete || a.version === b.version);
         }
 
         async function load(id, signal) {
-            return paperSnapshot(await read(remove.dialog.dataset.paperUrl + '/' + id, signal), id);
+            const url = protectedDelete ? `${previewUrl}/${id}/delete-preview` :
+                remove.dialog.dataset.paperUrl + '/' + id;
+            const value = await read(url, signal);
+            if (protectedDelete) {
+                if (!value?.paper || typeof value.version !== 'string') throw new Error('Invalid delete snapshot');
+                value.paper.version = value.version;
+                return paperSnapshot(value.paper, id);
+            }
+            return paperSnapshot(value, id);
         }
 
         stock.addEventListener('click', async event => {
@@ -267,6 +306,7 @@
             const id = Number(link.closest('tr').dataset.paperId);
             input.value = id;
             snapshot = undefined;
+            operation = undefined;
             details.hidden = true;
             submit.disabled = true;
             const signal = reading = remove.open(trigger.getClientRects().length ? trigger : link);
@@ -298,6 +338,7 @@
                 const current = await load(id, reading);
                 if (!sameSnapshot(snapshot, current)) {
                     snapshot = current;
+                    operation = undefined;
                     showPaper(current);
                     remove.message.textContent = 'Данные изменились. Проверьте актуальную позицию и подтвердите удаление снова.';
                     return;
@@ -305,14 +346,37 @@
                 remove.message.textContent = 'Удаляем бумагу…';
                 input.value = id;
                 sending = true;
-                await post(form, new URLSearchParams(new FormData(form)), 204);
+                if (protectedDelete) {
+                    operation ??= {key: uuidV4(), version: snapshot.version,
+                        officeId: snapshot.officePaper?.id};
+                    await removeRequest(`${previewUrl}/${id}`, operation);
+                } else {
+                    await post(form, new URLSearchParams(new FormData(form)), 204);
+                }
                 publish(id, null, 'Бумага удалена.');
                 remove.dialog.close();
             } catch (error) {
                 const rejected = error instanceof RejectedRequest;
-                if (!sending || !rejected) snapshot = undefined;
-                remove.message.textContent = rejected ? error.message : sending ? unknownOutcome :
+                const conflict = protectedDelete && rejected &&
+                    (error.code === 'PAPER_VERSION_CONFLICT' || error.code === 'PAPER_OFFICE_CONFLICT');
+                if (conflict) {
+                    operation = undefined;
+                    try {
+                        snapshot = await load(id, reading);
+                        showPaper(snapshot);
+                        remove.message.textContent = 'Данные изменились. Проверьте актуальную позицию и подтвердите удаление снова.';
+                    } catch (refreshError) {
+                        snapshot = undefined;
+                        remove.message.textContent = refreshError instanceof RejectedRequest ? refreshError.message :
+                            'Не удалось обновить позицию. Откройте окно ещё раз.';
+                    }
+                } else {
+                    if (!(protectedDelete && sending && !rejected)) {
+                        if (!sending || !rejected) snapshot = undefined;
+                    }
+                    remove.message.textContent = rejected ? error.message : sending ? unknownOutcome :
                     'Не удалось проверить актуальность позиции. Откройте окно ещё раз.';
+                }
             } finally {
                 busy = false;
                 submit.disabled = !snapshot;

@@ -100,6 +100,7 @@ public class PaperController {
         model.addAttribute("paperCatalogueSyncInterval", catalogueInterval);
         model.addAttribute("paperCatalogueActions", true);
         model.addAttribute("paperEditorEnabled", writePolicy.protectedEnabled());
+        model.addAttribute("paperProtectedDeleteEnabled", writePolicy.protectedEnabled());
         if (writePolicy.createOrDeleteEnabled()) {
             model.addAttribute("paperEditorOffices", officeService.getAllOffice());
         }

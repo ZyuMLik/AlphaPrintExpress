@@ -20,6 +20,7 @@ import com.zyumlik.springboot.alphaprintexpress.repository.PaperRepository;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperLogsServiceImpl;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperEditorException;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperEditorService;
+import com.zyumlik.springboot.alphaprintexpress.service.PaperDeleteService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteException;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteService;
 import com.zaxxer.hikari.HikariDataSource;
@@ -87,6 +88,7 @@ class PaperWriteMySqlIT {
     private static PaperWriteMySqlFixture mysql;
     private static PaperWriteService writer;
     private static PaperEditorService editor;
+    private static PaperDeleteService deletes;
     private static JdbcTemplate jdbc;
     private static TransactionTemplate transaction;
 
@@ -96,7 +98,8 @@ class PaperWriteMySqlIT {
     @EnableJpaRepositories(basePackageClasses = PaperRepository.class,
             includeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,
                     classes = {PaperRepository.class, OfficeRepository.class, PaperLogsRepository.class}))
-    @Import({PaperWriteService.class, PaperLogsServiceImpl.class, PaperEditorService.class, PaperEditorActivation.class, PaperWritePolicy.class})
+        @Import({PaperWriteService.class, PaperLogsServiceImpl.class, PaperEditorService.class, PaperDeleteService.class,
+                PaperEditorActivation.class, PaperWritePolicy.class})
     static class Config {
         @Bean ObjectMapper objectMapper() {
             return new ObjectMapper().findAndRegisterModules().disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
@@ -183,6 +186,7 @@ class PaperWriteMySqlIT {
         context.refresh();
         writer = context.getBean(PaperWriteService.class);
         editor = context.getBean(PaperEditorService.class);
+        deletes = context.getBean(PaperDeleteService.class);
         jdbc = new JdbcTemplate(context.getBean(DataSource.class));
         transaction = new TransactionTemplate(context.getBean(JpaTransactionManager.class));
         transaction.setTimeout(15);
@@ -211,6 +215,67 @@ class PaperWriteMySqlIT {
         jdbc.update("delete from papers");
         jdbc.update("delete from offices");
         jdbc.update("insert into offices (id, office) values (1, 'Крылова'), (2, 'Маркса')");
+    }
+
+    @Test
+    void protectedDeleteIsAtomicAndIdempotent() {
+        seed(20);
+        UUID key = UUID.fromString("7138bc2a-4513-4b89-97ab-ab0001010203");
+        SavedResponse first = delete(key, 0, 1);
+        assertThat(first.status()).isEqualTo(204);
+        assertThat(jdbc.queryForObject("select count(*) from papers", Integer.class)).isZero();
+        assertThat(journal()).hasSize(1);
+        assertThat(operations()).isEqualTo(1);
+
+        SavedResponse replay = delete(key, 0, 1);
+        assertThat(replay.status()).isEqualTo(204);
+        assertThat(journal()).hasSize(1);
+        assertThat(operations()).isEqualTo(1);
+    }
+
+    @Test
+    void staleDeleteVersionOrOfficeDoesNotChangeData() {
+        seed(20);
+        UUID versionKey = UUID.fromString("7238bc2a-4513-4b89-97ab-ab0001010204");
+        assertThatThrownBy(() -> delete(versionKey, 1, 1))
+                .isInstanceOf(PaperEditorException.class)
+                .hasMessageContaining("изменились");
+        assertThatThrownBy(() -> delete(UUID.randomUUID(), 0, 2))
+                .isInstanceOf(PaperEditorException.class)
+                .hasMessageContaining("Филиал");
+        assertThat(jdbc.queryForObject("select count(*) from papers", Integer.class)).isEqualTo(1);
+        assertThat(journal()).isEmpty();
+        assertThat(operations()).isZero();
+    }
+
+    @Test
+    void concurrentDeletesProduceOneJournalAndOneCommittedReceipt() throws Exception {
+        seed(20);
+        var workers = Executors.newFixedThreadPool(2);
+        try {
+            var first = workers.submit(() -> delete(UUID.fromString("a138bc2a-4513-4b89-97ab-ab0001010205"), 0, 1));
+            var second = workers.submit(() -> delete(UUID.fromString("b238bc2a-4513-4b89-97ab-ab0001010206"), 0, 1));
+            int successes = 0;
+            int notFound = 0;
+            for (var result : List.of(first, second)) {
+                try {
+                    assertThat(result.get().status()).isEqualTo(204);
+                    successes++;
+                } catch (ExecutionException error) {
+                    assertThat(error.getCause()).isInstanceOf(PaperWriteException.class)
+                            .extracting(PaperWriteException.class::cast)
+                            .extracting(PaperWriteException::reason)
+                            .isEqualTo(PaperWriteException.Reason.NOT_FOUND);
+                    notFound++;
+                }
+            }
+            assertThat(successes).isEqualTo(1);
+            assertThat(notFound).isEqualTo(1);
+            assertThat(journal()).hasSize(1);
+            assertThat(operations()).isEqualTo(1);
+        } finally {
+            workers.shutdownNow();
+        }
     }
 
     @ParameterizedTest(name = "{0} with deltas {1} and {2}")
@@ -883,6 +948,10 @@ class PaperWriteMySqlIT {
 
     private static SavedResponse edit(UUID key, PaperEditorService.Command command) {
         return admin(() -> editor.update(1, key, command));
+    }
+
+    private static SavedResponse delete(UUID key, long version, int officeId) {
+        return withAuthority(7, "ROLE_SUPER_ADMIN", () -> deletes.delete(1, key, version, officeId));
     }
 
     private static void seed(int initial) {

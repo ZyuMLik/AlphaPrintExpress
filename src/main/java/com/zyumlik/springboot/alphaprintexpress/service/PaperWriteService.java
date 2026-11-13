@@ -101,13 +101,34 @@ public class PaperWriteService {
 
     @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
     public void delete(@Positive int id) {
-        policy.requireCreateOrDelete();
+        policy.requireLegacyEdit();
         Paper paper = lockedPaper(id);
         PaperWriteResult before = PaperWriteResult.from(paper);
         Office office = paper.getOfficePaper();
         papers.delete(paper);
         papers.flush();
         writeLog(before, null, office, Instant.now());
+    }
+
+    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long deleteFromEditor(@Positive int id, long expectedVersion, int expectedOfficeId) {
+        policy.requireProtectedEdit();
+        Paper paper = lockedPaper(id);
+        long version = paper.getVersion();
+        if (expectedVersion != version) {
+            throw new PaperEditorException(PaperEditorException.Code.PAPER_VERSION_CONFLICT,
+                    "Данные бумаги изменились. Загрузите актуальную позицию.", "expectedVersion", version);
+        }
+        if (paper.getOfficePaper() == null || paper.getOfficePaper().getId() != expectedOfficeId) {
+            throw new PaperEditorException(PaperEditorException.Code.PAPER_OFFICE_CONFLICT,
+                    "Филиал бумаги изменился. Проверьте актуальную позицию.", "expectedOfficeId", version);
+        }
+        PaperWriteResult before = PaperWriteResult.from(paper);
+        Office office = paper.getOfficePaper();
+        papers.delete(paper);
+        papers.flush();
+        return writeLog(before, null, office, Instant.now());
     }
 
     private Paper lockedPaper(int id) {

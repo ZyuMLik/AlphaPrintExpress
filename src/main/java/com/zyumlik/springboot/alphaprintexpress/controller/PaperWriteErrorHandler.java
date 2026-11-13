@@ -2,6 +2,7 @@ package com.zyumlik.springboot.alphaprintexpress.controller;
 
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperRestController;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperEditorController;
+import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperDeleteController;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteException;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteModeException;
 import jakarta.persistence.LockTimeoutException;
@@ -20,7 +21,8 @@ import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = {PaperController.class, PaperRestController.class, PaperEditorController.class})
+@RestControllerAdvice(assignableTypes = {PaperController.class, PaperRestController.class,
+        PaperEditorController.class, PaperDeleteController.class})
 public class PaperWriteErrorHandler {
     @ExceptionHandler(PaperWriteModeException.class)
     ProblemDetail disabledWrite(PaperWriteModeException error) {
