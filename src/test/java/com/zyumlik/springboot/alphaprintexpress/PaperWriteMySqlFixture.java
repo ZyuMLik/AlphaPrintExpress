@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
-/** Owns a fresh MySQL process and never takes a JDBC URL or credentials from configuration. */
+/** Owns a fresh MySQL process by default, or uses a fresh schema in the designated home lab. */
 final class PaperWriteMySqlFixture implements AutoCloseable {
     static final String SCHEMA = "ape_paper_write_test";
     private static final String USER = "paper_write_it";
@@ -25,8 +25,19 @@ final class PaperWriteMySqlFixture implements AutoCloseable {
     private Process server;
     private String jdbcUrl;
     private String verifiedUuid;
+    private String labPassword;
+    private boolean labClosed;
 
     PaperWriteMySqlFixture() throws Exception {
+        this(false);
+    }
+
+    PaperWriteMySqlFixture(boolean homeLab) throws Exception {
+        if (homeLab) {
+            directory = null;
+            connectHomeLab();
+            return;
+        }
         directory = Files.createTempDirectory("ape-paper-write-mysql-");
         try {
             start();
@@ -37,6 +48,35 @@ final class PaperWriteMySqlFixture implements AutoCloseable {
                 failure.addSuppressed(cleanupFailure);
             }
             throw failure;
+        }
+    }
+
+    private void connectHomeLab() throws SQLException {
+        String schema = System.getProperty("ape.paper.mysql.lab-schema", "");
+        String uuid = System.getProperty("ape.paper.mysql.lab-uuid", "");
+        labPassword = System.getenv("APE_PAPER_IT_PASSWORD");
+        if (!schema.matches("ape_4g_it_[a-f0-9]{12}") || !UUID.fromString(uuid).toString().equals(uuid)
+                || labPassword == null || labPassword.isBlank()) {
+            throw new IllegalStateException("Home lab requires a fresh ape_4g_it_<id> schema, server UUID and test password");
+        }
+        jdbcUrl = "jdbc:mysql://127.0.0.1:13307/" + schema
+                + "?connectTimeout=1000&socketTimeout=15000&sslMode=DISABLED";
+        try (var connection = DriverManager.getConnection(jdbcUrl, USER, labPassword);
+             var statement = connection.createStatement();
+             var identity = statement.executeQuery("""
+                     select @@server_uuid, database(), version(), @@port, @@datadir,
+                            @@default_storage_engine, @@transaction_isolation, @@log_bin
+                     """)) {
+            if (!identity.next() || !uuid.equals(identity.getString(1)) || !schema.equals(identity.getString(2))
+                    || !"5.7.42".equals(identity.getString(3)) || identity.getInt(4) != 3306
+                    || !"/var/lib/mysql/".equals(identity.getString(5)) || !"InnoDB".equals(identity.getString(6))
+                    || !"REPEATABLE-READ".equals(identity.getString(7)) || identity.getBoolean(8)) {
+                throw new IllegalStateException("Home MySQL identity check failed before DDL");
+            }
+            try (var tables = statement.executeQuery("show full tables")) {
+                if (tables.next()) throw new IllegalStateException("Home MySQL test schema must be empty before DDL");
+            }
+            System.out.println("Papers home lab: MySQL 5.7.42 at 127.0.0.1:13307/" + schema);
         }
     }
 
@@ -133,10 +173,14 @@ final class PaperWriteMySqlFixture implements AutoCloseable {
     }
 
     HikariDataSource dataSource() {
+        if (labClosed) throw new IllegalStateException("Home lab fixture is closed");
         var pool = new HikariDataSource();
         pool.setJdbcUrl(jdbcUrl);
         pool.setUsername(USER);
-        pool.setPassword(password);
+        pool.setPassword(labPassword == null ? password : labPassword);
+        if (directory == null) {
+            pool.setConnectionInitSql("SET SESSION innodb_lock_wait_timeout=3");
+        }
         pool.setMaximumPoolSize(8);
         return pool;
     }
@@ -160,11 +204,15 @@ final class PaperWriteMySqlFixture implements AutoCloseable {
     }
 
     boolean isClosed() {
-        return !Files.exists(directory);
+        return directory == null ? labClosed : !Files.exists(directory);
     }
 
     @Override
     public void close() throws IOException, InterruptedException {
+        if (directory == null) {
+            labClosed = true;
+            return;
+        }
         if (server != null && server.isAlive()) {
             if (!requestShutdown()) {
                 server.destroy();

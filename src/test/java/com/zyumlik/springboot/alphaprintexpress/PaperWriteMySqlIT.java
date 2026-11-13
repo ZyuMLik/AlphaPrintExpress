@@ -152,7 +152,7 @@ class PaperWriteMySqlIT {
 
     @BeforeAll
     static void startDatabase() throws Exception {
-        mysql = new PaperWriteMySqlFixture();
+        mysql = new PaperWriteMySqlFixture(Boolean.getBoolean("ape.paper.mysql.home-lab"));
         try (HikariDataSource migrationDataSource = mysql.dataSource()) {
             new ResourceDatabasePopulator(
                     new ClassPathResource("mysql-it/papers-legacy.sql"),
@@ -199,7 +199,7 @@ class PaperWriteMySqlIT {
         }
         if (mysql != null) {
             mysql.close();
-            assertThat(mysql.isClosed()).as("temporary MySQL process and data are removed").isTrue();
+            assertThat(mysql.isClosed()).as("MySQL fixture is closed").isTrue();
         }
     }
 
@@ -654,10 +654,11 @@ class PaperWriteMySqlIT {
         UUID key = UUID.randomUUID();
         var original = edit(key, stockCommand(0, -4));
         jdbc.update("delete from paper_logs");
-        superAdmin(() -> writer.delete(1));
+        assertThat(delete(UUID.randomUUID(), 1, 1).status()).isEqualTo(204);
+        assertThat(jdbc.queryForObject("select count(*) from papers", Integer.class)).isZero();
         assertThat(edit(key, stockCommand(0, -4)).body()).isEqualTo(original.body());
         assertThat(journal()).hasSize(1);
-        assertThat(operations()).isEqualTo(1);
+        assertThat(operations()).isEqualTo(2);
     }
 
     @Test
