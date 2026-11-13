@@ -144,6 +144,19 @@ class CalculatorPricesRenderingTest {
     }
 
     @Test
+    void expiredSessionRejectsStaleCsrfForCalculatorRequests() throws Exception {
+        MvcResult page = openCalculator();
+        MockHttpSession expired = session(page);
+        CsrfToken token = csrfToken(page);
+        expired.invalidate();
+
+        mvc.perform(api().session(expired).header(token.getHeaderName(), token.getToken()))
+                .andExpect(status().isForbidden());
+        mvc.perform(form().session(expired).header(token.getHeaderName(), token.getToken()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void allPublicCalculatorPagesSupportGetAndHead() throws Exception {
         var cuttingResult = get("/calculatorCuttingResult")
                 .param("widthProduct", "55").param("heightProduct", "85")

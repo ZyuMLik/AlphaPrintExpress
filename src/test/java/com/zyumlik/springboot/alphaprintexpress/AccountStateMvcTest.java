@@ -106,6 +106,22 @@ class AccountStateMvcTest {
         mvc.perform(get("/adminPanel").session(remembered)).andExpect(status().is3xxRedirection());
         verify(repository, times(2)).findById(1L);
     }
+
+    @Test void rememberMeRestorationDoesNotAcceptAnOldTabCsrfToken() throws Exception {
+        when(repository.findByName("actor")).thenReturn(Optional.of(actor));
+        var page = mvc.perform(get("/login").cookie(rememberCookie())).andExpect(status().isOk()).andReturn();
+        MockHttpSession expired = (MockHttpSession) page.getRequest().getSession(false);
+        var token = (org.springframework.security.web.csrf.CsrfToken)
+                page.getRequest().getAttribute(org.springframework.security.web.csrf.CsrfToken.class.getName());
+        assertThat(expired).isNotNull();
+        assertThat(token).isNotNull();
+        expired.invalidate();
+
+        mvc.perform(put("/api/papers").cookie(rememberCookie()).session(expired)
+                        .header(token.getHeaderName(), token.getToken())
+                        .contentType("application/json").content("{}"))
+                .andExpect(status().isForbidden());
+    }
     @Test void deletedAccountInvalidatesSession() throws Exception {
         when(repository.findById(1L)).thenReturn(Optional.empty());
         mvc.perform(get("/adminPanel").session(session)).andExpect(status().isUnauthorized());

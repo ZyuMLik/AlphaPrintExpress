@@ -28,7 +28,9 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
@@ -96,6 +98,32 @@ class PaperEditorMvcTest {
             mvc.perform(update(STOCK).with(as(role)).with(csrf())).andExpect(status().isForbidden());
         }
         verifyNoInteractions(editor);
+    }
+
+    @Test
+    void expiredSessionRejectsStaleCsrfForPaperWrites() throws Exception {
+        when(editor.get(1)).thenReturn(new PaperEditorSnapshot(new PaperWriteResult(1, "A-01", "Бумага",
+                300, 324, 487, 20, Instant.EPOCH, new PaperWriteResult.OfficeView(1, "Крылова")), "7"));
+
+        MvcResult page = mvc.perform(get(PATH).with(as("ROLE_ADMIN"))).andExpect(status().isOk()).andReturn();
+        MockHttpSession expired = (MockHttpSession) page.getRequest().getSession(false);
+        var token = (org.springframework.security.web.csrf.CsrfToken)
+                page.getRequest().getAttribute(org.springframework.security.web.csrf.CsrfToken.class.getName());
+        assertThat(expired).isNotNull();
+        assertThat(token).isNotNull();
+        String csrfHeader = token.getHeaderName();
+        String staleToken = token.getToken();
+        expired.invalidate();
+
+        mvc.perform(update(STOCK).session(expired).with(as("ROLE_ADMIN"))
+                        .header(csrfHeader, staleToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/papers").session(expired).with(as("ROLE_ADMIN"))
+                        .header(csrfHeader, staleToken).contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden());
+        verify(editor).get(1);
+        verifyNoMoreInteractions(editor);
     }
 
     @Test
