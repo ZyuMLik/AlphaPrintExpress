@@ -63,10 +63,13 @@ async ({phase}) => {
             checks.push('ADMIN, филиал Маркса, автофокус, CSRF и серверная валидация без потери введённых полей');
 
             field('name').value = trackedName;
-            handleWrite = () => Promise.resolve({status: 0, type: 'opaqueredirect', headers: new Headers()});
+            handleWrite = () => Promise.resolve(new Response(null, {status: 401}));
             form.requestSubmit(submit);
-            await until(() => message.textContent.includes('войдите'), 'Login redirect was not handled');
-            check(dialog.open && !$('#paperOperationStatus').textContent, 'Login redirect was reported as success');
+            await until(() => message.textContent.includes('войдите'), '401 was not handled');
+            check(dialog.open && !$('#paperOperationStatus').textContent, '401 was reported as success');
+            check(field('name').value === trackedName && field('cell').value === 'Z-41' &&
+                dialog.querySelector('[data-request-actions] a').target === '_blank' && writes.length === 2,
+                '401 lost the draft, did not offer login or retried the write');
             handleWrite = undefined;
 
             field('sheets').value = '19';
@@ -84,7 +87,7 @@ async ({phase}) => {
                 status.getBoundingClientRect().top >= toolbar.getBoundingClientRect().bottom,
                 'Creation duplicated, failed to update the active catalogue, or lost filters');
             await until(() => document.activeElement === open, 'Creation did not restore focus');
-            checks.push('Редирект на вход распознан, реальное добавление обновило строку, двойная отправка заблокирована');
+            checks.push('401 распознан, реальное добавление обновило строку, двойная отправка заблокирована');
 
             open.click();
             field('name').value = untrackedName;
@@ -201,8 +204,8 @@ async ({phase}) => {
             handleRead = url => url.pathname === '/api/paperLogs' ?
                 Promise.resolve(new Response(null, {status: 500})) : undefined;
             link.click();
-            await until(() => !retry.hidden, 'Journal did not offer a read retry after a network error');
-            check(message.textContent.includes('Не удалось'), 'Journal error was not explained');
+            await until(() => !retry.hidden, 'Journal did not offer a read retry after HTTP 500');
+            check(message.textContent.includes('Сервер не смог'), 'Journal error was not explained');
             handleRead = url => url.pathname === '/api/paperLogs' ?
                 Promise.resolve(json([{id: 99, paperOld: 'До<br><img src=x>', paperUpdate: '<b>После</b>'}])) : undefined;
             retry.click();

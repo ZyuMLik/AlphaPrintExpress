@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
+const loadRequestFeedback = require("./requestFeedbackHarness.cjs");
 
 // The DOM double only supports operations used by these scripts. HTML sinks are forbidden.
 class Element {
@@ -10,6 +11,7 @@ class Element {
         this.tag = tag;
         this.children = [];
         this.events = new Map();
+        this.dataset = {};
         this.className = "";
         this.value = "";
         this.validity = {badInput: false};
@@ -39,6 +41,7 @@ class Element {
     set textContent(value) {
         this.replaceChildren(String(value));
     }
+    get textContent() { return this.children.join(''); }
 
     after(element) {
         element.parent = this.parent;
@@ -75,24 +78,26 @@ class Element {
     insertAdjacentHTML() { assert.fail("insertAdjacentHTML used"); }
 }
 
-function runScript(file, nodes, fetch) {
+function runScript(file, nodes, fetch, browser = {}) {
     const errors = [];
     const source = fs.readFileSync(path.join(__dirname, "../../main/resources/static/js", file), "utf8");
-    vm.runInNewContext(source, {
+    vm.runInContext(source, loadRequestFeedback({
         document: {
             querySelector: selector => nodes[selector] ?? null,
+            getElementById: id => nodes[id],
             createElement: tag => new Element(tag)
         },
         navigator: {local: "ru-RU"},
         setInterval: () => {},
         fetch,
+        ...browser,
         console: {error: error => errors.push(error)}
-    }, {filename: file});
+    }), {filename: file});
     return errors;
 }
 
 function response(data) {
-    return {ok: true, json: async () => data};
+    return new Response(JSON.stringify(data), {headers: {'Content-Type': 'application/json'}});
 }
 
 async function weatherWith(fetch) {
@@ -160,21 +165,51 @@ function plotter({admin = false, replies}) {
     diameter.value = "100";
     const calculate = new Element("button");
     const add = admin ? new Element("button") : null;
+    const status = new Element("p");
+    const actions = new Element("div");
     const requests = [];
+    let reloads = 0;
+    const persisted = [];
     const errors = runScript("calculator/plotterCircles.js", {
         ".result .table": table, ".diameter": diameter, ".calculate": calculate, ".add": add,
+        plotterRequestStatus: status, plotterRequestActions: actions,
         'meta[name="_csrf"]': {content: "synthetic-test-token"},
         'meta[name="_csrf_header"]': {content: "X-CSRF-TOKEN"}
     }, async (url, options) => {
         requests.push({url, options});
-        return replies[requests.length - 1];
+        const reply = replies[requests.length - 1];
+        if (reply instanceof Error) throw reply;
+        return reply;
+    }, {
+        location: {reload() { reloads++; }},
+        sessionStorage: {getItem: () => null, removeItem() {},
+            setItem: (key, value) => persisted.push([key, JSON.parse(value)])}
     });
-    return {table, diameter, calculate, add, requests, errors};
+    return {table, diameter, calculate, add, requests, errors, status, actions, persisted, reloads: () => reloads};
 }
 
 function cellTexts(row) {
     return row.children.map(cell => cell.children[0]);
 }
+
+test("a calculation refusal after a save refusal retains the plotter edit draft on reload", async () => {
+    const forbidden = () => new Response(null, {status: 403});
+    const page = plotter({admin: true, replies: [
+        response({before: null, result: plotterRow, after: null}), forbidden(), forbidden()
+    ]});
+    await page.add.dispatch("click");
+    const editor = page.table.querySelector("tbody");
+    editor.children[0].children[5].children[0].value = "12";
+    await editor.children[1].children[0].children[0].dispatch("click");
+    await page.calculate.dispatch("click");
+    await page.actions.children[2].dispatch("click");
+    assert.equal(page.reloads(), 1);
+    const [[key, draft]] = page.persisted;
+    assert.match(key, /^ape\.plotter\.edit:/);
+    assert.equal(draft.diameter, "100");
+    assert.equal(draft.values.paper320x450, "12");
+    assert.equal(page.requests.filter(({options}) => options.method === "PUT").length, 1);
+});
 
 test("public plotter shows neighbours, exact-result classes and missing values without an admin button", async () => {
     const page = plotter({replies: [response({
@@ -210,13 +245,13 @@ test("plotter renders HTML-like API fields as text and rejects them in the edito
     assert.deepEqual(exact.children[5].children, [attributePayload]);
     await page.add.dispatch("click");
     assert.equal(page.table.querySelector("tbody"), results);
-    assert.equal(page.errors[0].message, "Invalid plotter record");
+    assert.match(page.status.textContent, /Не удалось обработать данные плоттера/);
     assert.equal(page.requests.length, 2);
 });
 
 test("plotter rejects invalid input without a request and keeps results on HTTP or payload errors", async () => {
     const page = plotter({replies: [
-        response({before: null, result: plotterRow, after: null}), {ok: false, status: 503},
+        response({before: null, result: plotterRow, after: null}), new Response(null, {status: 503}),
         response({result: []})
     ]});
     page.diameter.value = attributePayload;
@@ -227,17 +262,16 @@ test("plotter rejects invalid input without a request and keeps results on HTTP 
     await page.calculate.dispatch("click");
     const results = page.table.querySelector("tbody");
     await page.calculate.dispatch("click");
+    assert.match(page.status.textContent, /Сервер не смог/);
     await page.calculate.dispatch("click");
     assert.equal(page.table.querySelector("tbody"), results);
-    assert.deepEqual(page.errors.map(error => error.message), [
-        "Plotter request failed: 503", "Invalid plotter response"
-    ]);
+    assert.match(page.status.textContent, /Не удалось обработать/);
 });
 
 for (const existing of [plotterRow, null]) {
     test("plotter editor saves " + (existing ? "an existing" : "a new") + " row and keeps blank values as -1", async () => {
         const page = plotter({admin: true, replies: [
-            response({before: null, result: existing, after: null}), {ok: false, status: 403}, {ok: true}
+            response({before: null, result: existing, after: null}), new Response(null, {status: 403}), response({})
         ]});
         await page.add.dispatch("click");
         const body = page.table.querySelector("tbody");
@@ -252,6 +286,9 @@ for (const existing of [plotterRow, null]) {
         await save.dispatch("click");
         assert.equal(page.table.querySelector("tbody"), body);
         assert.equal(save.disabled, false);
+        assert.equal(first.value, "11");
+        assert.equal(page.requests.length, 2);
+        assert.match(page.status.textContent, /недостаточно прав/);
         await save.dispatch("click");
         const {url, options} = page.requests[2];
         const update = JSON.parse(options.body);
@@ -266,3 +303,25 @@ for (const existing of [plotterRow, null]) {
         assert.equal(page.table.classList.contains("hidden"), true);
     });
 }
+
+test("an ambiguous plotter save preserves input and requires a fresh editor load before a new write", async () => {
+    const data = {before: null, result: plotterRow, after: null};
+    const page = plotter({admin: true, replies: [response(data), new TypeError('offline'), response(data)]});
+    await page.add.dispatch("click");
+    const editor = page.table.querySelector("tbody");
+    const first = editor.children[0].children[1].children[0];
+    const save = editor.children[1].children[0].children[0];
+    first.value = '11';
+    await save.dispatch("click");
+    await save.dispatch("click");
+    assert.equal(page.requests.length, 2);
+    assert.equal(first.value, '11');
+    assert.equal(save.disabled, true);
+    assert.match(page.status.textContent, /Результат сохранения неизвестен/);
+    await page.add.dispatch("click");
+    const restored = page.table.querySelector("tbody");
+    assert.equal(restored.children[0].children[1].children[0].value, '11');
+    assert.match(page.status.textContent, /Черновик восстановлен/);
+    assert.deepEqual(page.requests.map(request => request.url),
+        ["/api/plotterCirclesDiameter", "/api/plotterCircles", "/api/plotterCirclesDiameter"]);
+});

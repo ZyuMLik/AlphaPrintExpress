@@ -18,7 +18,8 @@
   </div>
 </th:block>
 
-<dialog class="pv2-operation" id="paperCreate" th:fragment="create" aria-labelledby="paperCreateTitle">
+<dialog class="pv2-operation" id="paperCreate" th:fragment="create" aria-labelledby="paperCreateTitle"
+        th:attr="data-actor=${#authentication.principal.accountId}">
   <header class="pv2-operation-header">
     <h2 id="paperCreateTitle">Добавить бумагу</h2>
     <button type="button" class="pv2-operation-close" data-operation-close aria-label="Закрыть">✕</button>
@@ -56,7 +57,12 @@
       </div>
       <input type="hidden" name="addSheets" value="0">
       <p class="pv2-operation-message" data-operation-message role="status"></p>
+      <div data-request-actions></div>
       <ul class="pv2-operation-errors" data-field-errors hidden></ul>
+      <button type="button" class="pv2-operation-button" data-create-confirm-checked hidden>
+        Я проверил каталог и журнал
+      </button>
+      <button type="button" class="pv2-operation-button" data-create-discard hidden>Очистить черновик</button>
     </div>
     <footer class="pv2-operation-footer">
       <button class="pv2-operation-button pv2-operation-primary" type="submit">Добавить</button>
@@ -85,6 +91,7 @@
       </div>
       <input type="hidden" name="paperID">
       <p class="pv2-operation-message" data-operation-message role="status"></p>
+      <div data-request-actions></div>
     </div>
     <footer class="pv2-operation-footer">
       <button class="pv2-operation-button" type="button" data-operation-close autofocus>Отмена</button>
@@ -101,6 +108,7 @@
   </header>
   <div class="pv2-operation-body">
     <p class="pv2-operation-message" data-operation-message role="status"></p>
+    <div data-request-actions></div>
     <button class="pv2-operation-button" type="button" data-journal-retry hidden>Повторить загрузку</button>
     <div class="pv2-journal-results" data-journal-results hidden>
       <p class="pv2-operation-hint pv2-journal-hint">Прокрутите таблицу вправо, чтобы увидеть все столбцы.</p>

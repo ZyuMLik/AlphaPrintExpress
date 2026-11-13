@@ -1,9 +1,9 @@
 (() => {
     const defaultInterval = 5 * 60 * 1000;
     const timeFormat = new Intl.DateTimeFormat('ru', {hour: '2-digit', minute: '2-digit'});
-    const authError = 'Для обновления каталога войдите снова.';
     const requestError = 'Не удалось обновить каталог. Попробуйте ещё раз.';
     const pageHidden = Symbol('pagehide');
+    const {request: read, showActions, RequestError} = window.apeRequest;
 
     function validCatalogue(data) {
         const ids = new Set();
@@ -27,6 +27,7 @@
         const updated = panel.querySelector('[data-catalogue-updated]');
         const progress = panel.querySelector('[data-catalogue-progress]').textContent;
         const message = panel.closest('.pv2-tablebox').querySelector('[data-catalogue-message]');
+        const actions = panel.closest('.pv2-tablebox').querySelector('[data-catalogue-actions]');
         const configured = Number(panel.dataset.catalogueInterval);
         const interval = Number.isSafeInteger(configured) && configured > 0 ? configured : defaultInterval;
         let lastApplied = Date.now();
@@ -35,10 +36,11 @@
         let timer;
         let request;
         let suspended = false;
+        let failed = false;
 
         function schedule() {
             clearTimeout(timer);
-            if (!suspended && !document.hidden && !request) {
+            if (!failed && !suspended && !document.hidden && !request) {
                 timer = setTimeout(refresh, Math.max(0, due - Date.now()));
             }
         }
@@ -55,32 +57,19 @@
                 return;
             }
             clearTimeout(timer);
+            failed = false;
             const controller = new AbortController();
             request = controller;
             const startedAtRevision = revision;
             const previousMessage = message.textContent;
             due = Date.now() + interval;
-            const timeout = setTimeout(() => controller.abort(), 15000);
             button.setAttribute('aria-disabled', 'true');
             message.textContent = progress;
             try {
-                const response = await fetch(panel.dataset.catalogueUrl, {
-                    method: 'GET', cache: 'no-store', credentials: 'same-origin', redirect: 'manual',
+                const {data: catalogue} = await read(panel.dataset.catalogueUrl, {
+                    method: 'GET', cache: 'no-store',
                     headers: {Accept: 'application/json'}, signal: controller.signal
                 });
-                const type = response.headers.get('content-type') ?? '';
-                if (response.type === 'opaqueredirect' || response.redirected ||
-                    response.status === 401 || response.status === 403 ||
-                    (response.ok && /^text\/html\b/i.test(type))) {
-                    throw new Error(authError);
-                }
-                if (!response.ok || !/^application\/json\b/i.test(type)) {
-                    throw new Error(requestError);
-                }
-                const catalogue = await response.json();
-                if (controller.signal.aborted) {
-                    throw new Error(requestError);
-                }
                 if (revision !== startedAtRevision) {
                     // The unversioned catalogue may predate the editor's update. Read it again.
                     message.textContent = previousMessage;
@@ -98,11 +87,17 @@
                 updated.textContent = 'Обновлено в ' + timeFormat.format(now);
                 updated.hidden = false;
                 message.textContent = '';
+                showActions(actions);
             } catch (error) {
-                message.textContent = controller.signal.reason === pageHidden ? previousMessage :
-                    (error.message === authError ? authError : requestError);
+                if (controller.signal.reason === pageHidden) {
+                    message.textContent = previousMessage;
+                } else {
+                    failed = true;
+                    message.textContent = error instanceof RequestError ?
+                        error.message + ' Обновите каталог вручную.' : requestError;
+                    showActions(actions, error);
+                }
             } finally {
-                clearTimeout(timeout);
                 request = undefined;
                 button.removeAttribute('aria-disabled');
                 schedule();

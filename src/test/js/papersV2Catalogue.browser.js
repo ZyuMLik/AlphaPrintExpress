@@ -137,12 +137,12 @@ async () => {
         const success = updated.dateTime;
         nextCatalogue = () => Promise.resolve(new Response('<html>Вход</html>', {headers: {'Content-Type': 'text/html'}}));
         await manual();
-        check(updated.dateTime === success && /войдите снова/.test(message.textContent) &&
+        check(updated.dateTime === success && /HTML-страницу/.test(message.textContent) &&
             Number(row(21).dataset.sheets) === originalStock + 1, 'Login response damaged the table or success time');
         check(requests.filter(request => request.url === '/api/papers').every(request =>
             request.method === 'GET' && request.cache === 'no-store' && request.credentials === 'same-origin'),
             'Catalogue request policy is incorrect');
-        checks.push('HTML страницы входа сохраняет таблицу и время последнего успеха');
+        checks.push('Неожиданный HTML сохраняет таблицу и время последнего успеха');
         return checks;
     } finally {
         window.fetch = realFetch;

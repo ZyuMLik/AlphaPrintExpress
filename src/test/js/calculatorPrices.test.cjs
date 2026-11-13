@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
+const loadRequestFeedback = require("./requestFeedbackHarness.cjs");
 
 const script = fs.readFileSync(
     path.join(__dirname, "../../main/resources/static/js/calculator/calculatorPrices.js"), "utf8"
@@ -25,21 +26,23 @@ class Element {
     }
 }
 
-async function calculate(form, response, selectedOptions = {}) {
+async function calculate(form, response, selectedOptions = {}, statusCode = 200) {
     const price = new Element("div");
     const summary = new Element("div");
+    const message = new Element("p");
+    const actions = new Element("div");
     const fields = Object.fromEntries(Object.entries(form).map(([name, value]) => [name, {value}]));
     for (const name of ["cutting", "roundingCorners", "Cutting a hole on the badge"]) {
         fields[name] = {checked: Object.hasOwn(selectedOptions, name), value: selectedOptions[name]};
     }
     let click;
-    fields.result = {addEventListener: (event, handler) => {
+    fields.result = {form: {querySelectorAll: () => []}, addEventListener: (event, handler) => {
         assert.equal(event, "click");
         click = handler;
     }};
     const errors = [];
-    let request;
-    vm.runInNewContext(script, {
+    const requests = [];
+    vm.runInContext(script, loadRequestFeedback({
         document: {
             querySelector: selector => ({
                 ".price-result": price,
@@ -47,25 +50,27 @@ async function calculate(form, response, selectedOptions = {}) {
                 'meta[name="_csrf"]': {content: "synthetic-test-token"},
                 'meta[name="_csrf_header"]': {content: "X-CSRF-TOKEN"}
             })[selector],
-            getElementById: id => fields[id],
-            createElement: tag => new Element(tag)
+            getElementById: id => ({calculatorRequestStatus: message, calculatorRequestActions: actions})[id] ?? fields[id],
+            createElement: tag => Object.assign(new Element(tag), tag === 'button' ? {addEventListener() {}} : {})
         },
         fetch: async (url, options) => {
-            request = {url, options};
-            return {ok: true, json: async () => response};
+            requests.push({url, options});
+            return new Response(JSON.stringify(response), {status: statusCode, headers: {'Content-Type': 'application/json'}});
         },
         console: {error: error => errors.push(error)}
-    });
+    }));
     let prevented = false;
     click({preventDefault: () => { prevented = true; }});
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(prevented, true);
     assert.deepEqual(errors, []);
+    assert.equal(requests.length, 1);
+    const [request] = requests;
     assert.equal(request.url, "api/calculatorPricesResult");
     assert.equal(request.options.method, "POST");
     assert.equal(request.options.headers["X-CSRF-TOKEN"], "synthetic-test-token");
     assert.equal(request.options.headers["Content-Type"], "application/json");
-    return {price, summary, fields, body: JSON.parse(request.options.body)};
+    return {price, summary, fields, message, actions, body: JSON.parse(request.options.body)};
 }
 
 const standardForm = {
@@ -118,4 +123,14 @@ test("leaves the usual summary without lamination or finishing lines", async () 
         "210х297 мм, 4+0, Мелованная бумага 300 г,", new Element("br")
     ]);
     assert.deepEqual(body.postPrintingProcessing, []);
+});
+
+test("403 preserves the price form, offers recovery and does not repeat the calculation", async () => {
+    const {price, fields, message, actions} = await calculate(standardForm, {}, {}, 403);
+    assert.equal(fields.density.value, standardForm.density);
+    assert.equal(fields.namePaper.value, standardForm.namePaper);
+    assert.equal(fields.result.disabled, false);
+    assert.deepEqual(price.children, []);
+    assert.match(message.textContent, /недостаточно прав.*токен/);
+    assert.equal(actions.children[0].target, '_blank');
 });

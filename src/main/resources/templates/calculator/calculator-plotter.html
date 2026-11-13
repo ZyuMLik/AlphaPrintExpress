@@ -5,7 +5,8 @@
     <title>Калькулятор резки АльфаПринт Экспресс</title>
 
     <th:block th:replace="~{blocks :: bootstrap}"></th:block>
-    <script defer src="js/calculator/plotterCircles.js"></script>
+    <script defer th:src="@{/js/request-feedback.js}" th:attr="data-login-url=@{/login}"></script>
+    <script defer th:src="@{/js/calculator/plotterCircles.js}"></script>
 
 </head>
 <body>
@@ -26,11 +27,14 @@
         </div>
         <div class="col-10 col-lg-4 d-flex justify-content-between">
             <button type="submit" class="btn btn-primary calculate">Посчитать</button>
-            <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" class="btn btn-secondary add">Добавить/Изменить</button>
+            <button sec:authorize="hasRole('ROLE_ADMIN')" th:attr="data-actor=${#authentication.principal.accountId}"
+                    type="submit" class="btn btn-secondary add">Добавить/Изменить</button>
         </div>
 
     </div>
     <div class="result col-12">
+        <p id="plotterRequestStatus" role="status"></p>
+        <div id="plotterRequestActions"></div>
         <table class="table table-hover text-center table-active hidden">
             <thead>
             <tr>

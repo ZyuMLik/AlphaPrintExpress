@@ -9,6 +9,12 @@ function csrfHeaders() {
 const cuttingResult = document.querySelector(".cutting-result");
 const priceResult = document.querySelector(".price-result");
 const btnResult = document.getElementById("result");
+const message = document.getElementById("calculatorRequestStatus");
+const actions = document.getElementById("calculatorRequestActions");
+const {request, showActions, captureFields, restoreFields, takeDraft, preserveBeforeReload} = window.apeRequest;
+const fields = btnResult.form.querySelectorAll('input:not([type="hidden"]):not([type="button"]), select');
+const draftKey = 'ape.calculator-prices.draft';
+restoreFields(fields, takeDraft(draftKey));
 
 const priceType = document.getElementById("priceType");
 // Характеристики изделия
@@ -44,8 +50,12 @@ let calculator = {};
 // console.log(cuttingResultArr)
 
 
-btnResult.addEventListener('click', function (e) {
+btnResult.addEventListener('click', async function (e) {
     e.preventDefault();
+    if (btnResult.disabled) return;
+    btnResult.disabled = true;
+    message.textContent = 'Выполняем расчёт…';
+    showActions(actions);
     const postPrintingProcessing =[];
     calculator.priceType = priceType.value;
 
@@ -72,57 +82,59 @@ btnResult.addEventListener('click', function (e) {
     calculator.perforationQuantity = perforationQuantity.value;
     calculator.drillingQuantity = drillingQuantity.value;
 
-    fetch("api/calculatorPricesResult", {
-        method: "POST",
-        body: JSON.stringify(calculator),
-        headers: {"Content-Type": "application/json", ...csrfHeaders()}
-    })
-        .then(res => {
-            if (!res.ok) throw new Error(`Calculator request failed: ${res.status}`);
-            return res.json();
-        })
-        .then(calculatorPricesResult => {
-            const price = document.createElement("p");
-            price.append(
-                `На листе ${widthPaper.value}х${heightPaper.value} мм помещается ${calculatorPricesResult.cuttingResult} шт`,
-                document.createElement("br"),
-                `Листов на тираж потребуется - ${parseInt(calculatorPricesResult.quantityOfSheets).toLocaleString('ru-RU')} л`,
-                document.createElement("br"),
-                `Стоимость тиража - ${calculatorPricesResult.price} руб`,
-                document.createElement("br"),
-                `Стоимость одного изделия - ${calculatorPricesResult.pricePerProduct} руб`
-            );
-            const summary = document.createElement("b");
+    try {
+        const {data: calculatorPricesResult} = await request("api/calculatorPricesResult", {
+            method: "POST",
+            body: JSON.stringify(calculator),
+            headers: {"Content-Type": "application/json", ...csrfHeaders()}
+        });
+        const price = document.createElement("p");
+        price.append(
+            `На листе ${widthPaper.value}х${heightPaper.value} мм помещается ${calculatorPricesResult.cuttingResult} шт`,
+            document.createElement("br"),
+            `Листов на тираж потребуется - ${parseInt(calculatorPricesResult.quantityOfSheets).toLocaleString('ru-RU')} л`,
+            document.createElement("br"),
+            `Стоимость тиража - ${calculatorPricesResult.price} руб`,
+            document.createElement("br"),
+            `Стоимость одного изделия - ${calculatorPricesResult.pricePerProduct} руб`
+        );
+        const summary = document.createElement("b");
+        summary.append(
+            `${widthProduct.value}х${heightProduct.value} мм, ${chroma.value}, ${namePaper.value} ${calculatorPricesResult.density} г,`,
+            document.createElement("br")
+        );
+        if (nameLamination.value !== "Без ламинации") {
             summary.append(
-                `${widthProduct.value}х${heightProduct.value} мм, ${chroma.value}, ${namePaper.value} ${calculatorPricesResult.density} г,`,
+                `ламинация ${nameLamination.value.toLowerCase()} ${calculatorPricesResult.microns}мкн,`,
                 document.createElement("br")
             );
-            if (nameLamination.value !== "Без ламинации") {
-                summary.append(
-                    `ламинация ${nameLamination.value.toLowerCase()} ${calculatorPricesResult.microns}мкн,`,
-                    document.createElement("br")
-                );
-            }
-            const quantities = [
-                [bendingQuantity.value, "биг."],
-                [foldingQuantity.value, "фальц."],
-                [perforationQuantity.value, "перф."],
-                [drillingQuantity.value, "отвер."]
-            ].filter(([value]) => value > 0).map(([value, label]) => `${value} ${label},`);
-            if (quantities.length) {
-                summary.append(quantities.join(" "), document.createElement("br"));
-            }
-            if (postPrintingProcessing.length) {
-                // Keep the existing display order: options after the first, then the first.
-                const ordered = [...postPrintingProcessing.slice(1), postPrintingProcessing[0]];
-                summary.append(ordered.map(option => option.toLowerCase()).join(", "));
-            }
-            priceResult.replaceChildren(price);
-            cuttingResult.replaceChildren(summary);
-            if (density.value !== calculatorPricesResult.density) density.value = calculatorPricesResult.density;
-            if (microns.value !== calculatorPricesResult.microns) microns.value = calculatorPricesResult.microns;
-        })
-        .catch(error => console.error(error));
+        }
+        const quantities = [
+            [bendingQuantity.value, "биг."],
+            [foldingQuantity.value, "фальц."],
+            [perforationQuantity.value, "перф."],
+            [drillingQuantity.value, "отвер."]
+        ].filter(([value]) => value > 0).map(([value, label]) => `${value} ${label},`);
+        if (quantities.length) {
+            summary.append(quantities.join(" "), document.createElement("br"));
+        }
+        if (postPrintingProcessing.length) {
+            // Keep the existing display order: options after the first, then the first.
+            const ordered = [...postPrintingProcessing.slice(1), postPrintingProcessing[0]];
+            summary.append(ordered.map(option => option.toLowerCase()).join(", "));
+        }
+        priceResult.replaceChildren(price);
+        cuttingResult.replaceChildren(summary);
+        if (density.value !== calculatorPricesResult.density) density.value = calculatorPricesResult.density;
+        if (microns.value !== calculatorPricesResult.microns) microns.value = calculatorPricesResult.microns;
+        message.textContent = '';
+    } catch (error) {
+        message.textContent = (error.kind ? error.message : 'Не удалось обработать результат расчёта.') +
+            ' Данные формы сохранены. Запустите расчёт вручную.';
+        showActions(actions, error, () => preserveBeforeReload(draftKey, captureFields(fields), message));
+    } finally {
+        btnResult.disabled = false;
+    }
 })
 
 

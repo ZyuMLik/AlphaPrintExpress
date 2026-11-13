@@ -114,11 +114,13 @@ class PapersV2RenderingTest {
         if (role.equals("ROLE_ADMIN")) {
             assertThat(html).contains("id=\"paperEditor\"", "data-edit-paper", "data-actor=\"1\"",
                     "data-api=\"/api/papers-v2\"", "name=\"pv2-csrf\"", "src=\"/js/papers-v2/editor.js\"",
+                    "src=\"/js/request-feedback.js\"", "data-login-url=\"/login\"",
                     "Добавить / убавить", "Текущий остаток", "Закрыть с черновиком",
                     "class=\"pv2-editor-shakti\" aria-hidden=\"true\" hidden",
                     "src=\"/img/papers-v2/shakti-editor-peek.png\"",
                     "<option value=\"1\">Крылова</option>")
                     .doesNotContain("После изменения", "paperStockPreview", "data-editor-cancel");
+            assertThat(html.indexOf("/js/request-feedback.js")).isLessThan(html.indexOf("/js/papers-v2/editor.js"));
         } else {
             assertThat(html).doesNotContain("id=\"paperEditor\"", "data-edit-paper", "name=\"pv2-csrf\"");
         }
@@ -163,7 +165,8 @@ class PapersV2RenderingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/css/papers-v2.css", "/js/papers-v2/ui.js", "/js/papers-v2/editor.js", "/img/papers-v2/ape-logo.svg",
+    @ValueSource(strings = {"/css/papers-v2.css", "/js/request-feedback.js", "/js/papers-v2/ui.js",
+            "/js/papers-v2/editor.js", "/img/papers-v2/ape-logo.svg",
             "/img/papers-v2/shakti-professor.png", "/img/papers-v2/shakti-professor-full.png",
             "/img/papers-v2/shakti-editor-peek.png"})
     void approvedResourcesAreServedToGuests(String path) throws Exception {

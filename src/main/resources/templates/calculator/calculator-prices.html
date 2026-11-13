@@ -7,7 +7,8 @@
     <th:block th:replace="~{blocks :: bootstrap}"></th:block>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
-    <script defer src="js/calculator/calculatorPrices.js"></script>
+    <script defer th:src="@{/js/request-feedback.js}" th:attr="data-login-url=@{/login}"></script>
+    <script defer th:src="@{/js/calculator/calculatorPrices.js}"></script>
 
 </head>
 <body>
@@ -264,6 +265,8 @@
         </div>
         <div class="col-4">
             <button type="submit" class="btn btn-primary" id="result">Посчитать</button>
+            <p id="calculatorRequestStatus" role="status"></p>
+            <div id="calculatorRequestActions"></div>
         </div>
     </form>
 <!--    <br>-->

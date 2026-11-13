@@ -1,9 +1,10 @@
 (() => {
     const stock = document.getElementById('stock');
     const status = document.getElementById('paperOperationStatus');
+    const {request, showActions, RequestError, captureFields, restoreFields,
+        saveDraft, readDraft, clearDraft, preserveBeforeReload} = window.apeRequest;
     const accept = {Accept: 'application/json, application/problem+json'};
     const unknownOutcome = 'Результат операции не подтверждён. Проверьте каталог и журнал перед новой попыткой.';
-    const accessError = 'Проверьте права доступа. Если сеанс завершён, войдите снова и обновите страницу.';
 
     class RejectedRequest extends Error {
         constructor(message, fields, code) {
@@ -22,6 +23,7 @@
         const dialog = document.getElementById(id);
         if (typeof dialog?.showModal !== 'function') return null;
         const message = dialog.querySelector('[data-operation-message]');
+        const actions = dialog.querySelector('[data-request-actions]');
         const closeButtons = dialog.querySelectorAll('[data-operation-close]');
         let opener;
         let reading;
@@ -42,12 +44,13 @@
         });
 
         return {
-            dialog, message,
+            dialog, message, actions,
             open(link) {
                 opener = link;
                 reading?.abort();
                 reading = new AbortController();
                 message.textContent = '';
+                showActions(actions);
                 dialog.showModal();
                 return reading.signal;
             },
@@ -58,64 +61,51 @@
         };
     }
 
-    async function checkResponse(response) {
-        const type = response.headers.get('content-type') ?? '';
-        if (response.type === 'opaqueredirect' || response.redirected ||
-            response.status === 401 || response.status === 403) {
-            throw new RejectedRequest(accessError);
+    async function send(url, options, {expected, timeout} = {}) {
+        try {
+            const result = await request(url, {...options, headers: {...accept, ...options.headers}},
+                {timeout, empty: expected === 204});
+            if (expected && result.status !== expected) throw new RequestError('invalid', result.status);
+            return result.data;
+        } catch (error) {
+            if (error.kind !== 'http') throw error;
+            const {status, problem} = error;
+            if (status === 404) {
+                throw new RejectedRequest('Позиция бумаги не найдена. Обновите каталог.', null, 'NOT_FOUND');
+            }
+            if (status < 500 || problem?.code === 'PAPER_WRITES_PAUSED') {
+                throw new RejectedRequest(problem?.detail ?? 'Сервер отклонил запрос.', problem?.fields, problem?.code);
+            }
+            throw error;
         }
-        if (response.ok) return;
-
-        const problem = /^application\/problem\+json\b/i.test(type) ? await response.json() : null;
-        if (response.status === 404) {
-            throw new RejectedRequest('Позиция бумаги не найдена. Обновите каталог.', null, 'NOT_FOUND');
-        }
-        if (response.status < 500 || problem?.code === 'PAPER_WRITES_PAUSED') {
-            throw new RejectedRequest(problem?.detail ?? 'Сервер отклонил запрос.', problem?.fields, problem?.code);
-        }
-        throw new Error('Unexpected response');
     }
 
-    async function json(response) {
-        if (!/^application\/json\b/i.test(response.headers.get('content-type') ?? '')) {
-            throw new Error('Expected JSON');
-        }
-        return response.json();
+    function read(url, signal) {
+        return send(url, {cache: 'no-store', signal}, {timeout: 12000});
     }
 
-    async function read(url, signal) {
-        const response = await fetch(url, {
-            cache: 'no-store', credentials: 'same-origin', redirect: 'manual', headers: accept,
-            signal: AbortSignal.any([signal, AbortSignal.timeout(12000)])
-        });
-        await checkResponse(response);
-        return json(response);
+    function post(form, values, expected) {
+        return send(form.action, {method: 'POST', body: values}, {expected});
     }
 
-    async function post(form, values, expected) {
-        const response = await fetch(form.action, {
-            method: 'POST', body: values, credentials: 'same-origin', redirect: 'manual',
-            headers: accept, signal: AbortSignal.timeout(15000)
-        });
-        await checkResponse(response);
-        if (response.status !== expected) throw new Error('Unexpected write response');
-        return response;
-    }
-
-    async function removeRequest(url, operation) {
+    function removeRequest(url, operation) {
         const csrf = document.querySelector('meta[name="pv2-csrf"]')?.content;
         const csrfHeader = document.querySelector('meta[name="pv2-csrf-header"]')?.content || 'X-CSRF-TOKEN';
-        if (!csrf) throw new RejectedRequest(accessError, null, 'CSRF');
-        const response = await fetch(url, {
-            method: 'DELETE', credentials: 'same-origin', redirect: 'manual',
-            headers: {...accept, 'Content-Type': 'application/json', [csrfHeader]: csrf,
+        if (!csrf) throw new RequestError('forbidden');
+        return send(url, {
+            method: 'DELETE',
+            headers: {'Content-Type': 'application/json', [csrfHeader]: csrf,
                 'Idempotency-Key': operation.key},
-            body: JSON.stringify({expectedVersion: operation.version, expectedOfficeId: operation.officeId}),
-            signal: AbortSignal.timeout(15000)
-        });
-        await checkResponse(response);
-        if (response.status !== 204) throw new Error('Unexpected delete response');
-        return response;
+            body: JSON.stringify({expectedVersion: operation.version, expectedOfficeId: operation.officeId})
+        }, {expected: 204});
+    }
+
+    function rejected(error) {
+        return error instanceof RejectedRequest || ['unauthorized', 'forbidden'].includes(error.kind);
+    }
+
+    function explain(error, fallback) {
+        return error instanceof RequestError || error instanceof RejectedRequest ? error.message : fallback;
     }
 
     function uuidV4() {
@@ -150,8 +140,18 @@
         const untracked = form.querySelector('[data-untracked]');
         const sheets = form.elements.namedItem('sheets');
         const errors = form.querySelector('[data-field-errors]');
+        const fields = form.querySelectorAll('input:not([type="hidden"]), select');
+        const draftKey = 'ape.papers-v2.create:' + form.action + ':' + create.dialog.dataset.actor;
+        const checked = form.querySelector('[data-create-confirm-checked]');
+        const discard = form.querySelector('[data-create-discard]');
+        let draft;
         let writing = false;
         let uncertain = false;
+
+        function keepDraft() {
+            draft = {fields: captureFields(fields), uncertain};
+            saveDraft(draftKey, draft);
+        }
 
         function clearErrors() {
             errors.replaceChildren();
@@ -159,35 +159,81 @@
             for (const field of form.querySelectorAll('[aria-invalid]')) field.removeAttribute('aria-invalid');
         }
 
+        function resetForm() {
+            draft = undefined;
+            form.reset();
+            sheets.disabled = submit.disabled = uncertain = false;
+            checked.hidden = true;
+            discard.hidden = true;
+            clearErrors();
+        }
+
+        checked.addEventListener('click', () => {
+            submit.disabled = uncertain = false;
+            checked.hidden = true;
+            discard.hidden = false;
+            create.message.textContent = 'Если позиция не добавлена, проверьте поля и отправьте форму вручную.';
+            keepDraft();
+        });
+        discard.addEventListener('click', () => {
+            clearDraft(draftKey);
+            resetForm();
+            create.message.textContent = '';
+            showActions(create.actions);
+        });
+
         link.addEventListener('click', event => {
             if (!canOpen(event)) return;
             event.preventDefault();
             status.textContent = '';
-            form.reset();
-            sheets.disabled = false;
-            submit.disabled = false;
-            uncertain = false;
-            clearErrors();
+            const saved = draft ?? readDraft(draftKey);
+            resetForm();
+            if (saved) {
+                draft = saved;
+                restoreFields(fields, saved.fields);
+                sheets.disabled = untracked.checked;
+                submit.disabled = uncertain = saved.uncertain;
+                checked.hidden = !uncertain;
+                discard.hidden = uncertain;
+            }
             create.open(link);
+            if (saved) {
+                create.message.textContent = uncertain ? unknownOutcome : 'Черновик восстановлен. Проверьте поля перед отправкой.';
+            }
         });
         untracked.addEventListener('change', () => { sheets.disabled = untracked.checked; });
+        form.addEventListener('input', () => { if (draft) keepDraft(); });
         form.addEventListener('submit', async event => {
             event.preventDefault();
             if (!create.dialog.open || writing || uncertain) return;
             writing = true;
+            uncertain = true;
+            keepDraft();
             submit.disabled = true;
+            discard.hidden = true;
             create.busy(true);
             clearErrors();
+            showActions(create.actions);
             create.message.textContent = 'Добавляем бумагу…';
             try {
                 const values = new URLSearchParams(new FormData(form));
                 if (untracked.checked) values.set('sheets', '-1');
-                const paper = paperSnapshot(await json(await post(form, values, 201)));
+                const paper = paperSnapshot(await post(form, values, 201));
                 publish(paper.id, paper, 'Бумага добавлена в филиале «' + paper.officePaper.office + '».');
+                create.message.textContent = '';
+                uncertain = false;
+                draft = undefined;
+                clearDraft(draftKey);
                 create.dialog.close();
             } catch (error) {
-                uncertain = !(error instanceof RejectedRequest);
-                create.message.textContent = uncertain ? unknownOutcome : error.message;
+                uncertain = !rejected(error);
+                keepDraft();
+                const reason = explain(error, '');
+                create.message.textContent = uncertain ? [reason, unknownOutcome].filter(Boolean).join(' ') : reason;
+                checked.hidden = !uncertain;
+                discard.hidden = uncertain;
+                showActions(create.actions, error, () => preserveBeforeReload(draftKey,
+                    {fields: captureFields(fields), uncertain}, create.message));
                 let firstInvalid;
                 for (const [name, detail] of Object.entries(error.fields ?? {})) {
                     const item = document.createElement('li');
@@ -205,6 +251,11 @@
                 writing = false;
                 submit.disabled = uncertain;
                 create.busy(false);
+            }
+        });
+        create.dialog.addEventListener('close', () => {
+            if (!create.dialog.open && create.message.textContent && !writing) {
+                keepDraft();
             }
         });
     }
@@ -320,8 +371,8 @@
                 submit.disabled = false;
             } catch (error) {
                 if (signal.aborted || !remove.dialog.open) return;
-                remove.message.textContent = error instanceof RejectedRequest ? error.message :
-                    'Не удалось загрузить позицию. Откройте окно ещё раз.';
+                remove.message.textContent = explain(error, 'Не удалось загрузить позицию.') + ' Откройте окно ещё раз.';
+                showActions(remove.actions, error);
             }
         });
 
@@ -333,6 +384,7 @@
             busy = true;
             submit.disabled = true;
             remove.busy(true);
+            showActions(remove.actions);
             remove.message.textContent = 'Проверяем актуальность данных…';
             try {
                 const current = await load(id, reading);
@@ -356,8 +408,8 @@
                 publish(id, null, 'Бумага удалена.');
                 remove.dialog.close();
             } catch (error) {
-                const rejected = error instanceof RejectedRequest;
-                const conflict = protectedDelete && rejected &&
+                const refused = rejected(error);
+                const conflict = protectedDelete && refused &&
                     (error.code === 'PAPER_VERSION_CONFLICT' || error.code === 'PAPER_OFFICE_CONFLICT');
                 if (conflict) {
                     operation = undefined;
@@ -367,15 +419,17 @@
                         remove.message.textContent = 'Данные изменились. Проверьте актуальную позицию и подтвердите удаление снова.';
                     } catch (refreshError) {
                         snapshot = undefined;
-                        remove.message.textContent = refreshError instanceof RejectedRequest ? refreshError.message :
-                            'Не удалось обновить позицию. Откройте окно ещё раз.';
+                        remove.message.textContent = explain(refreshError, 'Не удалось обновить позицию. Откройте окно ещё раз.');
+                        showActions(remove.actions, refreshError);
                     }
                 } else {
-                    if (!(protectedDelete && sending && !rejected)) {
-                        if (!sending || !rejected) snapshot = undefined;
+                    if (!sending || (!protectedDelete && !refused)) {
+                        snapshot = undefined;
                     }
-                    remove.message.textContent = rejected ? error.message : sending ? unknownOutcome :
-                    'Не удалось проверить актуальность позиции. Откройте окно ещё раз.';
+                    const fallback = sending ? unknownOutcome : 'Не удалось проверить актуальность позиции. Откройте окно ещё раз.';
+                    remove.message.textContent = sending && !refused ?
+                        [explain(error, ''), unknownOutcome].filter(Boolean).join(' ') : explain(error, fallback);
+                    showActions(remove.actions, error);
                 }
             } finally {
                 busy = false;
@@ -402,6 +456,7 @@
             results.hidden = true;
             body.replaceChildren();
             journal.message.textContent = 'Загружаем журнал…';
+            showActions(journal.actions);
             try {
                 const entries = await read(link.dataset.paperJournal, signal);
                 if (!Array.isArray(entries)) throw new Error('Invalid journal');
@@ -421,7 +476,8 @@
                 journal.message.textContent = entries.length ? '' : 'В журнале пока нет операций.';
             } catch (error) {
                 if (signal.aborted || !journal.dialog.open) return;
-                journal.message.textContent = error instanceof RejectedRequest ? error.message : 'Не удалось загрузить журнал.';
+                journal.message.textContent = explain(error, 'Не удалось загрузить журнал.');
+                showActions(journal.actions, error);
                 retry.hidden = false;
             }
         }

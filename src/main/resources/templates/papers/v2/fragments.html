@@ -153,6 +153,7 @@
   </div>
   <p class="pv2-catalogue-message" th:if="${paperCatalogueSyncInterval != null}"
      data-catalogue-message role="status" aria-atomic="true"></p>
+  <div th:if="${paperCatalogueSyncInterval != null}" data-catalogue-actions></div>
   <p id="paperOperationStatus" class="pv2-operation-status" role="status"
      th:if="${paperCatalogueActions == true or paperEditorEnabled == true}"
      sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')"></p>

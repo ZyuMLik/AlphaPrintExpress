@@ -28,6 +28,7 @@
     const refresh = dialog.querySelector('[data-editor-refresh]');
     const login = dialog.querySelector('[data-editor-login]');
     const reload = dialog.querySelector('[data-editor-reload]');
+    const {request, needsRecovery, preserveBeforeReload} = window.apeRequest;
     const csrf = document.querySelector('meta[name="pv2-csrf"]').content;
     const csrfHeader = document.querySelector('meta[name="pv2-csrf-header"]').content;
     const metadataFields = ['name', 'cell', 'density', 'width', 'height', 'officeId'];
@@ -126,14 +127,11 @@
     function showRecovery() {
         recovery.replaceChildren();
         for (const [id, draft] of drafts) {
-            if (!draft.pending) {
-                continue;
-            }
             const button = document.createElement('button');
             button.type = 'button';
             button.className = 'pv2-editor-button';
             button.dataset.recoverPaper = id;
-            button.textContent = 'Открыть незавершённую операцию · позиция ' + id;
+            button.textContent = (draft.pending ? 'Открыть незавершённую операцию' : 'Открыть черновик') + ' · позиция ' + id;
             button.addEventListener('click', () => openEditor(id, button));
             recovery.append(button);
         }
@@ -241,26 +239,16 @@
         metadataPanel.open = changed;
     }
 
-    async function request(state, pending) {
+    function requestSnapshot(state, pending) {
         const headers = {Accept: 'application/json, application/problem+json'};
         if (pending) {
             headers[csrfHeader] = csrf;
             headers['Content-Type'] = 'application/json';
             headers['Idempotency-Key'] = pending.key;
         }
-        const response = await fetch(dialog.dataset.api + '/' + state.id, {
-            method: pending ? 'PUT' : 'GET', headers, body: pending?.body,
-            credentials: 'same-origin', redirect: 'manual', signal: AbortSignal.timeout(15000)
+        return request(dialog.dataset.api + '/' + state.id, {
+            method: pending ? 'PUT' : 'GET', headers, body: pending?.body, cache: 'no-store'
         });
-        const type = response.headers.get('Content-Type') ?? '';
-        if (response.type === 'opaqueredirect' || response.redirected ||
-            response.status === 401 || response.status === 403) {
-            return {auth: true};
-        }
-        if (!/^application\/(?:problem\+)?json(?:;|$)/i.test(type)) {
-            return {status: response.status};
-        }
-        return {status: response.status, data: await response.json()};
     }
 
     function validSnapshot(state, data) {
@@ -269,9 +257,9 @@
             typeof data.paper.name === 'string' && typeof data.paper.cell === 'string';
     }
 
-    function showAuth(state) {
+    function showAuth(state, error) {
         state.auth = true;
-        tell('Доступ к редактору истёк или отклонён. Войдите снова под той же учётной записью и обновите эту страницу. Черновик сохранён в этой вкладке.', true);
+        tell(error.message + ' При необходимости войдите под той же учётной записью в новой вкладке, затем обновите эту страницу.', true);
     }
 
     async function readSnapshot(state, rebase = false) {
@@ -279,9 +267,9 @@
         render();
         let result;
         try {
-            result = await request(state);
-        } catch {
-            result = {};
+            result = await requestSnapshot(state);
+        } catch (error) {
+            result = {status: error.status, error};
         }
         if (current !== state || !dialog.open) {
             return;
@@ -291,8 +279,8 @@
         if (shakti.hidden) {
             showShakti(snapshotLoaded && result.data.paper.sheets < 0);
         }
-        if (result.auth) {
-            showAuth(state);
+        if (needsRecovery(result.error)) {
+            showAuth(state, result.error);
         } else if (snapshotLoaded) {
             state.needsRefresh = false;
             setSnapshot(state, result.data, rebase);
@@ -306,7 +294,8 @@
             }
         } else {
             state.needsRefresh = true;
-            tell(result.status === 404 ? 'Позиция отсутствует в каталоге.' : 'Не удалось загрузить актуальные данные. Попробуйте обновить их.', true);
+            tell(result.status === 404 ? 'Позиция отсутствует в каталоге.' :
+                (result.error?.message ?? 'Не удалось загрузить актуальные данные.') + ' Обновите данные вручную.', true);
         }
         render();
         if (!closeWarning.hidden) {
@@ -393,8 +382,8 @@
 
     function finishFailure(state, result) {
         const code = result.data?.code;
-        if (result.auth) {
-            showAuth(state);
+        if (needsRecovery(result.error)) {
+            showAuth(state, result.error);
         } else if (result.status === 409 && code === 'PAPER_LOCK_CONFLICT') {
             tell('Позиция временно заблокирована. Попробуйте повторить исходную команду чуть позже.', true);
         } else if (result.status === 409 &&
@@ -413,7 +402,8 @@
             state.needsRefresh = result.status === 404 || result.status === 422;
             tell(result.data.detail, true);
         } else {
-            tell('Результат сохранения неизвестен. Изменение могло быть применено. Повторите исходную команду, чтобы получить её результат.', true);
+            tell((result.error ? result.error.message + ' ' : '') +
+                'Результат сохранения неизвестен. Изменение могло быть применено. Повторите исходную команду, чтобы получить её результат.', true);
         }
     }
 
@@ -424,20 +414,21 @@
         render();
         let result;
         try {
-            result = await request(state, state.draft.pending);
-        } catch {
-            result = {};
+            result = await requestSnapshot(state, state.draft.pending);
+        } catch (error) {
+            result = {status: error.status, data: error.problem, error};
         }
         if (result.status === 200 && validSnapshot(state, result.data)) {
             state.draft = {delta: '', changes: {}};
             remember(state);
             let paper = result.data.paper;
             if (repeated) {
-                const fresh = await request(state).catch(() => ({}));
+                const fresh = await requestSnapshot(state).catch(error => ({status: error.status, error}));
                 if (fresh.status !== 404 && !(fresh.status === 200 && validSnapshot(state, fresh.data))) {
                     state.busy = false;
                     state.needsRefresh = true;
-                    tell('Операция подтверждена. Обновите данные, чтобы увидеть текущий остаток.');
+                    if (needsRecovery(fresh.error)) showAuth(state, fresh.error);
+                    else tell('Операция подтверждена. Обновите данные, чтобы увидеть текущий остаток.');
                     render();
                     return;
                 }
@@ -488,7 +479,11 @@
             }
         });
     });
-    reload.addEventListener('click', () => location.reload());
+    reload.addEventListener('click', () => {
+        if (!hasDraft(current.draft) || preserveBeforeReload(storageKey, Object.fromEntries(drafts), message)) {
+            location.reload();
+        }
+    });
 
     function requestClose() {
         if (current.busy) {

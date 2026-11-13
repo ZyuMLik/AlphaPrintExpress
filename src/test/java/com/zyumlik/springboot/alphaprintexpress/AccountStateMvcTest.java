@@ -121,6 +121,30 @@ class AccountStateMvcTest {
                         .header(token.getHeaderName(), token.getToken())
                         .contentType("application/json").content("{}"))
                 .andExpect(status().isForbidden());
+        verifyNoInteractions(paperWriteService);
+
+        var reopened = mvc.perform(get("/adminPanel").cookie(rememberCookie())).andExpect(status().isOk()).andReturn();
+        var restored = (MockHttpSession) reopened.getRequest().getSession(false);
+        var freshToken = (org.springframework.security.web.csrf.CsrfToken)
+                reopened.getRequest().getAttribute(org.springframework.security.web.csrf.CsrfToken.class.getName());
+        assertThat(restored).isNotNull().isNotSameAs(expired);
+        assertThat(freshToken).isNotNull();
+        var security = (org.springframework.security.core.context.SecurityContext) restored.getAttribute(
+                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+        assertThat(security.getAuthentication()).isInstanceOf(RememberMeAuthenticationToken.class);
+        mvc.perform(put("/api/papers").session(restored)
+                        .header(token.getHeaderName(), token.getToken())
+                        .contentType("application/json").content("{}"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(paperWriteService);
+        mvc.perform(put("/api/papers").session(restored)
+                        .header(freshToken.getHeaderName(), freshToken.getToken())
+                        .contentType("application/json").content("""
+                                {"id":1,"name":"Synthetic","cell":"T-01","density":300,
+                                 "width":324,"height":487,"officePaper":{"id":1},"sheets":20}
+                                """))
+                .andExpect(status().isOk());
+        verify(paperWriteService).update(eq(1), any(), eq(20));
     }
     @Test void deletedAccountInvalidatesSession() throws Exception {
         when(repository.findById(1L)).thenReturn(Optional.empty());

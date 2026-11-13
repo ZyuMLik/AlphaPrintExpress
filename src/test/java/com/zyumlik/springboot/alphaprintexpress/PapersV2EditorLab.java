@@ -162,7 +162,7 @@ public class PapersV2EditorLab {
     @Bean
     SecurityFilterChain labAccess(HttpSecurity http) throws Exception {
         String api = PaperEditorController.PATH + "/*";
-        String[] readPaths = {CATALOGUE, CATALOGUE_API, "/css/papers-v2.css", "/js/papers-v2/**",
+        String[] readPaths = {CATALOGUE, CATALOGUE_API, "/css/papers-v2.css", "/js/papers-v2/**", "/js/request-feedback.js",
                 "/img/papers-v2/**", "/favicon/favicon-32x32.png"};
         return http.csrf(Customizer.withDefaults())
                 .authorizeHttpRequests(auth -> auth

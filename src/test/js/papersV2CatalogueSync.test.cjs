@@ -3,6 +3,7 @@ const {readFileSync} = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const loadRequestFeedback = require('./requestFeedbackHarness.cjs');
 
 const source = readFileSync(path.join(__dirname, '../../main/resources/static/js/papers-v2/catalogue-sync.js'), 'utf8');
 const paper = {id: 21, cell: 'Б-01', name: 'Мелованная', density: 300, width: 660, height: 960,
@@ -14,6 +15,8 @@ class Element extends EventTarget {
     textContent = '';
     setAttribute(key, value) { this.attributes.set(key, value); }
     removeAttribute(key) { this.attributes.delete(key); }
+    replaceChildren() { this.children = []; }
+    append(...nodes) { this.children.push(...nodes); }
 }
 
 function setup(interval) {
@@ -25,22 +28,23 @@ function setup(interval) {
     let counter = 0;
     const timers = new Map();
     const window = new EventTarget();
-    const document = Object.assign(new EventTarget(), {hidden: false});
+    const document = Object.assign(new EventTarget(), {hidden: false, createElement: () => new Element()});
     const stock = new EventTarget();
     const button = new Element();
     const updated = new Element();
     const message = new Element();
+    const actions = new Element();
     const panel = new Element();
     panel.dataset = {catalogueUrl: '/api/papers', catalogueInterval: interval};
     const elements = {'[data-catalogue-refresh]': button, '[data-catalogue-updated]': updated,
         '[data-catalogue-progress]': {textContent: 'Обновляем каталог…'}};
     panel.querySelector = key => elements[key];
     panel.closest = key => key === '.pv2-tablebox' ? {
-        querySelector: selector => selector === '[data-catalogue-message]' ? message : null
+        querySelector: selector => selector === '[data-catalogue-message]' ? message : actions
     } : null;
     const requests = [];
     const applied = [];
-    vm.runInNewContext(source, {
+    vm.runInContext(source, loadRequestFeedback({
         window, document, Date: FakeDate, AbortController,
         setTimeout(callback, delay) {
             const id = ++counter;
@@ -55,7 +59,7 @@ function setup(interval) {
             assert.equal(options.credentials, 'same-origin');
             return new Promise((resolve, reject) => requests.push({options, resolve, reject}));
         }
-    });
+    }));
     window.startPapersCatalogueSync(panel, stock, rows => applied.push(rows));
     return {window, document, stock, button, updated, message, requests, applied,
         click: () => button.dispatchEvent(new Event('click')),
@@ -133,7 +137,7 @@ test('suspends periodic requests in hidden tabs and refreshes once on return whe
     assert.equal(sync.applied.length, 1);
 });
 
-test('returning to stale data after a failed refresh does not wait for the retry timer', async () => {
+test('after a failure, visibility and connectivity changes do not retry until the user asks', async () => {
     const sync = setup(100);
     sync.advance(100);
     respond(sync.requests[0], {}, 500);
@@ -141,6 +145,10 @@ test('returning to stale data after a failed refresh does not wait for the retry
     sync.hide(true);
     sync.advance(10);
     sync.hide(false);
+    sync.window.dispatchEvent(new Event('online'));
+    sync.advance(1000);
+    assert.equal(sync.requests.length, 1);
+    sync.click();
     sync.advance(0);
     assert.equal(sync.requests.length, 2);
 });
@@ -170,10 +178,10 @@ test('network, HTTP, HTML and malformed responses preserve the last catalogue an
     const time = sync.updated.dateTime;
     const failures = [
         [request => request.reject(new TypeError('offline')), /Не удалось/],
-        [request => respond(request, {}, 500), /Не удалось/],
+        [request => respond(request, {}, 500), /не смог/],
         [request => respond(request, {}, 401), /войдите снова/],
-        [request => respond(request, {}, 403), /войдите снова/],
-        [request => respond(request, '<html>Login</html>', 200, 'text/html'), /войдите снова/],
+        [request => respond(request, {}, 403), /недостаточно прав/],
+        [request => respond(request, '<html>Login</html>', 200, 'text/html'), /HTML-страницу/],
         [request => request.resolve({type: 'opaqueredirect', headers: new Headers()}), /войдите снова/],
         [request => respond(request, [paper, {...paper}]), /Не удалось/],
         [request => respond(request, [paper, {...paper, id: 22, sheets: '19'}]), /Не удалось/]
@@ -189,6 +197,7 @@ test('network, HTTP, HTML and malformed responses preserve the last catalogue an
     }
     sync.window.dispatchEvent(new Event('online'));
     sync.advance(0);
+    sync.click();
     respond(sync.requests.at(-1), [{...paper, sheets: 20}]);
     await settle();
     assert.equal(sync.applied.at(-1)[0].sheets, 20);
