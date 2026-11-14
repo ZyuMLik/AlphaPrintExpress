@@ -44,6 +44,9 @@
     <th:block th:if="${paperEditorEnabled == true}">
       <div id="paperEditorRecovery" class="pv2-editor-recovery" sec:authorize="hasAuthority('ROLE_ADMIN')" hidden></div>
     </th:block>
+    <div id="paperDeleteRecovery" class="pv2-editor-recovery" hidden
+         th:if="${paperCatalogueActions == true and paperCreateDeleteEnabled == true and paperProtectedDeleteEnabled == true}"
+         sec:authorize="hasAuthority('ROLE_SUPER_ADMIN')"></div>
     <div th:replace="~{papers/v2/fragments :: stockTable}"></div>
     <p class="pv2-notice" th:if="${preview}">Предпросмотр. В таблице демонстрационные данные.</p>
     <p class="pv2-notice" th:if="${labPreview}"

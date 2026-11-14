@@ -26,9 +26,10 @@
     const save = dialog.querySelector('[type="submit"]');
     const retry = dialog.querySelector('[data-editor-retry]');
     const refresh = dialog.querySelector('[data-editor-refresh]');
+    const reviewOffice = dialog.querySelector('[data-editor-review-office]');
     const login = dialog.querySelector('[data-editor-login]');
     const reload = dialog.querySelector('[data-editor-reload]');
-    const {request, needsRecovery, preserveBeforeReload} = window.apeRequest;
+    const {request, needsRecovery, saveDraft, preserveBeforeReload} = window.apeRequest;
     const csrf = document.querySelector('meta[name="pv2-csrf"]').content;
     const csrfHeader = document.querySelector('meta[name="pv2-csrf-header"]').content;
     const metadataFields = ['name', 'cell', 'density', 'width', 'height', 'officeId'];
@@ -112,12 +113,9 @@
         } else {
             drafts.delete(state.id);
         }
-        try {
-            sessionStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(drafts)));
-        } catch {
-            // The in-memory draft remains available while this page is open.
-        }
+        const persisted = saveDraft(storageKey, Object.fromEntries(drafts));
         showRecovery();
+        return persisted;
     }
 
     function hasDraft(draft) {
@@ -189,6 +187,8 @@
         close.disabled = busy;
         refresh.hidden = !needsRefresh || auth || Boolean(draft.pending);
         refresh.disabled = reading || busy;
+        reviewOffice.hidden = !needsOfficeReview(state) || auth || Boolean(draft.pending);
+        reviewOffice.disabled = reading || busy || needsRefresh;
         retry.hidden = !draft.pending || auth;
         retry.disabled = busy || reading;
         login.hidden = reload.hidden = !auth;
@@ -207,7 +207,13 @@
         if (deltaError.textContent !== error) {
             deltaError.textContent = error;
         }
-        save.disabled = fields.disabled || auth || needsRefresh || Boolean(error) || (!changed && delta === 0);
+        save.disabled = fields.disabled || auth || needsRefresh || needsOfficeReview(state) ||
+            Boolean(error) || (!changed && delta === 0);
+    }
+
+    function needsOfficeReview({snapshot, draft}) {
+        return Boolean(snapshot && draft.delta.trim() &&
+            draft.deltaOfficeId !== (snapshot.paper.officePaper?.id ?? null));
     }
 
     function setSnapshot(state, snapshot, rebase) {
@@ -221,6 +227,9 @@
         }
         const original = paperMetadata(paper);
         const draft = state.draft;
+        if (draft.delta.trim() && !Object.hasOwn(draft, 'deltaOfficeId')) {
+            draft.deltaOfficeId = null;
+        }
         const changed = Object.keys(draft.changes).length > 0;
         if (!rebase && !draft.pending && (draft.review || (changed && draft.baseVersion !== snapshot.version))) {
             state.needsRefresh = true;
@@ -284,11 +293,18 @@
         } else if (snapshotLoaded) {
             state.needsRefresh = false;
             setSnapshot(state, result.data, rebase);
+            const pending = state.draft.pending;
+            if (pending?.status === 'refused' && !pending.priorUnknown && needsOfficeReview(state)) {
+                delete state.draft.pending;
+                setSnapshot(state, result.data, rebase);
+            }
             remember(state);
             if (state.draft.pending) {
                 tell('Исходная команда сохранена. Повторите её явно, чтобы получить результат.');
             } else if (state.needsRefresh) {
                 tell('Данные изменились после создания черновика. Обновите снимок и проверьте изменения.', true);
+            } else if (needsOfficeReview(state)) {
+                tell('Филиал позиции изменился или исходный филиал неизвестен. Проверьте количество и подтвердите его для текущего филиала.', true);
             } else {
                 tell(rebase ? 'Данные обновлены. Проверьте черновик перед сохранением.' : '');
             }
@@ -332,6 +348,9 @@
         }
         const {name, value} = event.target;
         if (name === 'delta') {
+            if (!Object.hasOwn(state.draft, 'deltaOfficeId') && value.trim()) {
+                state.draft.deltaOfficeId = state.snapshot.paper.officePaper?.id ?? null;
+            }
             state.draft.delta = value;
         } else if (metadataFields.includes(name)) {
             if (value === String(paperMetadata(state.snapshot.paper)[name])) {
@@ -345,6 +364,7 @@
     }
 
     function makeCommand(state) {
+        if (needsOfficeReview(state)) return;
         const {delta, error} = validateDelta(state.snapshot, state.draft);
         if (error) {
             tell(error, true);
@@ -365,7 +385,7 @@
             }
             command.metadata = metadata;
         } else {
-            command.expectedOfficeId = state.snapshot.paper.officePaper?.id;
+            command.expectedOfficeId = state.draft.deltaOfficeId;
             if (!command.expectedOfficeId) {
                 metadataPanel.open = true;
                 tell('Укажите филиал в характеристиках позиции.', true);
@@ -383,11 +403,15 @@
     function finishFailure(state, result) {
         const code = result.data?.code;
         if (needsRecovery(result.error)) {
+            if (['unauthorized', 'forbidden'].includes(result.error.kind) && [401, 403].includes(result.status)) {
+                state.draft.pending.status = 'refused';
+            }
             showAuth(state, result.error);
         } else if (result.status === 409 && code === 'PAPER_LOCK_CONFLICT') {
             tell('Позиция временно заблокирована. Попробуйте повторить исходную команду чуть позже.', true);
         } else if (result.status === 409 &&
-            ['PAPER_VERSION_CONFLICT', 'PAPER_OFFICE_CONFLICT', 'IDEMPOTENCY_KEY_REUSED'].includes(code)) {
+            (['PAPER_VERSION_CONFLICT', 'PAPER_OFFICE_CONFLICT'].includes(code) ||
+                (code === 'IDEMPOTENCY_KEY_REUSED' && !state.draft.pending.priorUnknown))) {
             delete state.draft.pending;
             state.needsRefresh = true;
             state.draft.review = true;
@@ -397,7 +421,8 @@
                 IDEMPOTENCY_KEY_REUSED: 'Ключ уже использован для другой команды. Повтор заблокирован.'
             };
             tell(explanations[code] + ' Обновите снимок и проверьте сохранённый черновик.', true);
-        } else if ([400, 404, 422, 428].includes(result.status) && typeof result.data?.detail === 'string') {
+        } else if ([400, 404, 422, 428].includes(result.status) && typeof result.data?.detail === 'string' &&
+            (!state.draft.pending.priorUnknown || (result.status === 404 && code === 'NOT_FOUND'))) {
             delete state.draft.pending;
             state.needsRefresh = result.status === 404 || result.status === 422;
             tell(result.data.detail, true);
@@ -407,7 +432,23 @@
         }
     }
 
-    async function send(state, repeated) {
+    async function send(state, repeated, command = state.draft.pending) {
+        const previous = state.draft.pending;
+        // An older refused flag may predate a retry. Treat drafts from that format as unresolved.
+        // A pre-controller refusal on this attempt cannot resolve an earlier unknown outcome.
+        state.draft.pending = {
+            key: command.key,
+            body: command.body,
+            status: 'unknown',
+            priorUnknown: Boolean(previous && (previous.priorUnknown || previous.status !== 'refused'))
+        };
+        if (!remember(state)) {
+            if (previous) state.draft.pending = previous;
+            else delete state.draft.pending;
+            tell('Запрос не отправлен. Браузер не сохранил исходную команду для восстановления после обновления страницы.', true);
+            render();
+            return;
+        }
         state.busy = true;
         closeWarning.hidden = true;
         tell('Сохраняем…');
@@ -462,9 +503,7 @@
             return;
         }
         saved.textContent = '';
-        current.draft.pending = {key: crypto.randomUUID(), body: JSON.stringify(command)};
-        remember(current);
-        send(current, false);
+        send(current, false, {key: crypto.randomUUID(), body: JSON.stringify(command)});
     });
     retry.addEventListener('click', () => {
         if (!retry.disabled && !retry.hidden) {
@@ -478,6 +517,15 @@
                 updateTable(state, state.snapshot.paper);
             }
         });
+    });
+    reviewOffice.addEventListener('click', () => {
+        const state = current;
+        if (reviewOffice.hidden || reviewOffice.disabled) return;
+        state.draft.deltaOfficeId = state.snapshot.paper.officePaper?.id ?? null;
+        remember(state);
+        tell('Количество подтверждено для текущего филиала. Проверьте операцию перед сохранением.');
+        render();
+        deltaField.focus();
     });
     reload.addEventListener('click', () => {
         if (!hasDraft(current.draft) || preserveBeforeReload(storageKey, Object.fromEntries(drafts), message)) {

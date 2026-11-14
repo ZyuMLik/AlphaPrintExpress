@@ -79,7 +79,11 @@ public class PaperDeleteController {
     private static long version(String value) {
         if (value == null) throw missing("Укажите ожидаемую версию бумаги.", "expectedVersion");
         if (!VERSION.matcher(value).matches()) throw invalid("Версия должна быть строкой с неотрицательным целым числом.", "expectedVersion");
-        return Long.parseLong(value);
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException error) {
+            throw invalid("Версия выходит за допустимый диапазон.", "expectedVersion");
+        }
     }
 
     private static PaperEditorException invalid(String message, String field) {

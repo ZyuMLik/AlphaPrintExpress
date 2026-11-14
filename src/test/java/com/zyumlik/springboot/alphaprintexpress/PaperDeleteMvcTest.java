@@ -15,6 +15,8 @@ import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -83,7 +85,7 @@ class PaperDeleteMvcTest {
     @Test
     void adminWithoutSuperAdminCannotDeleteAndCsrfIsRequired() throws Exception {
         mvc.perform(delete(PATH).contentType(MediaType.APPLICATION_JSON).content(BODY)
-                        .header("Idempotency-Key", KEY.toString()).with(as("ROLE_ADMIN")))
+                        .header("Idempotency-Key", KEY.toString()).with(as("ROLE_ADMIN")).with(csrf()))
                 .andExpect(status().isForbidden());
         mvc.perform(delete(PATH).contentType(MediaType.APPLICATION_JSON).content(BODY)
                         .header("Idempotency-Key", KEY.toString())
@@ -124,5 +126,31 @@ class PaperDeleteMvcTest {
                         .with(as("ROLE_SUPER_ADMIN")).with(csrf()))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(deletes);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"9223372036854775808", "99999999999999999999",
+            "-9223372036854775808", "-9223372036854775809", "-1", "abc"})
+    void rejectsVersionsOutsideNonNegativeLongRange(String value) throws Exception {
+        mvc.perform(delete(PATH).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expectedVersion\":\"" + value + "\",\"expectedOfficeId\":2}")
+                        .header("Idempotency-Key", KEY.toString())
+                        .with(as("ROLE_SUPER_ADMIN")).with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PAPER_REQUEST"))
+                .andExpect(jsonPath("$.field").value("expectedVersion"));
+        verifyNoInteractions(deletes);
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {0, Long.MAX_VALUE})
+    void acceptsNonNegativeLongBounds(long value) throws Exception {
+        when(deletes.delete(21, KEY, value, 2)).thenReturn(new SavedResponse(204, "application/json", new byte[0]));
+        mvc.perform(delete(PATH).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expectedVersion\":\"" + value + "\",\"expectedOfficeId\":2}")
+                        .header("Idempotency-Key", KEY.toString())
+                        .with(as("ROLE_SUPER_ADMIN")).with(csrf()))
+                .andExpect(status().isNoContent());
+        verify(deletes).delete(21, KEY, value, 2);
     }
 }

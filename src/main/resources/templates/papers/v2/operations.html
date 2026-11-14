@@ -73,7 +73,8 @@
 
 <dialog class="pv2-operation pv2-operation-remove" id="paperDelete" th:fragment="remove"
         aria-labelledby="paperDeleteTitle"
-        th:attr="data-paper-url=@{/api/papers},data-protected-delete=${paperProtectedDeleteEnabled == true}">
+        th:attr="data-paper-url=@{/api/papers},data-protected-delete=${paperProtectedDeleteEnabled == true},
+                 data-actor=${#authentication.principal.accountId}">
   <header class="pv2-operation-header">
     <h2 id="paperDeleteTitle">Удалить бумагу</h2>
     <button type="button" class="pv2-operation-close" data-operation-close aria-label="Закрыть">✕</button>
@@ -96,6 +97,7 @@
     <footer class="pv2-operation-footer">
       <button class="pv2-operation-button" type="button" data-operation-close autofocus>Отмена</button>
       <button class="pv2-operation-button pv2-operation-danger" type="submit" disabled>Удалить</button>
+      <button class="pv2-operation-button" type="button" data-delete-retry hidden>Получить результат удаления</button>
     </footer>
   </form>
 </dialog>

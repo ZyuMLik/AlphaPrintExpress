@@ -71,7 +71,7 @@
             if (error.kind !== 'http') throw error;
             const {status, problem} = error;
             if (status === 404) {
-                throw new RejectedRequest('Позиция бумаги не найдена. Обновите каталог.', null, 'NOT_FOUND');
+                throw new RejectedRequest('Позиция бумаги не найдена. Обновите каталог.', null, problem?.code);
             }
             if (status < 500 || problem?.code === 'PAPER_WRITES_PAUSED') {
                 throw new RejectedRequest(problem?.detail ?? 'Сервер отклонил запрос.', problem?.fields, problem?.code);
@@ -96,7 +96,7 @@
             method: 'DELETE',
             headers: {'Content-Type': 'application/json', [csrfHeader]: csrf,
                 'Idempotency-Key': operation.key},
-            body: JSON.stringify({expectedVersion: operation.version, expectedOfficeId: operation.officeId})
+            body: operation.body
         }, {expected: 204});
     }
 
@@ -268,10 +268,34 @@
         const input = form.elements.namedItem('paperID');
         const protectedDelete = remove.dialog.dataset.protectedDelete === 'true';
         const previewUrl = remove.dialog.dataset.paperUrl.replace(/\/api\/papers$/, '/api/papers-v2');
+        const retry = remove.dialog.querySelector('[data-delete-retry]');
+        const recovery = document.getElementById('paperDeleteRecovery');
+        const storageKey = 'ape.papers-v2.delete:' + previewUrl + ':' + remove.dialog.dataset.actor;
+        const pending = protectedDelete ? readDraft(storageKey) ?? {} : {};
         let snapshot;
         let reading;
         let busy = false;
         let operation;
+
+        function persistPending() {
+            const persisted = saveDraft(storageKey, pending);
+            renderRecovery();
+            return persisted;
+        }
+
+        function renderRecovery() {
+            if (!recovery) return;
+            recovery.replaceChildren();
+            for (const id of Object.keys(pending)) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'pv2-operation-button';
+                button.textContent = 'Проверить удаление · позиция ' + id;
+                button.addEventListener('click', () => openDelete(Number(id), button));
+                recovery.append(button);
+            }
+            recovery.hidden = !recovery.childElementCount;
+        }
 
         if (typeof HTMLElement.prototype.hidePopover === 'function') {
             const openMenu = () => stock.querySelector('[data-paper-menu]:popover-open');
@@ -346,7 +370,7 @@
             return paperSnapshot(value, id);
         }
 
-        stock.addEventListener('click', async event => {
+        stock.addEventListener('click', event => {
             const link = event.target.closest('[data-paper-delete]');
             if (!link || !canOpen(event)) return;
             event.preventDefault();
@@ -354,13 +378,23 @@
             const menu = link.closest('[data-paper-menu]');
             const trigger = menu.previousElementSibling;
             menu.hidePopover?.();
-            const id = Number(link.closest('tr').dataset.paperId);
+            openDelete(Number(link.closest('tr').dataset.paperId), trigger.getClientRects().length ? trigger : link);
+        });
+
+        async function openDelete(id, opener) {
             input.value = id;
             snapshot = undefined;
-            operation = undefined;
+            operation = pending[id];
             details.hidden = true;
             submit.disabled = true;
-            const signal = reading = remove.open(trigger.getClientRects().length ? trigger : link);
+            retry.hidden = !operation;
+            retry.disabled = false;
+            const signal = reading = remove.open(opener);
+            if (operation) {
+                remove.message.textContent = 'Результат удаления позиции ' + id +
+                    ' неизвестен. Повтор исходной команды может завершить удаление, если сервер ещё не применил её.';
+                return;
+            }
             remove.message.textContent = 'Загружаем актуальный остаток…';
             try {
                 const paper = await load(id, signal);
@@ -374,11 +408,56 @@
                 remove.message.textContent = explain(error, 'Не удалось загрузить позицию.') + ' Откройте окно ещё раз.';
                 showActions(remove.actions, error);
             }
+        }
+
+        async function resolveDelete(id) {
+            if (!persistPending()) {
+                remove.message.textContent = 'Запрос не отправлен. Браузер не сохранил исходную команду удаления для восстановления после обновления страницы.';
+                retry.hidden = false;
+                return;
+            }
+            busy = retry.disabled = true;
+            retry.hidden = false;
+            submit.disabled = true;
+            remove.busy(true);
+            showActions(remove.actions);
+            remove.message.textContent = 'Запрашиваем результат удаления…';
+            try {
+                await removeRequest(`${previewUrl}/${id}`, operation);
+                delete pending[id];
+                operation = undefined;
+                persistPending();
+                publish(id, null, 'Бумага удалена.');
+                remove.dialog.close();
+            } catch (error) {
+                if (error instanceof RejectedRequest &&
+                    ['NOT_FOUND', 'PAPER_VERSION_CONFLICT', 'PAPER_OFFICE_CONFLICT',
+                        'IDEMPOTENCY_KEY_REUSED', 'INVALID_PAPER_REQUEST'].includes(error.code)) {
+                    delete pending[id];
+                    operation = undefined;
+                    persistPending();
+                    remove.message.textContent = error.message + ' Для новой операции откройте актуальную позицию.';
+                } else {
+                    remove.message.textContent = [explain(error, ''), 'Исходная команда сохранена для ручной проверки.']
+                        .filter(Boolean).join(' ');
+                    showActions(remove.actions, error, () =>
+                        preserveBeforeReload(storageKey, pending, remove.message));
+                }
+            } finally {
+                busy = retry.disabled = false;
+                retry.hidden = !operation;
+                remove.busy(false);
+            }
+        }
+
+        retry.addEventListener('click', () => {
+            if (remove.dialog.open && operation && !busy) resolveDelete(Number(input.value));
         });
+        renderRecovery();
 
         form.addEventListener('submit', async event => {
             event.preventDefault();
-            if (!remove.dialog.open || !snapshot || busy) return;
+            if (!remove.dialog.open || !snapshot || operation || busy) return;
             const id = snapshot.id;
             let sending = false;
             busy = true;
@@ -390,50 +469,33 @@
                 const current = await load(id, reading);
                 if (!sameSnapshot(snapshot, current)) {
                     snapshot = current;
-                    operation = undefined;
                     showPaper(current);
                     remove.message.textContent = 'Данные изменились. Проверьте актуальную позицию и подтвердите удаление снова.';
                     return;
                 }
-                remove.message.textContent = 'Удаляем бумагу…';
-                input.value = id;
-                sending = true;
                 if (protectedDelete) {
-                    operation ??= {key: uuidV4(), version: snapshot.version,
-                        officeId: snapshot.officePaper?.id};
-                    await removeRequest(`${previewUrl}/${id}`, operation);
-                } else {
-                    await post(form, new URLSearchParams(new FormData(form)), 204);
+                    operation = {key: uuidV4(), body: JSON.stringify({
+                        expectedVersion: snapshot.version, expectedOfficeId: snapshot.officePaper?.id
+                    })};
+                    pending[id] = operation;
+                    await resolveDelete(id);
+                    return;
                 }
+                remove.message.textContent = 'Удаляем бумагу…';
+                sending = true;
+                await post(form, new URLSearchParams(new FormData(form)), 204);
                 publish(id, null, 'Бумага удалена.');
                 remove.dialog.close();
             } catch (error) {
                 const refused = rejected(error);
-                const conflict = protectedDelete && refused &&
-                    (error.code === 'PAPER_VERSION_CONFLICT' || error.code === 'PAPER_OFFICE_CONFLICT');
-                if (conflict) {
-                    operation = undefined;
-                    try {
-                        snapshot = await load(id, reading);
-                        showPaper(snapshot);
-                        remove.message.textContent = 'Данные изменились. Проверьте актуальную позицию и подтвердите удаление снова.';
-                    } catch (refreshError) {
-                        snapshot = undefined;
-                        remove.message.textContent = explain(refreshError, 'Не удалось обновить позицию. Откройте окно ещё раз.');
-                        showActions(remove.actions, refreshError);
-                    }
-                } else {
-                    if (!sending || (!protectedDelete && !refused)) {
-                        snapshot = undefined;
-                    }
-                    const fallback = sending ? unknownOutcome : 'Не удалось проверить актуальность позиции. Откройте окно ещё раз.';
-                    remove.message.textContent = sending && !refused ?
-                        [explain(error, ''), unknownOutcome].filter(Boolean).join(' ') : explain(error, fallback);
-                    showActions(remove.actions, error);
-                }
+                if (!sending || !refused) snapshot = undefined;
+                const fallback = sending ? unknownOutcome : 'Не удалось проверить актуальность позиции. Откройте окно ещё раз.';
+                remove.message.textContent = sending && !refused ?
+                    [explain(error, ''), unknownOutcome].filter(Boolean).join(' ') : explain(error, fallback);
+                showActions(remove.actions, error);
             } finally {
                 busy = false;
-                submit.disabled = !snapshot;
+                submit.disabled = !snapshot || Boolean(operation);
                 remove.busy(false);
             }
         });

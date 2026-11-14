@@ -140,7 +140,7 @@ class PaperWriteMySqlIT {
             }
         }
 
-        MvcResult duringCompletion(Runnable action, Supplier<MvcResult> request) {
+        <T> T duringCompletion(Runnable action, Supplier<T> request) {
             afterComplete.set(action);
             try {
                 return request.get();
@@ -251,30 +251,44 @@ class PaperWriteMySqlIT {
     @Test
     void concurrentDeletesProduceOneJournalAndOneCommittedReceipt() throws Exception {
         seed(20);
+        UUID winner = UUID.fromString("a138bc2a-4513-4b89-97ab-ab0001010205");
+        UUID loser = UUID.fromString("b238bc2a-4513-4b89-97ab-ab0001010206");
+        var staged = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var blocker = new AtomicLong();
         var workers = Executors.newFixedThreadPool(2);
         try {
-            var first = workers.submit(() -> delete(UUID.fromString("a138bc2a-4513-4b89-97ab-ab0001010205"), 0, 1));
-            var second = workers.submit(() -> delete(UUID.fromString("b238bc2a-4513-4b89-97ab-ab0001010206"), 0, 1));
-            int successes = 0;
-            int notFound = 0;
-            for (var result : List.of(first, second)) {
-                try {
-                    assertThat(result.get().status()).isEqualTo(204);
-                    successes++;
-                } catch (ExecutionException error) {
-                    assertThat(error.getCause()).isInstanceOf(PaperWriteException.class)
-                            .extracting(PaperWriteException.class::cast)
-                            .extracting(PaperWriteException::reason)
-                            .isEqualTo(PaperWriteException.Reason.NOT_FOUND);
-                    notFound++;
-                }
-            }
-            assertThat(successes).isEqualTo(1);
-            assertThat(notFound).isEqualTo(1);
+            var first = workers.submit(() -> context.getBean(CoordinatedOperations.class).duringCompletion(() -> {
+                blocker.set(connectionId());
+                staged.countDown();
+                await(release);
+            }, () -> delete(winner, 0, 1)));
+            await(staged);
+            var second = workers.submit(() -> delete(loser, 0, 1));
+            awaitPrimaryWait("papers", null, blocker.get(), 1);
+            assertThat(stock()).isEqualTo(20);
+            assertThat(journal()).isEmpty();
+            assertThat(operations()).isZero();
+
+            release.countDown();
+            assertThat(first.get(8, TimeUnit.SECONDS).status()).isEqualTo(204);
+            assertThatThrownBy(() -> second.get(8, TimeUnit.SECONDS))
+                    .isInstanceOf(ExecutionException.class)
+                    .hasCauseInstanceOf(PaperWriteException.class)
+                    .cause().isInstanceOfSatisfying(PaperWriteException.class,
+                            error -> assertThat(error.reason()).isEqualTo(PaperWriteException.Reason.NOT_FOUND));
+            assertThat(jdbc.queryForObject("select count(*) from papers", Integer.class)).isZero();
+            assertThat(delete(winner, 0, 1).status()).isEqualTo(204);
             assertThat(journal()).hasSize(1);
+            assertThat(jdbc.queryForList("""
+                    select lower(hex(operation_key)) from paper_write_requests
+                    where operation_kind='DELETE' and response_status=204 and completed_at is not null
+                    """, String.class)).containsExactly(winner.toString().replace("-", ""));
             assertThat(operations()).isEqualTo(1);
         } finally {
+            release.countDown();
             workers.shutdownNow();
+            assertThat(workers.awaitTermination(12, TimeUnit.SECONDS)).isTrue();
         }
     }
 

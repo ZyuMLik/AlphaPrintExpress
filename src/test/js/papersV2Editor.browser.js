@@ -275,8 +275,8 @@ async ({phase}) => {
             await dismiss();
             // Remove test-only failed operations before the next independent scenario.
             sessionStorage.clear();
-            put = () => new Response(JSON.stringify({detail: 'Проверка'}), {
-                status: 400, headers: {'Content-Type': 'application/problem+json'}});
+            put = () => new Response(JSON.stringify({code: 'NOT_FOUND', detail: 'Проверка'}), {
+                status: 404, headers: {'Content-Type': 'application/problem+json'}});
             if (status === 401) {
                 // Auth failures are checked independently by the driver on a fresh page.
                 break;
