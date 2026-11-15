@@ -30,6 +30,14 @@ public class PaperOperationRepository {
     }
 
     public void complete(int actor, UUID key, int paperId, long journalId, SavedResponse response) {
+        completeResult(actor, key, paperId, journalId, response);
+    }
+
+    public void completeRejected(int actor, UUID key, int paperId, SavedResponse response) {
+        completeResult(actor, key, paperId, null, response);
+    }
+
+    private void completeResult(int actor, UUID key, int paperId, Long journalId, SavedResponse response) {
         int updated = jdbc.update("""
                 UPDATE paper_write_requests
                 SET paper_id = ?, journal_id = ?, response_status = ?, response_type = ?, response_body = ?,

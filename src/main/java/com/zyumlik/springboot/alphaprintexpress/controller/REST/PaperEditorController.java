@@ -49,7 +49,7 @@ public class PaperEditorController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<byte[]> update(@PathVariable int id,
             @RequestHeader(value = "Idempotency-Key", required = false) String key,
-            @Valid @RequestBody PaperEditorRequest body) {
+            @Valid @RequestBody PaperEditorRequest body, HttpServletRequest request) {
         requirePaperId(id);
         UUID operationKey = operationKey(key);
         long version = version(body.expectedVersion());
@@ -60,7 +60,7 @@ public class PaperEditorController {
             throw invalid("При изменении метаданных передайте филиал в metadata.", "expectedOfficeId");
         }
         var saved = editor.update(id, operationKey, new PaperEditorService.Command(
-                version, body.delta(), body.expectedOfficeId(), body.metadata()));
+                version, body.delta(), body.expectedOfficeId(), body.metadata()), request.getRequestURI());
         return ResponseEntity.status(saved.status()).cacheControl(CacheControl.noStore())
                 .contentType(MediaType.parseMediaType(saved.contentType())).body(saved.body());
     }

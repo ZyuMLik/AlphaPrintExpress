@@ -271,16 +271,35 @@
         const retry = remove.dialog.querySelector('[data-delete-retry]');
         const recovery = document.getElementById('paperDeleteRecovery');
         const storageKey = 'ape.papers-v2.delete:' + previewUrl + ':' + remove.dialog.dataset.actor;
-        const pending = protectedDelete ? readDraft(storageKey) ?? {} : {};
+        let pending = {};
+        let storageReadable = true;
+        if (protectedDelete) {
+            try {
+                pending = JSON.parse(sessionStorage.getItem(storageKey)) ?? {};
+            } catch {
+                storageReadable = false;
+            }
+        }
         let snapshot;
         let reading;
         let busy = false;
         let operation;
 
         function persistPending() {
-            const persisted = saveDraft(storageKey, pending);
+            const persisted = storageReadable && saveDraft(storageKey, pending);
             renderRecovery();
             return persisted;
+        }
+
+        function forgetPending(id) {
+            delete pending[id];
+            if (!persistPending()) {
+                pending[id] = operation;
+                renderRecovery();
+                return false;
+            }
+            operation = undefined;
+            return true;
         }
 
         function renderRecovery() {
@@ -382,6 +401,7 @@
         });
 
         async function openDelete(id, opener) {
+            if (remove.dialog.open || busy) return;
             input.value = id;
             snapshot = undefined;
             operation = pending[id];
@@ -410,10 +430,14 @@
             }
         }
 
-        async function resolveDelete(id) {
+        async function resolveDelete(id, initial = false) {
             if (!persistPending()) {
+                if (initial) {
+                    delete pending[id];
+                    operation = undefined;
+                    renderRecovery();
+                }
                 remove.message.textContent = 'Запрос не отправлен. Браузер не сохранил исходную команду удаления для восстановления после обновления страницы.';
-                retry.hidden = false;
                 return;
             }
             busy = retry.disabled = true;
@@ -424,19 +448,20 @@
             remove.message.textContent = 'Запрашиваем результат удаления…';
             try {
                 await removeRequest(`${previewUrl}/${id}`, operation);
-                delete pending[id];
-                operation = undefined;
-                persistPending();
+                if (!forgetPending(id)) {
+                    remove.message.textContent = 'Сервер подтвердил удаление, но браузер не смог очистить исходную команду. Восстановите доступ к хранилищу и запросите результат исходной команды.';
+                    publish(id, null, 'Бумага удалена.');
+                    return;
+                }
                 publish(id, null, 'Бумага удалена.');
                 remove.dialog.close();
             } catch (error) {
                 if (error instanceof RejectedRequest &&
                     ['NOT_FOUND', 'PAPER_VERSION_CONFLICT', 'PAPER_OFFICE_CONFLICT',
                         'IDEMPOTENCY_KEY_REUSED', 'INVALID_PAPER_REQUEST'].includes(error.code)) {
-                    delete pending[id];
-                    operation = undefined;
-                    persistPending();
-                    remove.message.textContent = error.message + ' Для новой операции откройте актуальную позицию.';
+                    remove.message.textContent = error.message + (forgetPending(id)
+                        ? ' Для новой операции откройте актуальную позицию.'
+                        : ' Браузер не смог очистить исходную команду. Проверьте хранилище.');
                 } else {
                     remove.message.textContent = [explain(error, ''), 'Исходная команда сохранена для ручной проверки.']
                         .filter(Boolean).join(' ');
@@ -478,7 +503,7 @@
                         expectedVersion: snapshot.version, expectedOfficeId: snapshot.officePaper?.id
                     })};
                     pending[id] = operation;
-                    await resolveDelete(id);
+                    await resolveDelete(id, true);
                     return;
                 }
                 remove.message.textContent = 'Удаляем бумагу…';

@@ -14,9 +14,12 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.LinkedHashMap;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.TransientDataAccessResourceException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -56,7 +59,7 @@ public class PaperEditorService {
                 new PaperWriteException(PaperWriteException.Reason.NOT_FOUND, "Позиция бумаги не найдена"));
     }
 
-    public SavedResponse update(int paperId, UUID key, Command command) {
+    public SavedResponse update(int paperId, UUID key, Command command, String requestPath) {
         policy.requireProtectedEdit();
         int actor = actorId();
         byte[] hash = fingerprint(paperId, command);
@@ -66,10 +69,15 @@ public class PaperEditorService {
                 status.setRollbackOnly();
                 return null;
             }
-            var edit = writer.updateFromEditor(paperId, command.expectedVersion(), command.delta(),
+            var outcome = writer.updateFromEditor(paperId, command.expectedVersion(), command.delta(),
                     command.expectedOfficeId(), command.metadata());
-            SavedResponse response = new SavedResponse(200, "application/json", encode(edit.snapshot()));
-            operations.complete(actor, key, paperId, edit.journalId(), response);
+            if (outcome instanceof PaperWriteService.JournaledEdit edit) {
+                var response = new SavedResponse(200, MediaType.APPLICATION_JSON_VALUE, encode(edit.snapshot()));
+                operations.complete(actor, key, paperId, edit.journalId(), response);
+                return response;
+            }
+            var response = rejectionResponse((PaperWriteService.RejectedEdit) outcome, requestPath);
+            operations.completeRejected(actor, key, paperId, response);
             return response;
         });
         if (fresh != null) {
@@ -85,11 +93,16 @@ public class PaperEditorService {
             throw new PaperEditorException(PaperEditorException.Code.IDEMPOTENCY_KEY_REUSED,
                     "Ключ уже использован для другой операции.", "Idempotency-Key", null);
         }
-        if (saved.response().status() != 200 || saved.response().body() == null
-                || !"application/json".equals(saved.response().contentType())) {
+        var response = saved.response();
+        boolean success = response.status() == 200 && MediaType.APPLICATION_JSON_VALUE.equals(response.contentType());
+        boolean rejected = switch (response.status()) {
+            case 404, 409, 422 -> MediaType.APPLICATION_PROBLEM_JSON_VALUE.equals(response.contentType());
+            default -> false;
+        };
+        if ((!success && !rejected) || response.body() == null || response.body().length == 0) {
             throw new TransientDataAccessResourceException("Incomplete paper operation result");
         }
-        return saved.response();
+        return response;
     }
 
     private static int actorId() {
@@ -101,9 +114,41 @@ public class PaperEditorService {
         return user.getAccountId();
     }
 
-    private byte[] encode(PaperEditorSnapshot snapshot) {
+    private SavedResponse rejectionResponse(PaperWriteService.RejectedEdit rejection, String requestPath) {
+        var reason = rejection.reason();
+        HttpStatus status = switch (reason) {
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case PAPER_VERSION_CONFLICT, PAPER_OFFICE_CONFLICT -> HttpStatus.CONFLICT;
+            case NEGATIVE_STOCK, UNTRACKED_STOCK, STOCK_OVERFLOW, UNKNOWN_OFFICE -> HttpStatus.UNPROCESSABLE_ENTITY;
+        };
+        String field = switch (reason) {
+            case NOT_FOUND -> null;
+            case PAPER_VERSION_CONFLICT -> "expectedVersion";
+            case PAPER_OFFICE_CONFLICT -> "expectedOfficeId";
+            case UNKNOWN_OFFICE -> "metadata.officeId";
+            case NEGATIVE_STOCK, UNTRACKED_STOCK, STOCK_OVERFLOW -> "delta";
+        };
+        var problem = new LinkedHashMap<String, Object>();
+        problem.put("type", "about:blank");
+        problem.put("title", status.getReasonPhrase());
+        problem.put("status", status.value());
+        problem.put("detail", rejection.detail());
+        problem.put("instance", requestPath);
+        problem.put("code", reason.name());
+        if (field != null) {
+            problem.put("field", field);
+        }
+        if (rejection.currentVersion() != null) {
+            problem.put("currentVersion", rejection.currentVersion().toString());
+            problem.put("paperUrl", requestPath);
+        }
+        problem.put("receiptFinalized", true);
+        return new SavedResponse(status.value(), MediaType.APPLICATION_PROBLEM_JSON_VALUE, encode(problem));
+    }
+
+    private byte[] encode(Object response) {
         try {
-            byte[] result = mapper.writeValueAsBytes(snapshot);
+            byte[] result = mapper.writeValueAsBytes(response);
             if (result.length > MAX_RESPONSE_BYTES) {
                 throw new DataIntegrityViolationException("Paper editor response exceeds BLOB capacity");
             }

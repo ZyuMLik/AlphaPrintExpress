@@ -25,6 +25,7 @@
     const continueEditing = dialog.querySelector('[data-editor-continue]');
     const save = dialog.querySelector('[type="submit"]');
     const retry = dialog.querySelector('[data-editor-retry]');
+    const finishRecovery = dialog.querySelector('[data-editor-finish-recovery]');
     const refresh = dialog.querySelector('[data-editor-refresh]');
     const reviewOffice = dialog.querySelector('[data-editor-review-office]');
     const login = dialog.querySelector('[data-editor-login]');
@@ -79,7 +80,8 @@
         'Без учёта, но под присмотром.',
         'Эту стопку лучше не тревожить.'
     ];
-    const drafts = readDrafts();
+    const storedDrafts = readDrafts();
+    const drafts = storedDrafts ?? new Map();
     let current;
 
     function hideBrokenPortrait() {
@@ -100,20 +102,32 @@
 
     function readDrafts() {
         try {
-            return new Map(Object.entries(JSON.parse(sessionStorage.getItem(storageKey) ?? '{}')));
+            const records = new Map(Object.entries(JSON.parse(sessionStorage.getItem(storageKey) ?? '{}')));
+            for (const draft of records.values()) {
+                const pending = draft?.pending;
+                if (pending?.outcome?.kind === 'rejected' && pending.outcome.receiptFinalized !== true) {
+                    delete pending.outcome;
+                }
+            }
+            return records;
         } catch {
-            return new Map();
+            return null;
         }
     }
 
-    function remember(state) {
-        const draft = state.draft;
+    function remember(state, draft = state.draft) {
+        const records = Object.fromEntries(drafts);
         if (hasDraft(draft)) {
-            drafts.set(state.id, draft);
+            records[state.id] = draft;
         } else {
-            drafts.delete(state.id);
+            delete records[state.id];
         }
-        const persisted = saveDraft(storageKey, Object.fromEntries(drafts));
+        const persisted = storedDrafts !== null && saveDraft(storageKey, records);
+        if (draft === state.draft || persisted) {
+            state.draft = draft;
+            if (Object.hasOwn(records, state.id)) drafts.set(state.id, draft);
+            else drafts.delete(state.id);
+        }
         showRecovery();
         return persisted;
     }
@@ -189,8 +203,11 @@
         refresh.disabled = reading || busy;
         reviewOffice.hidden = !needsOfficeReview(state) || auth || Boolean(draft.pending);
         reviewOffice.disabled = reading || busy || needsRefresh;
-        retry.hidden = !draft.pending || auth;
+        const outcome = draft.pending?.outcome;
+        retry.hidden = !draft.pending || Boolean(outcome) || Boolean(auth);
         retry.disabled = busy || reading;
+        finishRecovery.hidden = !outcome;
+        finishRecovery.disabled = busy || reading;
         login.hidden = reload.hidden = !auth;
 
         save.disabled = true;
@@ -293,20 +310,17 @@
         } else if (snapshotLoaded) {
             state.needsRefresh = false;
             setSnapshot(state, result.data, rebase);
-            const pending = state.draft.pending;
-            if (pending?.status === 'refused' && !pending.priorUnknown && needsOfficeReview(state)) {
-                delete state.draft.pending;
-                setSnapshot(state, result.data, rebase);
-            }
             remember(state);
             if (state.draft.pending) {
-                tell('Исходная команда сохранена. Повторите её явно, чтобы получить результат.');
+                if (state.draft.pending.outcome) tellRecoveryFailure(state.draft.pending.outcome);
+                else tell('Исходная команда сохранена. Повторите её явно, чтобы получить результат.');
             } else if (state.needsRefresh) {
                 tell('Данные изменились после создания черновика. Обновите снимок и проверьте изменения.', true);
             } else if (needsOfficeReview(state)) {
                 tell('Филиал позиции изменился или исходный филиал неизвестен. Проверьте количество и подтвердите его для текущего филиала.', true);
             } else {
-                tell(rebase ? 'Данные обновлены. Проверьте черновик перед сохранением.' : '');
+                tell(state.draft.rejection?.detail ??
+                    (rebase ? 'Данные обновлены. Проверьте черновик перед сохранением.' : ''));
             }
         } else {
             state.needsRefresh = true;
@@ -320,7 +334,7 @@
         if (!state.auth && !state.draft.pending && !state.needsRefresh && !deltaField.disabled && state.snapshot) {
             deltaField.focus();
         } else if (state.draft.pending && !state.auth) {
-            retry.focus();
+            (state.draft.pending.outcome ? finishRecovery : retry).focus();
         } else if (!state.auth && state.snapshot && !state.needsRefresh) {
             metadataPanel.querySelector('summary').focus();
         }
@@ -348,6 +362,10 @@
         }
         const {name, value} = event.target;
         if (name === 'delta') {
+            if (state.draft.rejection) {
+                delete state.draft.rejection;
+                tell();
+            }
             if (!Object.hasOwn(state.draft, 'deltaOfficeId') && value.trim()) {
                 state.draft.deltaOfficeId = state.snapshot.paper.officePaper?.id ?? null;
             }
@@ -400,47 +418,72 @@
         stock.dispatchEvent(new CustomEvent('papers:updated', {detail: {id: state.id, paper}}));
     }
 
+    function finalizedRejection(result) {
+        const problem = result.data;
+        if (problem?.receiptFinalized !== true || problem.status !== result.status ||
+            typeof problem.detail !== 'string' || !problem.detail.trim()) return;
+        const {code, field, detail} = problem;
+        if ((result.status === 404 && code === 'NOT_FOUND') ||
+            (result.status === 422 && field === 'delta' &&
+                ['NEGATIVE_STOCK', 'UNTRACKED_STOCK', 'STOCK_OVERFLOW'].includes(code)) ||
+            (result.status === 422 && field === 'metadata.officeId' && code === 'UNKNOWN_OFFICE')) {
+            return {kind: 'rejected', code, detail, receiptFinalized: true};
+        }
+        if (result.status === 409 && typeof problem.currentVersion === 'string' &&
+            /^[0-9]+$/.test(problem.currentVersion) &&
+            ((code === 'PAPER_VERSION_CONFLICT' && field === 'expectedVersion') ||
+             (code === 'PAPER_OFFICE_CONFLICT' && field === 'expectedOfficeId'))) {
+            return {kind: 'rejected', code, review: true, receiptFinalized: true,
+                detail: detail + ' Обновите снимок и проверьте сохранённый черновик.'};
+        }
+    }
+
     function finishFailure(state, result) {
+        const outcome = finalizedRejection(result);
+        if (outcome) return outcome;
         const code = result.data?.code;
         if (needsRecovery(result.error)) {
-            if (['unauthorized', 'forbidden'].includes(result.error.kind) && [401, 403].includes(result.status)) {
-                state.draft.pending.status = 'refused';
-            }
             showAuth(state, result.error);
         } else if (result.status === 409 && code === 'PAPER_LOCK_CONFLICT') {
             tell('Позиция временно заблокирована. Попробуйте повторить исходную команду чуть позже.', true);
-        } else if (result.status === 409 &&
-            (['PAPER_VERSION_CONFLICT', 'PAPER_OFFICE_CONFLICT'].includes(code) ||
-                (code === 'IDEMPOTENCY_KEY_REUSED' && !state.draft.pending.priorUnknown))) {
-            delete state.draft.pending;
-            state.needsRefresh = true;
-            state.draft.review = true;
-            const explanations = {
-                PAPER_VERSION_CONFLICT: 'Данные изменились после открытия редактора.',
-                PAPER_OFFICE_CONFLICT: 'Позиция теперь относится к другому филиалу.',
-                IDEMPOTENCY_KEY_REUSED: 'Ключ уже использован для другой команды. Повтор заблокирован.'
-            };
-            tell(explanations[code] + ' Обновите снимок и проверьте сохранённый черновик.', true);
-        } else if ([400, 404, 422, 428].includes(result.status) && typeof result.data?.detail === 'string' &&
-            (!state.draft.pending.priorUnknown || (result.status === 404 && code === 'NOT_FOUND'))) {
-            delete state.draft.pending;
-            state.needsRefresh = result.status === 404 || result.status === 422;
-            tell(result.data.detail, true);
+        } else if (result.status === 409 && code === 'IDEMPOTENCY_KEY_REUSED') {
+            tell('Сервер обнаружил другую команду с этим ключом. Исходная команда сохранена. Обратитесь к администратору.', true);
         } else {
             tell((result.error ? result.error.message + ' ' : '') +
                 'Результат сохранения неизвестен. Изменение могло быть применено. Повторите исходную команду, чтобы получить её результат.', true);
         }
     }
 
+    function tellRecoveryFailure(outcome) {
+        const result = outcome.kind === 'applied' ? 'Сервер подтвердил сохранение.' : outcome.detail;
+        tell(result + ' Браузер не смог очистить исходную команду. Нажмите «Завершить восстановление», когда хранилище станет доступно.', true);
+    }
+
+    function completeLocally(state) {
+        const {pending, ...draft} = state.draft;
+        const outcome = pending.outcome;
+        const next = outcome.kind === 'applied' ? {delta: '', changes: {}} : {
+            ...draft, review: outcome.review, rejection: {key: pending.key, code: outcome.code, detail: outcome.detail}
+        };
+        if (!remember(state, next)) {
+            tellRecoveryFailure(outcome);
+            return false;
+        }
+        state.needsRefresh = true;
+        if (outcome.kind === 'rejected') {
+            tell(outcome.detail, true);
+        } else {
+            tell('Сохранение подтверждено. Обновите данные, чтобы увидеть текущий остаток.');
+        }
+        return true;
+    }
+
     async function send(state, repeated, command = state.draft.pending) {
         const previous = state.draft.pending;
-        // An older refused flag may predate a retry. Treat drafts from that format as unresolved.
-        // A pre-controller refusal on this attempt cannot resolve an earlier unknown outcome.
         state.draft.pending = {
             key: command.key,
             body: command.body,
-            status: 'unknown',
-            priorUnknown: Boolean(previous && (previous.priorUnknown || previous.status !== 'refused'))
+            status: 'unknown'
         };
         if (!remember(state)) {
             if (previous) state.draft.pending = previous;
@@ -460,8 +503,13 @@
             result = {status: error.status, data: error.problem, error};
         }
         if (result.status === 200 && validSnapshot(state, result.data)) {
-            state.draft = {delta: '', changes: {}};
-            remember(state);
+            state.draft.pending.outcome = {kind: 'applied'};
+            if (!completeLocally(state)) {
+                state.busy = false;
+                render();
+                finishRecovery.focus();
+                return;
+            }
             let paper = result.data.paper;
             if (repeated) {
                 const fresh = await requestSnapshot(state).catch(error => ({status: error.status, error}));
@@ -482,10 +530,16 @@
             return;
         }
         state.busy = false;
-        finishFailure(state, result);
-        remember(state);
+        const outcome = finishFailure(state, result);
+        if (outcome) {
+            state.draft.pending.outcome = outcome;
+            completeLocally(state);
+        } else remember(state);
         render();
-        (state.auth ? login : state.draft.pending ? retry : state.needsRefresh ? refresh : deltaField).focus();
+        if (state.auth) login.focus();
+        else if (state.draft.pending?.outcome) finishRecovery.focus();
+        else if (state.draft.pending) retry.focus();
+        else (state.needsRefresh ? refresh : deltaField).focus();
     }
 
     form.addEventListener('input', updateDraft);
@@ -510,6 +564,18 @@
             send(current, true);
         }
     });
+    finishRecovery.addEventListener('click', () => {
+        if (finishRecovery.hidden || finishRecovery.disabled) return;
+        const state = current;
+        const applied = state.draft.pending.outcome.kind === 'applied';
+        if (!completeLocally(state)) return;
+        readSnapshot(state).then(() => {
+            if (current === state && state.snapshot && !state.needsRefresh && !state.auth) {
+                updateTable(state, state.snapshot.paper);
+                if (applied) tell('Сохранение подтверждено. Данные обновлены.');
+            }
+        });
+    });
     refresh.addEventListener('click', () => {
         const state = current;
         readSnapshot(state, true).then(() => {
@@ -528,7 +594,9 @@
         deltaField.focus();
     });
     reload.addEventListener('click', () => {
-        if (!hasDraft(current.draft) || preserveBeforeReload(storageKey, Object.fromEntries(drafts), message)) {
+        if (storedDrafts === null) {
+            tell('Браузер не смог прочитать сохранённые черновики. Скопируйте введённые значения перед обновлением.', true);
+        } else if (!hasDraft(current.draft) || preserveBeforeReload(storageKey, Object.fromEntries(drafts), message)) {
             location.reload();
         }
     });

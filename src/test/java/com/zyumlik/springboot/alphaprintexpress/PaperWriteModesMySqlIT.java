@@ -5,6 +5,7 @@ import com.zyumlik.springboot.alphaprintexpress.config.*;
 import com.zyumlik.springboot.alphaprintexpress.controller.PaperController;
 import com.zyumlik.springboot.alphaprintexpress.controller.PaperWriteErrorHandler;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperEditorController;
+import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperDeleteController;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperRestController;
 import com.zyumlik.springboot.alphaprintexpress.dto.PaperFields;
 import com.zyumlik.springboot.alphaprintexpress.model.Office;
@@ -75,7 +76,8 @@ class PaperWriteModesMySqlIT {
             includeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE,
                     classes = {PaperRepository.class, OfficeRepository.class, PaperLogsRepository.class}))
     @Import({SecurityConfig.class, PaperEditorActivation.class, PaperController.class, PaperRestController.class,
-            PaperEditorController.class, PaperWriteErrorHandler.class, PaperWriteService.class,
+            PaperEditorController.class, PaperDeleteController.class, PaperWriteErrorHandler.class,
+            PaperWriteService.class, PaperDeleteService.class,
             PaperEditorService.class, PaperOperationRepository.class, PaperLogsServiceImpl.class,
             PaperServiceImpl.class, OfficeServiceImpl.class})
     static class Config {
@@ -113,7 +115,7 @@ class PaperWriteModesMySqlIT {
 
     @BeforeAll
     static void startDatabase() throws Exception {
-        mysql = new PaperWriteMySqlFixture();
+        mysql = new PaperWriteMySqlFixture(Boolean.getBoolean("ape.paper.mysql.home-lab"));
         assertions = mysql.dataSource();
         jdbc = new JdbcTemplate(assertions);
         new ResourceDatabasePopulator(new ClassPathResource("mysql-it/papers-legacy.sql"),
@@ -231,6 +233,16 @@ class PaperWriteModesMySqlIT {
         if (mode.equals("paused")) {
             deletion.andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("PAPER_WRITES_PAUSED"));
             assertThat(snapshot()).isEqualTo(before);
+        } else if (mode.equals("protected")) {
+            deletion.andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("PAPER_LEGACY_WRITE_DISABLED"));
+            assertThat(snapshot()).isEqualTo(before);
+            mvc.perform(protectedDelete(UUID.randomUUID(), 0, 1)
+                    .with(as("ROLE_SUPER_ADMIN")).with(csrf()))
+                    .andExpect(status().isNoContent());
+            assertThat(count("papers")).isEqualTo(2);
+            assertThat(count("paper_logs")).isEqualTo(3);
+            assertThat(count("paper_write_requests")).isEqualTo(1);
         } else {
             deletion.andExpect(status().isFound());
             assertThat(count("papers")).isEqualTo(2);
@@ -307,7 +319,8 @@ class PaperWriteModesMySqlIT {
         }
         if (!mode.equals("protected")) {
             assertThatThrownBy(() -> context.getBean(PaperEditorService.class).update(1, UUID.randomUUID(),
-                    new PaperEditorService.Command(0, 1, 1, null))).isInstanceOf(PaperWriteModeException.class);
+                    new PaperEditorService.Command(0, 1, 1, null), "/api/papers-v2/1"))
+                    .isInstanceOf(PaperWriteModeException.class);
             var tx = new TransactionTemplate(context.getBean(JpaTransactionManager.class));
             assertThatThrownBy(() -> tx.execute(status -> writer.updateFromEditor(1, 0, 1, 1, null)))
                     .isInstanceOf(PaperWriteModeException.class);
@@ -405,18 +418,21 @@ class PaperWriteModesMySqlIT {
         UUID key = UUID.randomUUID();
         byte[] saved = mvc.perform(editorPut(key, 0).with(as("ROLE_ADMIN")).with(csrf())).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
-        mvc.perform(post("/deletePaper").param("paperID", "1").with(as("ROLE_SUPER_ADMIN")).with(csrf()))
-                .andExpect(status().isFound());
-        String deleted = snapshot();
+        UUID deleteKey = UUID.randomUUID();
+        mvc.perform(protectedDelete(deleteKey, 1, 1).with(as("ROLE_SUPER_ADMIN")).with(csrf()))
+                .andExpect(status().isNoContent());
+        String deleted = paperAndJournalSnapshot();
         mvc.perform(editorPut(key, 0).with(as("ROLE_ADMIN")).with(csrf())).andExpect(status().isOk())
                 .andExpect(content().bytes(saved));
         mvc.perform(editorPut(UUID.randomUUID(), 1).with(as("ROLE_ADMIN")).with(csrf())).andExpect(status().isNotFound());
-        mvc.perform(post("/deletePaper").param("paperID", "1").with(as("ROLE_SUPER_ADMIN")).with(csrf()))
+        mvc.perform(protectedDelete(deleteKey, 1, 1).with(as("ROLE_SUPER_ADMIN")).with(csrf()))
+                .andExpect(status().isNoContent());
+        mvc.perform(protectedDelete(UUID.randomUUID(), 1, 1).with(as("ROLE_SUPER_ADMIN")).with(csrf()))
                 .andExpect(status().isNotFound());
-        assertThat(snapshot()).isEqualTo(deleted);
+        assertThat(paperAndJournalSnapshot()).isEqualTo(deleted);
         assertThat(count("papers")).isZero();
         assertThat(count("paper_logs")).isEqualTo(2);
-        assertThat(count("paper_write_requests")).isEqualTo(1);
+        assertThat(count("paper_write_requests")).isEqualTo(3);
     }
 
     @ParameterizedTest
@@ -447,6 +463,14 @@ class PaperWriteModesMySqlIT {
                 .andExpect(jsonPath("$.officePaper.id").value(2)).andReturn().getResponse().getContentAsByteArray();
         int id = new ObjectMapper().readTree(body).get("id").asInt();
         mvc.perform(get("/api/papers/{id}", id)).andExpect(status().isOk()).andExpect(jsonPath("$.sheets").value(-1));
+        if (mode.equals("protected")) {
+            String afterCreation = snapshot();
+            mvc.perform(catalogueDelete(id).with(as("ROLE_SUPER_ADMIN")).with(csrf()))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("PAPER_LEGACY_WRITE_DISABLED"));
+            assertThat(snapshot()).isEqualTo(afterCreation);
+            return;
+        }
         mvc.perform(catalogueDelete(id).with(as("ROLE_SUPER_ADMIN")).with(csrf())).andExpect(status().isNoContent());
         mvc.perform(get("/api/papers/{id}", id)).andExpect(status().isNotFound());
         mvc.perform(catalogueDelete(id).with(as("ROLE_SUPER_ADMIN")).with(csrf())).andExpect(status().isNotFound());
@@ -516,6 +540,12 @@ class PaperWriteModesMySqlIT {
                 .content("{\"expectedVersion\":\"" + version + "\",\"delta\":-4,\"expectedOfficeId\":1}");
     }
 
+    private static MockHttpServletRequestBuilder protectedDelete(UUID key, long version, int officeId) {
+        return delete("/api/papers-v2/1").header("Idempotency-Key", key.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedVersion\":\"" + version + "\",\"expectedOfficeId\":" + officeId + "}");
+    }
+
     private static int stock() { return jdbc.queryForObject("select sheets from papers where id=1", Integer.class); }
     private static int count(String table) { return jdbc.queryForObject("select count(*) from " + table, Integer.class); }
     private static String snapshot() throws Exception {
@@ -523,6 +553,13 @@ class PaperWriteModesMySqlIT {
                 jdbc.queryForList("select * from papers order by id"),
                 jdbc.queryForList("select * from paper_logs order by id"),
                 jdbc.queryForList("select * from paper_write_requests order by actor_id, operation_key"),
+                jdbc.queryForList("select * from offices order by id")));
+    }
+
+    private static String paperAndJournalSnapshot() throws Exception {
+        return new ObjectMapper().findAndRegisterModules().writeValueAsString(List.of(
+                jdbc.queryForList("select * from papers order by id"),
+                jdbc.queryForList("select * from paper_logs order by id"),
                 jdbc.queryForList("select * from offices order by id")));
     }
 }

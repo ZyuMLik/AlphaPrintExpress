@@ -116,7 +116,9 @@ async ({phase}) => {
                 return response;
             };
             save.click();
-            await waitFor(() => !$('[data-editor-login]').hidden, 'Expired session did not offer login');
+            await waitFor(() => !$('[data-editor-login]').hidden || /Войдите снова/.test(message.textContent),
+                'Expired session did not offer login: status=' + status + ', authHidden=' + $('[data-editor-login]').hidden +
+                ', message=' + message.textContent);
             check(status === 403 && delta.value === '2' && captured.length === 1,
                 'Expired session or CSRF did not preserve the draft on 403');
             return ['Реальное завершение сессии: GET 401, PUT с прежним CSRF 403'];
@@ -248,49 +250,97 @@ async ({phase}) => {
             'Updated metadata did not preserve concurrent changes or was interpreted as markup');
         results.push('Реальный конфликт версии и сохранение черновика поверх актуальных полей');
 
-        for (const [status, code, expected] of [
-            [409, 'PAPER_OFFICE_CONFLICT', /другому филиалу/],
-            [409, 'PAPER_LOCK_CONFLICT', /заблокирована/],
-            [409, 'IDEMPOTENCY_KEY_REUSED', /Повтор заблокирован/],
-            [422, 'INSUFFICIENT_STOCK', /Недостаточно листов/],
-            [401, '', /Войдите снова/]
+        const draftKey = 'ape.papers-v2.drafts:' + dialog.dataset.api + ':' + dialog.dataset.actor;
+        const stored = () => JSON.parse(sessionStorage.getItem(draftKey))?.['21'];
+        const reply = (status, code, detail, properties = {}) => () =>
+            new Response(JSON.stringify({type: 'about:blank', status, code, detail, instance: updateUrl, ...properties}), {
+                status, headers: {'Content-Type': 'application/problem+json'}
+            });
+        const finalized = {receiptFinalized: true};
+        const currentVersion = (await read()).version;
+        const officeConflict = {field: 'expectedOfficeId', currentVersion, paperUrl: updateUrl};
+        const officeDetail = 'Филиал бумаги изменился. Проверьте актуальную позицию.';
+        const checkRetained = command => {
+            const pending = stored()?.pending;
+            check(pending?.key === command.key && pending.body === command.body && !pending.outcome,
+                'A refusal changed or released the persisted command');
+            check(save.disabled && delta.value === '1', 'A refusal allowed a new command or lost the delta');
+        };
+
+        for (const [status, code, detail, properties] of [
+            [409, 'PAPER_OFFICE_CONFLICT', officeDetail, officeConflict],
+            [422, 'NEGATIVE_STOCK', 'Недостаточно листов для списания', {field: 'delta'}]
         ]) {
             await open(21);
             enter(delta, '1');
             const oldCount = captured.length;
-            put = () => new Response(JSON.stringify({code, detail: 'Недостаточно листов'}), {
-                    status, headers: {'Content-Type': 'application/problem+json'}});
+            put = reply(status, code, detail, {...properties, ...finalized});
             save.click();
-            await waitFor(() => expected.test(message.textContent), 'Unexpected handling of ' + (code || status));
-            check(delta.value === '1' && captured.length === oldCount + 1, 'Draft lost or command retried automatically');
-            if (code === 'PAPER_LOCK_CONFLICT') {
-                check(!retry.hidden && save.disabled, 'Lock conflict did not retain exact retry');
-            }
-            if (code === 'IDEMPOTENCY_KEY_REUSED') {
-                check(retry.hidden && save.disabled, 'Conflicting key is still available for retry');
-            }
-            if (code !== 'PAPER_LOCK_CONFLICT' && status !== 401) {
-                enter(delta, '');
-            }
+            await waitFor(() => message.textContent.includes(detail) && !refresh.hidden && !refresh.disabled,
+                code + ' receipt did not offer a refresh');
+            check(delta.value === '1' && captured.length === oldCount + 1 && retry.hidden &&
+                !stored()?.pending && stored()?.rejection.key === captured.at(-1).key &&
+                stored().rejection.code === code, 'Finalized rejection did not release only its original command');
+            refresh.click();
+            await waitFor(() => !save.disabled, 'Refresh did not restore the rejected draft for editing');
+            enter(delta, '');
             await dismiss();
-            // Remove test-only failed operations before the next independent scenario.
-            sessionStorage.clear();
-            put = () => new Response(JSON.stringify({code: 'NOT_FOUND', detail: 'Проверка'}), {
-                status: 404, headers: {'Content-Type': 'application/problem+json'}});
-            if (status === 401) {
-                // Auth failures are checked independently by the driver on a fresh page.
-                break;
-            }
-            if (code === 'PAPER_LOCK_CONFLICT') {
-                $('.pv2-editor-recovery button').click();
-                await waitFor(() => !retry.hidden && !retry.disabled, 'Lock retry missing after reopening');
-                retry.click();
-                await waitFor(() => /Проверка/.test(message.textContent), 'Definitive rejection did not unlock retry');
-                enter(delta, '');
-                await dismiss();
-            }
         }
-        results.push('Сообщения о филиале, блокировке, повторном ключе, 422 и 401');
+        results.push('Подтверждённые 409 и 422 освобождают исходную команду и сохраняют черновик');
+
+        await open(21);
+        enter(delta, '1');
+        const oldCount = captured.length;
+        put = reply(409, 'PAPER_LOCK_CONFLICT', 'Сохранение заблокировано. Проверьте актуальные данные');
+        save.click();
+        await waitFor(() => /заблокирована/.test(message.textContent) && !retry.hidden && !retry.disabled,
+            'Lock conflict did not offer an explicit retry');
+        const pendingCommand = captured.at(-1);
+        check(captured.length === oldCount + 1, 'Lock conflict retried automatically');
+        checkRetained(pendingCommand);
+        await dismiss();
+        $('[data-recover-paper="21"]').click();
+        await waitFor(() => !retry.hidden && !retry.disabled, 'Pending command missing on reopen');
+        check(captured.length === oldCount + 1, 'Reopening the editor retried the command');
+
+        let expectedCount = oldCount + 1;
+        for (const [label, response, expectedMessage] of [
+            ['key reused', reply(409, 'IDEMPOTENCY_KEY_REUSED', 'Ключ уже использован для другой операции.',
+                {field: 'Idempotency-Key'}), /другую команду с этим ключом/],
+            ['ordinary HTTP 404', () => new Response(null, {status: 404}), /неизвестен/],
+            ['NOT_FOUND without receipt', reply(404, 'NOT_FOUND', 'Позиция бумаги не найдена'), /неизвестен/],
+            ['office conflict without receipt', reply(409, 'PAPER_OFFICE_CONFLICT', officeDetail, officeConflict), /неизвестен/],
+            ['incomplete office receipt', reply(409, 'PAPER_OFFICE_CONFLICT', officeDetail,
+                {...officeConflict, ...finalized, currentVersion: undefined}), /неизвестен/],
+            ['negative stock without receipt', reply(422, 'NEGATIVE_STOCK', 'Недостаточно листов для списания',
+                {field: 'delta'}), /неизвестен/]
+        ]) {
+            put = response;
+            retry.click();
+            await waitFor(() => expectedMessage.test(message.textContent) && !retry.hidden && !retry.disabled,
+                'Unexpected handling of ' + label);
+            check(captured.length === ++expectedCount && captured.at(-1).key === pendingCommand.key &&
+                captured.at(-1).body === pendingCommand.body && captured.at(-1).hasCsrf,
+                label + ' changed the replay payload or dispatched an extra request');
+            checkRetained(pendingCommand);
+            save.click();
+            check(captured.length === expectedCount, label + ' allowed another submission');
+        }
+        const missingDetail = 'Позиция бумаги не найдена';
+        put = reply(404, 'NOT_FOUND', missingDetail, finalized);
+        retry.click();
+        await waitFor(() => message.textContent.includes(missingDetail) && retry.hidden && !refresh.disabled,
+            'Finalized NOT_FOUND did not resolve the command');
+        check(captured.length === expectedCount + 1 && captured.at(-1).key === pendingCommand.key &&
+            captured.at(-1).body === pendingCommand.body && !stored()?.pending &&
+            stored()?.rejection.key === pendingCommand.key && stored().rejection.code === 'NOT_FOUND' &&
+            delta.value === '1', 'Finalized NOT_FOUND did not resolve the same command or lost the draft');
+        refresh.click();
+        await waitFor(() => !save.disabled, 'Refresh did not restore the rejected draft for editing');
+        enter(delta, '');
+        await dismiss();
+        results.push('Без окончательного receipt редактор сохраняет UUID и байты PUT. Только подтверждённый NOT_FOUND завершает восстановление');
+
         return results;
     } finally {
         window.fetch = realFetch;

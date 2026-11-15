@@ -76,13 +76,13 @@ class PaperEditorMvcTest {
         when(editor.get(1)).thenReturn(new PaperEditorSnapshot(new PaperWriteResult(1, "A-01", "Бумага",
                 300, 324, 487, 20, Instant.EPOCH, new PaperWriteResult.OfficeView(1, "Крылова")), "7"));
         byte[] result = "{\"paper\":{\"sheets\":16},\"version\":\"8\"}".getBytes(StandardCharsets.UTF_8);
-        when(editor.update(1, KEY, COMMAND)).thenReturn(new SavedResponse(200, "application/json", result));
+        when(editor.update(1, KEY, COMMAND, PATH)).thenReturn(new SavedResponse(200, "application/json", result));
         mvc.perform(get(PATH).with(as("ROLE_ADMIN"))).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.version").value("7")).andExpect(jsonPath("$.paper.sheets").value(20));
         mvc.perform(update(STOCK).with(as("ROLE_ADMIN")).with(csrf())).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store")).andExpect(content().bytes(result));
-        verify(editor).update(1, KEY, COMMAND);
+        verify(editor).update(1, KEY, COMMAND, PATH);
     }
 
     @Test
@@ -160,28 +160,35 @@ class PaperEditorMvcTest {
 
     @Test
     void distinguishesReusedKeyAndVersionConflict() throws Exception {
-        when(editor.update(1, KEY, COMMAND)).thenThrow(
-                new PaperEditorException(PaperEditorException.Code.PAPER_VERSION_CONFLICT,
-                        "Позиция обновлена", "expectedVersion", 9L),
-                new PaperEditorException(PaperEditorException.Code.IDEMPOTENCY_KEY_REUSED,
+        byte[] savedConflict = """
+                {"status":409,"code":"PAPER_VERSION_CONFLICT","field":"expectedVersion",
+                 "paperUrl":"/api/papers-v2/1","currentVersion":"9","receiptFinalized":true}
+                """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        when(editor.update(1, KEY, COMMAND, PATH))
+                .thenReturn(new SavedResponse(409, "application/problem+json", savedConflict))
+                .thenThrow(new PaperEditorException(PaperEditorException.Code.IDEMPOTENCY_KEY_REUSED,
                         "Ключ уже используется", "Idempotency-Key", null));
         mvc.perform(update(STOCK).with(as("ROLE_ADMIN")).with(csrf())).andExpect(status().isConflict())
+                .andExpect(content().bytes(savedConflict))
                 .andExpect(jsonPath("$.code").value("PAPER_VERSION_CONFLICT"))
                 .andExpect(jsonPath("$.paperUrl").value(PATH))
-                .andExpect(jsonPath("$.currentVersion").value("9"));
+                .andExpect(jsonPath("$.currentVersion").value("9"))
+                .andExpect(jsonPath("$.receiptFinalized").value(true));
         mvc.perform(update(STOCK).with(as("ROLE_ADMIN")).with(csrf())).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"))
-                .andExpect(jsonPath("$.currentVersion").doesNotExist());
+                .andExpect(jsonPath("$.currentVersion").doesNotExist())
+                .andExpect(jsonPath("$.receiptFinalized").doesNotExist());
     }
 
     @Test
     void domainFailureUsesTheProtectedRequestFieldNames() throws Exception {
-        when(editor.update(1, KEY, COMMAND)).thenThrow(
+        when(editor.update(1, KEY, COMMAND, PATH)).thenThrow(
                 new PaperWriteException(PaperWriteException.Reason.NEGATIVE_STOCK, "Недостаточно листов"));
         mvc.perform(update(STOCK).with(as("ROLE_ADMIN")).with(csrf()))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("NEGATIVE_STOCK"))
-                .andExpect(jsonPath("$.field").value("delta"));
+                .andExpect(jsonPath("$.field").value("delta"))
+                .andExpect(jsonPath("$.receiptFinalized").doesNotExist());
     }
 
     @Test

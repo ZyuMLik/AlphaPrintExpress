@@ -65,34 +65,61 @@ public class PaperWriteService {
 
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     @Transactional(propagation = Propagation.MANDATORY)
-    public JournaledEdit updateFromEditor(@Positive int id, long expectedVersion, int delta,
+    public EditorUpdate updateFromEditor(@Positive int id, long expectedVersion, int delta,
                                           Integer expectedOfficeId, @Valid PaperFields metadata) {
         policy.requireProtectedEdit();
-        Paper paper = lockedPaper(id);
+        Paper paper = papers.findByIdForUpdate(id).orElse(null);
+        if (paper == null) {
+            return new RejectedEdit(EditorRejection.NOT_FOUND, "Позиция бумаги не найдена", null);
+        }
         long version = paper.getVersion();
         if (expectedVersion > version || metadata != null && expectedVersion != version) {
-            throw new PaperEditorException(PaperEditorException.Code.PAPER_VERSION_CONFLICT,
-                    "Данные бумаги изменились. Загрузите актуальную позицию.", "expectedVersion", version);
+            return new RejectedEdit(EditorRejection.PAPER_VERSION_CONFLICT,
+                    "Данные бумаги изменились. Загрузите актуальную позицию.", version);
         }
         if (metadata == null && (paper.getOfficePaper() == null
                 || !Integer.valueOf(paper.getOfficePaper().getId()).equals(expectedOfficeId))) {
-            throw new PaperEditorException(PaperEditorException.Code.PAPER_OFFICE_CONFLICT,
-                    "Филиал бумаги изменился. Проверьте актуальную позицию.", "expectedOfficeId", version);
+            return new RejectedEdit(EditorRejection.PAPER_OFFICE_CONFLICT,
+                    "Филиал бумаги изменился. Проверьте актуальную позицию.", version);
         }
-        var update = updateLocked(paper, metadata, delta);
+        int sheets;
+        try {
+            sheets = applyDelta(paper.getSheets(), delta);
+        } catch (PaperWriteException error) {
+            // Resolve only the stock checks before the first mutation and inside the transaction proxy.
+            var reason = switch (error.reason()) {
+                case UNTRACKED_STOCK -> EditorRejection.UNTRACKED_STOCK;
+                case NEGATIVE_STOCK -> EditorRejection.NEGATIVE_STOCK;
+                case STOCK_OVERFLOW -> EditorRejection.STOCK_OVERFLOW;
+                default -> throw error;
+            };
+            return new RejectedEdit(reason, error.getMessage(), null);
+        }
+        Office office = null;
+        if (metadata != null) {
+            office = offices.findById(metadata.officeId()).orElse(null);
+            if (office == null) {
+                return new RejectedEdit(EditorRejection.UNKNOWN_OFFICE, "Филиал не найден", null);
+            }
+        }
+        var update = applyLockedUpdate(paper, metadata, sheets, office);
         return new JournaledEdit(new PaperEditorSnapshot(update.paper(), Long.toString(paper.getVersion())),
                 update.journalId());
     }
 
     private RecordedUpdate updateLocked(Paper paper, PaperFields metadata, int delta) {
         int sheets = applyDelta(paper.getSheets(), delta);
+        return applyLockedUpdate(paper, metadata, sheets, office(metadata.officeId()));
+    }
+
+    private RecordedUpdate applyLockedUpdate(Paper paper, PaperFields metadata, int sheets, Office office) {
         PaperWriteResult before = PaperWriteResult.from(paper);
         Instant now = Instant.now();
         if (metadata == null) {
             paper.setSheets(sheets);
             paper.setDateOfChanges(Date.from(now));
         } else {
-            applyFields(paper, metadata, sheets, office(metadata.officeId()), now);
+            applyFields(paper, metadata, sheets, office, now);
         }
         papers.flush();
         PaperWriteResult after = PaperWriteResult.from(paper);
@@ -175,7 +202,13 @@ public class PaperWriteService {
         return log.getId();
     }
 
-    public record JournaledEdit(PaperEditorSnapshot snapshot, long journalId) {}
+    public sealed interface EditorUpdate permits JournaledEdit, RejectedEdit {}
+    public record JournaledEdit(PaperEditorSnapshot snapshot, long journalId) implements EditorUpdate {}
+    public record RejectedEdit(EditorRejection reason, String detail, Long currentVersion) implements EditorUpdate {}
+    public enum EditorRejection {
+        NEGATIVE_STOCK, UNTRACKED_STOCK, STOCK_OVERFLOW, UNKNOWN_OFFICE,
+        PAPER_VERSION_CONFLICT, PAPER_OFFICE_CONFLICT, NOT_FOUND
+    }
     private record RecordedUpdate(PaperWriteResult paper, long journalId) {}
     record PaperWritten() {}
 }

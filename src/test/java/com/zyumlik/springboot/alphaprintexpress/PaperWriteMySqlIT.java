@@ -6,6 +6,7 @@ import com.zyumlik.springboot.alphaprintexpress.config.MyUserDetails;
 import com.zyumlik.springboot.alphaprintexpress.config.PaperEditorActivation;
 import com.zyumlik.springboot.alphaprintexpress.config.PaperWritePolicy;
 import com.zyumlik.springboot.alphaprintexpress.controller.PaperWriteErrorHandler;
+import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperDeleteController;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperEditorController;
 import com.zyumlik.springboot.alphaprintexpress.dto.PaperFields;
 import com.zyumlik.springboot.alphaprintexpress.dto.PaperWriteResult;
@@ -72,6 +73,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -79,7 +81,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class PaperWriteMySqlIT {
     private static final PaperFields ORIGINAL = new PaperFields("A-01", "Бумага", 300, 324, 487, 1);
@@ -125,6 +126,7 @@ class PaperWriteMySqlIT {
 
     /** Pauses one real request after all three writes, while its transaction is still open. */
     static class CoordinatedOperations extends PaperOperationRepository {
+        private final ThreadLocal<Runnable> beforeReserve = new ThreadLocal<>();
         private final ThreadLocal<Runnable> afterComplete = new ThreadLocal<>();
 
         CoordinatedOperations(JdbcTemplate jdbc) {
@@ -132,8 +134,36 @@ class PaperWriteMySqlIT {
         }
 
         @Override
+        public boolean reserve(int actor, UUID key, String kind, int format, byte[] hash) {
+            Runnable action = beforeReserve.get();
+            if (action != null) {
+                action.run();
+            }
+            return super.reserve(actor, key, kind, format, hash);
+        }
+
+        <T> T beforeReservation(Runnable action, Supplier<T> request) {
+            beforeReserve.set(action);
+            try {
+                return request.get();
+            } finally {
+                beforeReserve.remove();
+            }
+        }
+
+        @Override
         public void complete(int actor, UUID key, int paperId, long journalId, SavedResponse response) {
             super.complete(actor, key, paperId, journalId, response);
+            runAfterComplete();
+        }
+
+        @Override
+        public void completeRejected(int actor, UUID key, int paperId, SavedResponse response) {
+            super.completeRejected(actor, key, paperId, response);
+            runAfterComplete();
+        }
+
+        private void runAfterComplete() {
             Runnable action = afterComplete.get();
             if (action != null) {
                 action.run();
@@ -507,9 +537,11 @@ class PaperWriteMySqlIT {
         assertThat(operations()).isEqualTo(2);
     }
 
-    @Test
-    void lostResponseIsRecoveredAfterRestartingTheSpringContext() {
-        seed(20);
+    @ParameterizedTest
+    @CsvSource({"20,200,16,1", "2,422,2,0"})
+    void lostResponseIsRecoveredAfterRestartingTheSpringContext(int initial, int statusCode, int finalStock,
+                                                                 int journalCount) throws IOException {
+        seed(initial);
         UUID key = UUID.randomUUID();
         var droppedResponse = MockMvcBuilders.standaloneSetup(new PaperEditorController(editor))
                 .addFilters((request, response, chain) -> {
@@ -521,29 +553,283 @@ class PaperWriteMySqlIT {
                     .isInstanceOf(IOException.class).hasMessage("test connection closed after dispatch");
             return null;
         });
-        byte[] committed = jdbc.queryForObject("select response_body from paper_write_requests", byte[].class);
+        var committed = receipt(7, key);
         context.close();
         startContext();
 
-        var restarted = MockMvcBuilders.standaloneSetup(new PaperEditorController(editor)).build();
-        byte[] replay = admin(() -> {
-            try {
-                return restarted.perform(editorRequest(key)).andExpect(status().isOk())
-                        .andReturn().getResponse().getContentAsByteArray();
-            } catch (Exception failure) {
-                throw new AssertionError("Could not replay editor response after restarting the context", failure);
-            }
-        });
-        assertThat(replay).isEqualTo(committed);
-        assertThat(stock()).isEqualTo(16);
-        assertThat(journal()).containsExactly(log(20, 16));
+        var replay = editorCall(editorMvc(), editorRequest(key));
+        assertThat(replay.getResponse().getStatus()).isEqualTo(statusCode);
+        assertThat(replay.getResponse().getContentType()).isEqualTo(committed.get("response_type"));
+        assertThat(replay.getResponse().getContentAsByteArray()).isEqualTo((byte[]) committed.get("response_body"));
+        if (statusCode == 422) {
+            assertRejectedReceipt(committed, replay, "NEGATIVE_STOCK");
+        } else {
+            assertThat(journal()).containsExactly(log(20, 16));
+        }
+        assertThat(stock()).isEqualTo(finalStock);
+        assertThat(journal()).hasSize(journalCount);
         assertThat(operations()).isEqualTo(1);
     }
 
+    @ParameterizedTest
+    @CsvSource({"20,200,16,1", "2,422,2,0"})
+    void identicalConcurrentPutWaitsForTheOriginalReceipt(int initial, int statusCode, int finalStock,
+                                                           int journalCount) throws Exception {
+        seed(initial);
+        var before = paperState();
+        UUID key = UUID.randomUUID();
+        MockMvc mvc = editorMvc();
+        var workers = Executors.newFixedThreadPool(2);
+        var staged = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var firstConnection = new AtomicLong();
+        try {
+            var first = workers.submit(() -> context.getBean(CoordinatedOperations.class).duringCompletion(() -> {
+                firstConnection.set(connectionId());
+                staged.countDown();
+                await(release);
+            }, () -> editorCall(mvc, editorRequest(key))));
+            await(staged);
+            var second = workers.submit(() -> editorCall(mvc, editorRequest(key)));
+            awaitPrimaryWait("paper_write_requests", null, firstConnection.get(), 1);
+            assertUnchanged(before);
+            release.countDown();
+            var original = first.get(8, TimeUnit.SECONDS);
+            assertThat(original.getResponse().getStatus()).isEqualTo(statusCode);
+            assertSameResponse(original, second.get(8, TimeUnit.SECONDS));
+            if (statusCode == 422) {
+                assertRejectedReceipt(receipt(7, key), original, "NEGATIVE_STOCK");
+            }
+            assertThat(stock()).isEqualTo(finalStock);
+            assertThat(jdbc.queryForObject("select version from papers where id=1", Long.class)).isEqualTo(journalCount);
+            assertThat(journal()).hasSize(journalCount);
+            assertThat(operations()).isEqualTo(1);
+        } finally {
+            release.countDown();
+            workers.shutdownNow();
+            assertThat(workers.awaitTermination(12, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"20,200", "2,422"})
+    void differentPayloadAndDeleteCannotReusePutKey(int initial, int statusCode) throws Exception {
+        seed(initial);
+        UUID key = UUID.randomUUID();
+        MockMvc mvc = editorMvc();
+        var original = editorCall(mvc, editorRequest(key));
+        assertThat(original.getResponse().getStatus()).isEqualTo(statusCode);
+        var before = paperState();
+        var logs = journal();
+        assertKeyConflict(editorCall(mvc, stockRequest(key, 0, -1)));
+
+        var deleteMvc = MockMvcBuilders.standaloneSetup(new PaperDeleteController(deletes))
+                .setControllerAdvice(new PaperWriteErrorHandler()).build();
+        var crossKind = withAuthority(7, "ROLE_SUPER_ADMIN", () -> perform(deleteMvc,
+                MockMvcRequestBuilders.delete("/api/papers-v2/1").header("Idempotency-Key", key.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expectedVersion\":\"0\",\"expectedOfficeId\":1}")));
+        assertKeyConflict(crossKind);
+        assertSameResponse(original, editorCall(mvc, editorRequest(key)));
+        assertThat(operations()).isEqualTo(1);
+        assertThat(paperState()).isEqualTo(before);
+        assertThat(journal()).isEqualTo(logs);
+    }
+
+    private static void assertKeyConflict(MvcResult result) throws IOException {
+        assertThat(result.getResponse().getStatus()).isEqualTo(409);
+        var problem = mapper().readTree(result.getResponse().getContentAsByteArray());
+        assertThat(problem.path("code").asText()).isEqualTo("IDEMPOTENCY_KEY_REUSED");
+        assertThat(problem.has("receiptFinalized")).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"NOT_FOUND,404", "UNKNOWN_OFFICE,422", "STOCK_OVERFLOW,422"})
+    void remainingBusinessRejectionsAreFinalizedWithoutWrites(String code, int statusCode) throws IOException {
+        UUID key = UUID.randomUUID();
+        if (!code.equals("NOT_FOUND")) {
+            seed(Integer.MAX_VALUE);
+        }
+        var before = paperState();
+        MockMvc mvc = editorMvc();
+        Supplier<MockHttpServletRequestBuilder> request = switch (code) {
+            case "NOT_FOUND" -> () -> editorRequest(key);
+            case "STOCK_OVERFLOW" -> () -> stockRequest(key, 0, 1);
+            case "UNKNOWN_OFFICE" -> () -> put("/api/papers-v2/1").header("Idempotency-Key", key.toString())
+                    .contentType(MediaType.APPLICATION_JSON).content("""
+                            {"expectedVersion":"0","delta":0,"metadata":{"cell":"A-01","name":"Synthetic",
+                             "density":300,"width":324,"height":487,"officeId":3}}
+                            """);
+            default -> throw new AssertionError("Unexpected test code: " + code);
+        };
+        var original = editorCall(mvc, request.get());
+        assertThat(original.getResponse().getStatus()).isEqualTo(statusCode);
+        assertRejectedReceipt(receipt(7, key), original, code);
+        assertSameResponse(original, editorCall(mvc, request.get()));
+        assertThat(paperState()).isEqualTo(before);
+        assertThat(journal()).isEmpty();
+        assertThat(operations()).isEqualTo(1);
+    }
+
+    @Test
+    void connectionLossBeforeCommitRollsBackTheStagedWrites() throws Exception {
+        seed(20);
+        var before = paperState();
+        UUID key = UUID.randomUUID();
+        MockMvc mvc = editorMvc();
+        var staged = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var connection = new AtomicLong();
+        var worker = Executors.newSingleThreadExecutor();
+        try {
+            var interrupted = worker.submit(() -> context.getBean(CoordinatedOperations.class).duringCompletion(() -> {
+                connection.set(connectionId());
+                staged.countDown();
+                await(release);
+            }, () -> editorCall(mvc, editorRequest(key))));
+            await(staged);
+            assertUnchanged(before);
+            jdbc.execute("KILL CONNECTION " + connection.get());
+            release.countDown();
+            var failed = interrupted.get(8, TimeUnit.SECONDS);
+            assertThat(failed.getResponse().getStatus()).isEqualTo(503);
+            assertThat(mapper().readTree(failed.getResponse().getContentAsByteArray()).has("receiptFinalized")).isFalse();
+            assertUnchanged(before);
+            context.close();
+            startContext();
+            var retry = editorCall(editorMvc(), editorRequest(key));
+            assertCommitted(key, retry);
+            assertReplay(editorMvc(), key, retry);
+        } finally {
+            release.countDown();
+            worker.shutdownNow();
+            assertThat(worker.awaitTermination(12, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    @Test
+    void failingToSaveARejectionRollsBackItsReservation() throws Exception {
+        seed(2);
+        var before = paperState();
+        UUID key = UUID.randomUUID();
+        MockMvc mvc = editorMvc();
+        jdbc.execute("""
+                CREATE TRIGGER fail_rejected_receipt BEFORE UPDATE ON paper_write_requests
+                FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'forced rejection receipt failure'
+                """);
+        try {
+            var failed = editorCall(mvc, editorRequest(key));
+            assertSqlError(failed, 1644);
+            assertThat(failed.getResponse().getStatus()).isEqualTo(503);
+            assertThat(mapper().readTree(failed.getResponse().getContentAsByteArray()).has("receiptFinalized")).isFalse();
+            assertUnchanged(before);
+        } finally {
+            jdbc.execute("DROP TRIGGER fail_rejected_receipt");
+        }
+        var rejected = editorCall(mvc, editorRequest(key));
+        assertThat(rejected.getResponse().getStatus()).isEqualTo(422);
+        assertRejectedReceipt(receipt(7, key), rejected, "NEGATIVE_STOCK");
+        assertThat(paperState()).isEqualTo(before);
+        assertThat(journal()).isEmpty();
+    }
+
     private static MockHttpServletRequestBuilder editorRequest(UUID key) {
+        return stockRequest(key, 0, -4);
+    }
+
+    private static MockHttpServletRequestBuilder stockRequest(UUID key, long version, int delta) {
         return put("/api/papers-v2/1").header("Idempotency-Key", key.toString())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"expectedVersion\":\"0\",\"delta\":-4,\"expectedOfficeId\":1}");
+                .content("{\"expectedVersion\":\"%d\",\"delta\":%d,\"expectedOfficeId\":1}".formatted(version, delta));
+    }
+
+    @Test
+    void lateOriginalCannotApplyAfterItsReplayWasRejected() throws Exception {
+        seed(4);
+        UUID rejectedKey = UUID.randomUUID();
+        UUID correctedKey = UUID.randomUUID();
+        UUID replenishmentKey = UUID.randomUUID();
+        MockMvc mvc = editorMvc();
+        var workers = Executors.newSingleThreadExecutor();
+        var beforeReserve = new CountDownLatch(1);
+        var releaseOriginal = new CountDownLatch(1);
+        try {
+            var delayed = workers.submit(() -> context.getBean(CoordinatedOperations.class).beforeReservation(() -> {
+                beforeReserve.countDown();
+                await(releaseOriginal);
+            }, () -> editorCall(mvc, stockRequest(rejectedKey, 0, -8))));
+            await(beforeReserve);
+            var rejected = editorCall(mvc, stockRequest(rejectedKey, 0, -8));
+            assertThat(rejected.getResponse().getStatus()).isEqualTo(422);
+            assertThat(stock()).isEqualTo(4);
+            assertThat(jdbc.queryForObject("select version from papers where id=1", Long.class)).isZero();
+            assertThat(journal()).isEmpty();
+            var receiptBeforeRelease = receipt(7, rejectedKey);
+            if (!receiptBeforeRelease.isEmpty()) {
+                assertRejectedReceipt(receiptBeforeRelease, rejected, "NEGATIVE_STOCK");
+            }
+            var corrected = editorCall(mvc, stockRequest(correctedKey, 0, -2));
+            assertThat(corrected.getResponse().getStatus()).isEqualTo(200);
+            var replenishment = withAuthority(8, "ROLE_ADMIN",
+                    () -> editor.update(1, replenishmentKey, stockCommand(1, 10), "/api/papers-v2/1"));
+            assertThat(replenishment.status()).isEqualTo(200);
+            releaseOriginal.countDown();
+            var replay = delayed.get(8, TimeUnit.SECONDS);
+            assertThat(stock()).as("stock after delayed original (HTTP %s)", replay.getResponse().getStatus())
+                    .isEqualTo(12);
+            assertThat(jdbc.queryForObject("select version from papers where id=1", Long.class)).isEqualTo(2);
+            assertThat(journal()).containsExactly(log(4, 2), log(2, 12));
+            assertThat(operations()).isEqualTo(3);
+            assertSameResponse(rejected, replay);
+            assertRejectedReceipt(receiptBeforeRelease, rejected, "NEGATIVE_STOCK");
+            assertRejectedReceipt(receipt(7, rejectedKey), rejected, "NEGATIVE_STOCK");
+            assertThat(receipt(7, rejectedKey).get("completed_at")).isEqualTo(receiptBeforeRelease.get("completed_at"));
+            var correctedReceipt = receipt(7, correctedKey);
+            var replenishmentReceipt = receipt(8, replenishmentKey);
+            assertThat(receiptBeforeRelease).containsEntry("fingerprint",
+                    "C4985D0CAE12C46380F2E210892DC3D7083B4AB7CE3B211B1790F481253C2A66");
+            assertThat(correctedReceipt).containsEntry("response_status", 200)
+                    .containsEntry("response_type", corrected.getResponse().getContentType())
+                    .containsEntry("fingerprint", "839D5201F4074C42E5441406A314C86B27827DA17A8F397A0A8E1AE678ED128E");
+            assertThat((byte[]) correctedReceipt.get("response_body")).isEqualTo(corrected.getResponse().getContentAsByteArray());
+            assertThat(replenishmentReceipt).containsEntry("response_status", 200)
+                    .containsEntry("response_type", replenishment.contentType())
+                    .containsEntry("fingerprint", "1882005BAFF83C1DCED8EE8F6C22E0190694D3ECDF26E306C9B23335F47D6427");
+            assertThat((byte[]) replenishmentReceipt.get("response_body")).isEqualTo(replenishment.body());
+            System.out.println("Race A SQL: sheets=12 version=2 journal=2 receipts=3 K=422/null L=200 replenishment=200");
+        } finally {
+            releaseOriginal.countDown();
+            workers.shutdownNow();
+            assertThat(workers.awaitTermination(12, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    private static Map<String, Object> receipt(int actor, UUID key) {
+        return jdbc.queryForList("""
+                select paper_id, journal_id, response_status, response_type, response_body,
+                       completed_at, hex(request_hash) as fingerprint
+                from paper_write_requests where actor_id=? and operation_key=unhex(?)
+                """, actor, key.toString().replace("-", "")).stream().findFirst().orElseGet(Map::of);
+    }
+
+    private static void assertRejectedReceipt(Map<String, Object> receipt, MvcResult result, String code)
+            throws IOException {
+        var response = result.getResponse();
+        assertThat(receipt).containsEntry("paper_id", 1).containsEntry("journal_id", null)
+                .containsEntry("response_status", response.getStatus())
+                .containsEntry("response_type", MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        assertThat(receipt.get("completed_at")).isNotNull();
+        assertThat((String) receipt.get("fingerprint")).matches("[A-F0-9]{64}");
+        assertThat((byte[]) receipt.get("response_body")).isEqualTo(response.getContentAsByteArray());
+        var problem = mapper().readTree(response.getContentAsByteArray());
+        assertThat(problem.path("code").asText()).isEqualTo(code);
+        assertThat(problem.path("receiptFinalized").booleanValue()).isTrue();
+    }
+
+    private static void assertSameResponse(MvcResult original, MvcResult replay) {
+        assertThat(replay.getResponse().getStatus()).isEqualTo(original.getResponse().getStatus());
+        assertThat(replay.getResponse().getContentType()).isEqualTo(original.getResponse().getContentType());
+        assertThat(replay.getResponse().getContentAsByteArray()).isEqualTo(original.getResponse().getContentAsByteArray());
     }
 
     @Test
@@ -551,7 +837,7 @@ class PaperWriteMySqlIT {
         seed(20);
         UUID key = UUID.randomUUID();
         var first = edit(key, stockCommand(0, -4));
-        var second = withAuthority(8, "ROLE_ADMIN", () -> editor.update(1, key, stockCommand(0, -4)));
+        var second = withAuthority(8, "ROLE_ADMIN", () -> editor.update(1, key, stockCommand(0, -4), "/api/papers-v2/1"));
         assertThat(second.body()).isNotEqualTo(first.body());
         assertThat(stock()).isEqualTo(12);
         assertThat(jdbc.queryForList("select actor_id from paper_write_requests order by actor_id", Integer.class))
@@ -604,17 +890,17 @@ class PaperWriteMySqlIT {
     }
 
     @Test
-    void staleMetadataIsRejectedButIndependentStockCommandPreservesNewFields() {
+    void staleMetadataIsRejectedButIndependentStockCommandPreservesNewFields() throws IOException {
         seed(20);
         var metadata = new PaperFields("A-02", "Проверенное имя", 300, 324, 487, 1);
         edit(UUID.randomUUID(), new PaperEditorService.Command(0, 0, null, metadata));
-        assertThatThrownBy(() -> edit(UUID.randomUUID(), new PaperEditorService.Command(0, -2, null, ORIGINAL)))
-                .isInstanceOfSatisfying(PaperEditorException.class, error -> {
-                    assertThat(error.code()).isEqualTo(PaperEditorException.Code.PAPER_VERSION_CONFLICT);
-                    assertThat(error.currentVersion()).isEqualTo(1L);
-                });
+        var rejection = edit(UUID.randomUUID(), new PaperEditorService.Command(0, -2, null, ORIGINAL));
+        assertThat(rejection.status()).isEqualTo(409);
+        var problem = mapper().readTree(rejection.body());
+        assertThat(problem.path("code").asText()).isEqualTo("PAPER_VERSION_CONFLICT");
+        assertThat(problem.path("currentVersion").asText()).isEqualTo("1");
         assertThat(stock()).isEqualTo(20);
-        assertThat(operations()).isEqualTo(1);
+        assertThat(operations()).isEqualTo(2);
         edit(UUID.randomUUID(), stockCommand(0, -2));
         var current = admin(() -> editor.get(1));
         assertThat(current.version()).isEqualTo("2");
@@ -626,17 +912,17 @@ class PaperWriteMySqlIT {
 
     @Test
     @Tag("legacy")
-    void legacyUpdateBumpsVersionAndStockCommandRejectsAnOfficeMove() {
+    void legacyUpdateBumpsVersionAndStockCommandRejectsAnOfficeMove() throws IOException {
         seed(20);
         assertThat(admin(() -> writer.update(1, MOVED, -2)).sheets()).isEqualTo(18);
         context.close();
         startContext(); // No legacy/protected overlap: retain the committed row across the cutover.
         assertThat(admin(() -> editor.get(1)).version()).isEqualTo("1");
-        assertThatThrownBy(() -> edit(UUID.randomUUID(), stockCommand(0, -2)))
-                .isInstanceOfSatisfying(PaperEditorException.class, error ->
-                        assertThat(error.code()).isEqualTo(PaperEditorException.Code.PAPER_OFFICE_CONFLICT));
+        var rejection = edit(UUID.randomUUID(), stockCommand(0, -2));
+        assertThat(rejection.status()).isEqualTo(409);
+        assertThat(mapper().readTree(rejection.body()).path("code").asText()).isEqualTo("PAPER_OFFICE_CONFLICT");
         assertThat(stock()).isEqualTo(18);
-        assertThat(operations()).isZero();
+        assertThat(operations()).isEqualTo(1);
         assertThat(journal()).hasSize(1);
     }
 
@@ -676,13 +962,13 @@ class PaperWriteMySqlIT {
     }
 
     @Test
-    void protectedCommandPreservesUntrackedStockAndRejectsNonZeroDelta() {
+    void protectedCommandPreservesUntrackedStockAndRejectsNonZeroDelta() throws IOException {
         seed(-7);
-        assertThatThrownBy(() -> edit(UUID.randomUUID(), stockCommand(0, 1)))
-                .isInstanceOfSatisfying(PaperWriteException.class, error ->
-                        assertThat(error.reason()).isEqualTo(PaperWriteException.Reason.UNTRACKED_STOCK));
+        var rejection = edit(UUID.randomUUID(), stockCommand(0, 1));
+        assertThat(rejection.status()).isEqualTo(422);
+        assertThat(mapper().readTree(rejection.body()).path("code").asText()).isEqualTo("UNTRACKED_STOCK");
         assertThat(journal()).isEmpty();
-        assertThat(operations()).isZero();
+        assertThat(operations()).isEqualTo(1);
         edit(UUID.randomUUID(), new PaperEditorService.Command(0, 0, null, MOVED));
         assertThat(stock()).isEqualTo(-7);
         assertThat(journal()).hasSize(1);
@@ -878,13 +1164,15 @@ class PaperWriteMySqlIT {
     }
 
     private static MvcResult editorCall(MockMvc mvc, MockHttpServletRequestBuilder request) {
-        return admin(() -> {
-            try {
-                return mvc.perform(request).andReturn();
-            } catch (Exception error) {
-                throw new AssertionError("Editor HTTP dispatch failed", error);
-            }
-        });
+        return admin(() -> perform(mvc, request));
+    }
+
+    private static MvcResult perform(MockMvc mvc, MockHttpServletRequestBuilder request) {
+        try {
+            return mvc.perform(request).andReturn();
+        } catch (Exception error) {
+            throw new AssertionError("Paper HTTP dispatch failed", error);
+        }
     }
 
     private static long lockPaper(Connection connection) throws SQLException {
@@ -962,7 +1250,7 @@ class PaperWriteMySqlIT {
     }
 
     private static SavedResponse edit(UUID key, PaperEditorService.Command command) {
-        return admin(() -> editor.update(1, key, command));
+        return admin(() -> editor.update(1, key, command, "/api/papers-v2/1"));
     }
 
     private static SavedResponse delete(UUID key, long version, int officeId) {

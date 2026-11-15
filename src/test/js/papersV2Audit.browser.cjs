@@ -15,6 +15,30 @@ const editor = '#paperEditor';
 const deletion = '#paperDelete';
 const results = [];
 
+async function blockStorageWrites(page, prefix) {
+    await page.evaluate(prefix => {
+        const setItem = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+            if (key.startsWith(prefix)) throw new DOMException('Storage unavailable', 'QuotaExceededError');
+            return setItem.call(this, key, value);
+        };
+    }, prefix);
+}
+
+async function duplicateSubmission(page, dialog, retrySelector) {
+    await page.locator(dialog).evaluate((element, retrySelector) => {
+        element.querySelector('form').dispatchEvent(new Event('submit', {cancelable: true}));
+        element.querySelector(retrySelector).click();
+    }, retrySelector);
+}
+
+function doubleClickSubmit(button) {
+    return button.evaluate(element => {
+        element.click();
+        element.click();
+    });
+}
+
 async function login(page, name) {
     await page.goto(base + '/login');
     await page.locator('[name=username]').fill(name);
@@ -132,12 +156,23 @@ async function run(browser) {
     await expect(page.locator('[data-editor-login]')).toBeVisible();
     await recoverLogin(page, '[data-editor-login]', '[data-editor-reload]', 'paper-lab');
     await page.locator('[data-recover-paper="21"]').click();
-    await assertBlocked(2);
-    await expect(page.locator('[data-editor-retry]')).toBeHidden();
+    const officeRetry = page.locator('[data-editor-retry]');
+    await expect(officeRetry).toBeEnabled();
+    await expect(submit).toBeDisabled();
+    await expect(review).toBeHidden();
+    assert.equal(puts.length, 2);
+    const officeConflict = await response(page, 'PUT', edit, () => officeRetry.click(), 409);
+    const officeProblem = await officeConflict.json();
+    assert.equal(officeProblem.code, 'PAPER_OFFICE_CONFLICT');
+    assert.equal(officeProblem.receiptFinalized, true);
+    await page.locator('[data-editor-refresh]').click();
+    await assertBlocked(3);
+    await expect(officeRetry).toBeHidden();
     assert.equal((await readPaper(concurrent)).paper.sheets, 24);
     await review.click();
     await response(page, 'PUT', edit, () => submit.click(), 200);
-    assert.equal(puts[2].expectedOfficeId, 2);
+    assert.deepEqual(puts[2], puts[1]);
+    assert.equal(puts[3].expectedOfficeId, 2);
     assert.equal((await readPaper(concurrent)).paper.sheets, 27);
     results.push('Office change after real logout and 403 requires review after reauthentication');
 
@@ -163,12 +198,17 @@ async function run(browser) {
     await expect(page.locator(deletion + ' button[type=submit]')).toBeEnabled();
     let committed;
     await page.route('**' + remove, async route => {
+        await duplicateSubmission(page, deletion, '[data-delete-retry]');
         committed = (await route.fetch({maxRedirects: 0, maxRetries: 0})).status();
+        await blockStorageWrites(page, 'ape.papers-v2.delete:');
         await route.abort('failed');
     }, {times: 1});
-    await page.locator(deletion + ' button[type=submit]').click();
+    await doubleClickSubmit(page.locator(deletion + ' button[type=submit]'));
     await expect(page.locator(deletion + ' [data-operation-message]')).toContainText('сохранена');
     assert.equal(committed, 204);
+    assert.equal(requests.length, 1);
+    await duplicateSubmission(page, deletion, '[data-delete-retry]');
+    await expect(page.locator(deletion + ' [data-operation-message]')).toContainText('Запрос не отправлен');
     assert.equal(requests.length, 1);
     assert.equal((await page.request.get(base + remove + '/delete-preview')).status(), 404);
     const afterDelete = await journal();
@@ -181,6 +221,7 @@ async function run(browser) {
     await logout(context);
     await response(page, 'DELETE', remove, () => page.locator('[data-delete-retry]').click(), 403);
     await expect(page.locator(deletion + ' [data-request-actions] a')).toBeVisible();
+    await expect(page.locator(deletion + ' button[type=submit]')).toBeDisabled();
     await recoverLogin(page, deletion + ' [data-request-actions] a', deletion + ' [data-request-actions] button', 'paper-lab-both');
     await expect(page.locator('#paperDeleteRecovery button')).toHaveCount(0);
     assert.equal(requests.length, 2);
@@ -190,13 +231,25 @@ async function run(browser) {
     assert.equal(requests.length, 2);
     assert.equal(previews, 2);
     await page.screenshot({path: path.join(out, 'delete-recovery.png')});
+    await page.route('**' + remove, async route => {
+        await duplicateSubmission(page, deletion, '[data-delete-retry]');
+        const saved = await route.fetch({maxRedirects: 0, maxRetries: 0});
+        await blockStorageWrites(page, 'ape.papers-v2.delete:');
+        await route.fulfill({response: saved});
+    }, {times: 1});
+    await response(page, 'DELETE', remove, () => page.locator('[data-delete-retry]').click(), 204);
+    await expect(page.locator(deletion + ' [data-operation-message]')).toContainText('не смог очистить');
+    assert.equal(requests.length, 3);
+    await page.reload();
+    await page.locator('#paperDeleteRecovery button').click();
+    assert.equal(requests.length, 3);
     await response(page, 'DELETE', remove, () => page.locator('[data-delete-retry]').click(), 204);
     await expect(page.locator(deletion)).toBeHidden();
     await expect(page.locator('#paperDeleteRecovery button')).toHaveCount(0);
     assert.ok(requests[0].key);
-    assert.deepEqual(requests, [requests[0], requests[0], requests[0]]);
+    assert.deepEqual(requests, Array(4).fill(requests[0]));
     assert.deepEqual(await journal(), afterDelete);
-    results.push('Committed DELETE with lost reply and 404 preview resolves only on explicit same-account replay with identical bytes');
+    results.push('DELETE: duplicate submits, storage failure after dispatch, failed cleanup and 403 preserve one original command and one journal entry');
 
     await page.locator('tr[data-paper-id="12"] [data-paper-menu-toggle]').click();
     await page.locator('tr[data-paper-id="12"] [data-paper-delete]').click();
@@ -206,20 +259,15 @@ async function run(browser) {
     page.on('request', request => {
         if (request.method() === 'DELETE' && new URL(request.url()).pathname === '/api/papers-v2/12') blockedDeletes++;
     });
-    await page.evaluate(() => {
-        const setItem = Storage.prototype.setItem;
-        Storage.prototype.setItem = function (key, value) {
-            if (key.startsWith('ape.papers-v2.delete:')) throw new DOMException('Storage unavailable', 'QuotaExceededError');
-            return setItem.call(this, key, value);
-        };
-    });
+    await blockStorageWrites(page, 'ape.papers-v2.delete:');
     await deleteSubmit.click();
     await expect(page.locator(deletion + ' [data-operation-message]')).toContainText('Запрос не отправлен');
-    await page.locator('[data-delete-retry]').click();
+    await expect(page.locator('[data-delete-retry]')).toBeHidden();
+    await deleteSubmit.click();
     await expect(page.locator(deletion + ' [data-operation-message]')).toContainText('Запрос не отправлен');
     assert.equal(blockedDeletes, 0);
     assert.deepEqual(await journal(), afterDelete);
-    results.push('DELETE and its manual retry are blocked when the recovery command cannot be persisted');
+    results.push('Two DELETE submissions are blocked when the recovery command cannot be persisted');
 
     await login(page, 'paper-lab');
     await page.goto(base + '/papers');
@@ -238,8 +286,8 @@ async function run(browser) {
     const waitForStoredStatus = status => expect.poll(async () => (await storedCommand())?.status).toBe(status);
     await page.locator('#paperDelta').fill('+4');
     await logout(context);
-    await response(page, 'PUT', edit, () => submit.click(), 403);
-    await waitForStoredStatus('refused');
+    await response(page, 'PUT', edit, () => doubleClickSubmit(submit), 403);
+    await waitForStoredStatus('unknown');
     const original = records[0];
     await recoverLogin(page, '[data-editor-login]', '[data-editor-reload]', 'paper-lab');
     await page.locator('[data-recover-paper="21"]').click();
@@ -250,9 +298,11 @@ async function run(browser) {
     let savedStatus;
     let savedBody;
     await page.route('**' + edit, async route => {
+        await duplicateSubmission(page, editor, '[data-editor-retry]');
         const saved = await route.fetch({maxRedirects: 0, maxRetries: 0});
         savedStatus = saved.status();
         savedBody = await saved.text();
+        await blockStorageWrites(page, 'ape.papers-v2.drafts:');
         await route.abort('failed');
     }, {times: 1});
     await retry.click();
@@ -260,6 +310,9 @@ async function run(browser) {
     assert.equal(savedStatus, 200);
     assert.deepEqual(records, [original, original]);
     await waitForStoredStatus('unknown');
+    await duplicateSubmission(page, editor, '[data-editor-retry]');
+    await expect(page.locator('#paperEditorMessage')).toContainText('Запрос не отправлен');
+    assert.equal(records.length, 2);
     const applied = await readPaper(page);
     assert.equal(applied.paper.sheets, initial.paper.sheets + 4);
     assert.equal(BigInt(applied.version), BigInt(initial.version) + 1n);
@@ -278,19 +331,135 @@ async function run(browser) {
     await page.locator(editor + ' form').evaluate(form => form.dispatchEvent(new Event('submit', {cancelable: true})));
     assert.equal(records.length, 2);
     await page.screenshot({path: path.join(out, 'put-replay-after-move.png')});
+    await page.route('**' + edit, async route => {
+        await duplicateSubmission(page, editor, '[data-editor-retry]');
+        const saved = await route.fetch({maxRedirects: 0, maxRetries: 0});
+        await blockStorageWrites(page, 'ape.papers-v2.drafts:');
+        await route.fulfill({response: saved});
+    }, {times: 1});
+    const unclean = await response(page, 'PUT', edit, () => retry.click(), 200);
+    assert.equal(await unclean.text(), savedBody);
+    await expect(page.locator('#paperEditorMessage')).toContainText('не смог очистить');
+    assert.equal(records.length, 3);
+    await page.reload();
+    await page.locator('[data-recover-paper="21"]').click();
+    await expect(retry).toBeEnabled();
+    assert.equal(records.length, 3);
     const replay = await response(page, 'PUT', edit, () => retry.click(), 200);
     assert.equal(await replay.text(), savedBody);
     await expect(page.locator(editor)).toBeHidden();
     assert.equal(await storedCommand(), undefined);
-    assert.deepEqual(records, [original, original, original]);
+    assert.deepEqual(records, Array(4).fill(original));
     const final = await readPaper(page);
     assert.equal(final.paper.sheets, initial.paper.sheets + 4);
     assert.equal(final.paper.officePaper.id, 1);
     assert.equal(BigInt(final.version), BigInt(initial.version) + 2n);
     assert.equal((await journal()).length, journalAfterStock.length + 1);
     fs.writeFileSync(path.join(out, 'put-replay-key.txt'), original.key);
-    results.push('403, reauthentication, committed lost PUT and office move preserve one original UUID; replay returns identical bytes');
+    results.push('PUT: 403, lost committed reply, office change and failed cleanup preserve one UUID and return identical response bytes');
+
+    const journalBeforeRejection = await journal();
+    const attemptsBeforeRejection = records.length;
+    await openEditor(page);
+    await page.locator('#paperDelta').fill('-25');
+    const finish = page.locator('[data-editor-finish-recovery]');
+    await concurrent.goto(base + '/papers');
+    await updatePaper(concurrent, {expectedVersion: final.version, delta: -10, expectedOfficeId: 1});
+    const reduced = await readPaper(page);
+    assert.equal(reduced.paper.sheets, 21);
+
+    await page.route('**' + edit, async route => {
+        const rejected = await route.fetch({maxRedirects: 0, maxRetries: 0});
+        await blockStorageWrites(page, 'ape.papers-v2.drafts:');
+        await route.fulfill({response: rejected});
+    }, {times: 1});
+    const refused = await response(page, 'PUT', edit, () => submit.click(), 422);
+    const refusalBody = await refused.body();
+    assert.equal(refused.headers()['content-type'], 'application/problem+json');
+    assert.equal((await refused.json()).code, 'NEGATIVE_STOCK');
+    assert.equal((await refused.json()).receiptFinalized, true);
+    await expect(finish).toBeVisible();
+    await expect(retry).toBeHidden();
+    await finish.click();
+    await expect(page.locator('#paperEditorMessage')).toContainText('не смог очистить');
+    await expect(submit).toBeDisabled();
+    assert.equal(records.length, attemptsBeforeRejection + 1);
+    const originalRefusal = records.at(-1);
+    assert.equal((await storedCommand()).key, originalRefusal.key);
+
+    await page.reload();
+    await page.locator('[data-recover-paper="21"]').click();
+    await expect(retry).toBeEnabled();
+    assert.equal(records.length, attemptsBeforeRejection + 1);
+    const refusedAgain = await response(page, 'PUT', edit, () => retry.click(), 422);
+    assert.equal(refusedAgain.headers()['content-type'], refused.headers()['content-type']);
+    assert.deepEqual(await refusedAgain.body(), refusalBody);
+    await expect(retry).toBeHidden();
+    assert.deepEqual(records.at(-1), originalRefusal);
+    assert.equal(await storedCommand(), undefined);
+    assert.deepEqual(await readPaper(page), reduced);
+    assert.equal((await journal()).length, journalBeforeRejection.length + 1);
+
+    await page.reload();
+    await page.locator('[data-recover-paper="21"]').click();
+    await expect(page.locator('#paperDelta')).toHaveValue('-25');
+    await expect(page.locator('#paperEditorMessage')).toContainText('Недостаточно листов');
+    assert.equal(records.length, attemptsBeforeRejection + 2);
+    await page.locator('#paperDelta').fill('-2');
+    await response(page, 'PUT', edit, () => submit.click(), 200);
+    await expect(page.locator(editor)).toBeHidden();
+    assert.equal(records.length, attemptsBeforeRejection + 3);
+    const corrected = records.at(-1);
+    assert.notEqual(corrected.key, originalRefusal.key);
+    assert.equal(JSON.parse(corrected.body).delta, -2);
+    const correctedSnapshot = await readPaper(page);
+    assert.equal(correctedSnapshot.paper.sheets, 19);
+    assert.equal(BigInt(correctedSnapshot.version), BigInt(reduced.version) + 1n);
+    assert.equal((await journal()).length, journalBeforeRejection.length + 2);
+    fs.writeFileSync(path.join(out, 'negative-stock-keys.json'), JSON.stringify({
+        rejected: originalRefusal.key, corrected: corrected.key
+    }));
+    fs.writeFileSync(path.join(out, 'restart-replay.json'), JSON.stringify({
+        snapshot: correctedSnapshot, journalCount: (await journal()).length,
+        commands: [
+            {...original, status: 200, type: replay.headers()['content-type'],
+                bytes: (await replay.body()).toString('base64')},
+            {...originalRefusal, status: 422, type: refused.headers()['content-type'],
+                bytes: refusalBody.toString('base64')}
+        ]
+    }));
+    results.push('Real NEGATIVE_STOCK, failed local cleanup, identical 422 replay and reload allow a corrected delta with a new UUID');
     await context.close();
+}
+
+async function replayAfterRestart(browser) {
+    const {commands, snapshot, journalCount} = JSON.parse(fs.readFileSync(path.join(out, 'restart-replay.json'), 'utf8'));
+    const context = await browser.newContext({serviceWorkers: 'block'});
+    try {
+        await context.route('**/*', route => new URL(route.request().url()).origin === base ? route.continue() : route.abort());
+        const page = await context.newPage();
+        await login(page, 'paper-lab');
+        await page.goto(base + '/papers');
+        const csrf = await page.locator('meta[name=pv2-csrf]').first().getAttribute('content');
+        const csrfHeader = await page.locator('meta[name=pv2-csrf-header]').first().getAttribute('content');
+        for (const command of commands) {
+            const result = await page.request.put(base + edit, {
+                maxRedirects: 0,
+                headers: {[csrfHeader]: csrf, 'Idempotency-Key': command.key, 'Content-Type': 'application/json'},
+                data: command.body
+            });
+            assert.equal(result.status(), command.status);
+            assert.equal(result.headers()['content-type'], command.type);
+            assert.equal((await result.body()).toString('base64'), command.bytes);
+        }
+        assert.deepEqual(await readPaper(page), snapshot);
+        const journal = await page.request.get(base + '/api/paperLogs');
+        assert.equal(journal.status(), 200);
+        assert.equal((await journal.json()).length, journalCount);
+        results.push('Full JAR restart: original HTTP 200 and 422 receipts replay byte-for-byte without stock or journal changes');
+    } finally {
+        await context.close();
+    }
 }
 
 (async () => {
@@ -298,9 +467,11 @@ async function run(browser) {
         args: ['--no-proxy-server', '--disable-background-networking', '--disable-component-update']});
     console.log('Chromium ' + browser.version());
     try {
-        await run(browser);
+        if (process.argv.includes('--after-restart')) await replayAfterRestart(browser);
+        else await run(browser);
     } finally {
-        fs.writeFileSync(path.join(out, 'browser-results.json'), JSON.stringify(results, null, 2));
+        const report = process.argv.includes('--after-restart') ? 'restart-results.json' : 'browser-results.json';
+        fs.writeFileSync(path.join(out, report), JSON.stringify(results, null, 2));
         results.forEach(line => console.log('PASS ' + line));
         await browser.close();
     }
