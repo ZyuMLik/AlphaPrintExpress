@@ -1,7 +1,7 @@
 # P1-4G11-D.2 — Release / Rollback Checklist (draft)
 
-**Дата:** 2026-11-16  
-**Основа:** `feature/papers-redesign`, исходный коммит `6288ed2`  
+**Дата:** 2026-11-16
+**Основа:** `feature/papers-redesign`, исходный коммит `6288ed2`
 **Статус:** для планирования и локального аудита; **НЕ разрешение на deploy**. До отдельного решения владельца не менять VPS, ОС, MySQL и production APE.
 
 ## 1. Release decision record

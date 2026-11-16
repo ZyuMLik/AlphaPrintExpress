@@ -1,7 +1,7 @@
 # P1-4G11-D.3 — Independent Audit Questions for Astra
 
-**Дата:** 2026-11-16  
-**Основа:** B.1.1 (inspection), B.2 (Linux synthetic validation), C (synthetic MySQL 5.7 backup/restore/PITR), D.1/D.2 (драфты).  
+**Дата:** 2026-11-16
+**Основа:** B.1.1 (inspection), B.2 (Linux synthetic validation), C (synthetic MySQL 5.7 backup/restore/PITR), D.1/D.2 (драфты).
 **Роль Астры:** независимая проверка рисков, а не автоматическое одобрение production. На каждый вопрос требуется **PASS / FAIL / UNKNOWN**, конкретное доказательство, severity, ответственный и критерий исправления.
 
 ## P0 — без ответа production NO-GO
