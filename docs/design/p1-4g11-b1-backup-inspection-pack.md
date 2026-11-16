@@ -251,10 +251,9 @@ feature/papers-redesign, HEAD `6a13592`; `origin/feature/papers-redesign` сов
            -o -iname '*.age' -o -iname '*.xb' -o -iname '*.xbstream' \) \
         -print0 2>/dev/null |
         while IFS= read -r -d '' file; do inspect_backup_file "$file"; done
-      pipe_status_line="${PIPESTATUS[*]}"
-      set -- $pipe_status_line
-      find_rc=$1
-      scan_loop_rc=$2
+      pipe_status=("${PIPESTATUS[@]}")
+      find_rc=${pipe_status[0]}
+      scan_loop_rc=${pipe_status[1]}
       [ "$find_rc" -eq 0 ] || { diag find_failed; mark_partial; }
       [ "$scan_loop_rc" -eq 0 ] || { diag backup_scan_loop_failed; mark_partial; }
     }
@@ -282,10 +281,9 @@ feature/papers-redesign, HEAD `6a13592`; `origin/feature/papers-redesign` сов
         return
       }
       stream_dump | grep -Ei -- "$table_pattern" >/dev/null 2>/dev/null
-      pipe_status_line="${PIPESTATUS[*]}"
-      set -- $pipe_status_line
-      source_rc=$1
-      grep_rc=$2
+      pipe_status=("${PIPESTATUS[@]}")
+      source_rc=${pipe_status[0]}
+      grep_rc=${pipe_status[1]}
       if [ "$source_rc" -eq 0 ] && [ "$grep_rc" -eq 0 ]; then
         printf 'table=%s status=present\n' "$table_name"
       elif [ "$source_rc" -eq 0 ] && [ "$grep_rc" -eq 1 ]; then
@@ -307,9 +305,13 @@ feature/papers-redesign, HEAD `6a13592`; `origin/feature/papers-redesign` сов
         mark_partial
         return
       }
-      mysqlbinlog --verify-binlog-checksum -- "$BINLOG_FILE" >/dev/null 2>/dev/null
-      [ "$?" -eq 0 ] && printf '%s\n' binlog_checksum=valid ||
-        { diag binlog_checksum_failed; mark_failed; printf '%s\n' binlog_checksum=invalid; }
+      if mysqlbinlog --verify-binlog-checksum -- "$BINLOG_FILE" >/dev/null 2>/dev/null; then
+        printf '%s\n' binlog_checksum=valid
+      else
+        diag binlog_checksum_failed
+        mark_failed
+        printf '%s\n' binlog_checksum=invalid
+      fi
     }
 
     for root in "${AUDIT_ROOTS[@]}"; do scan_root "$root"; done
