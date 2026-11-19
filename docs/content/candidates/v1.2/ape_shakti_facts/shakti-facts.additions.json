@@ -1,0 +1,285 @@
+{
+  "schema_version": 1,
+  "additions": [
+    {
+      "id": "SHK-083",
+      "category": "Полиграфия",
+      "text": "Флексография печатает с гибких рельефных форм. Её часто используют для упаковки и этикеток.",
+      "source_url": "https://viv.nl/en/production/printing/flexographic-printing/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-084",
+      "category": "Полиграфия",
+      "text": "Во флексографии краску на форму подаёт анилоксовый вал с множеством выгравированных ячеек.",
+      "source_url": "https://data.epo.org/publication-server/rest/v1.2/patents/EP1292120NWA2/document.pdf",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-085",
+      "category": "Полиграфия",
+      "text": "В цифровой печати можно менять данные от экземпляра к экземпляру: например, имена или персональные номера.",
+      "source_url": "https://specialpapers.fedrigoni.com/nam/glossary/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-086",
+      "category": "Полиграфия",
+      "text": "Плотность бумаги в г/м² называют граммажем: это масса одного квадратного метра листа, а не его толщина.",
+      "source_url": "https://specialpapers.fedrigoni.com/nam/glossary/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-087",
+      "category": "Полиграфия",
+      "text": "Направление волокон бумаги влияет на качество биговки, сгибания и других послепечатных операций.",
+      "source_url": "https://specialpapers.fedrigoni.com/nam/glossary/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-088",
+      "category": "Полиграфия",
+      "text": "Перед сгибанием плотной бумаги часто делают биг — канавку по линии сгиба, чтобы уменьшить риск трещин.",
+      "source_url": "https://specialpapers.fedrigoni.com/nam/glossary/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-089",
+      "category": "Полиграфия",
+      "text": "В лазерном принтере тонер переносится электростатически, а затем закрепляется на бумаге нагревом и давлением.",
+      "source_url": "https://kaas.hpcloud.hp.com/pdf-public/pdf_380033_en-US-1.pdf",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-090",
+      "category": "Полиграфия",
+      "text": "В струйной печати краситель может быть растворён в чернилах, а пигмент состоит из мельчайших твёрдых частиц.",
+      "source_url": "https://www.hp.com/us-en/tech-takes/printers/glossary/inkjet-printers.html",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-091",
+      "category": "Мир животных",
+      "text": "Розовый цвет фламинго связан с каротиноидами из пищи: водорослей и мелких рачков.",
+      "source_url": "https://nationalzoo.si.edu/animals/news/why-are-flamingos-pink-and-other-flamingo-facts",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-092",
+      "category": "Мир животных",
+      "text": "Фламинго процеживают пищу из воды, опуская голову клювом вниз и прокачивая воду языком.",
+      "source_url": "https://nationalzoo.si.edu/animals/news/why-are-flamingos-pink-and-other-flamingo-facts",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-093",
+      "category": "Мир животных",
+      "text": "Гнездо фламинго похоже на небольшой грязевой вулкан. Оба родителя помогают высиживать яйцо.",
+      "source_url": "https://nationalzoo.si.edu/animals/news/why-are-flamingos-pink-and-other-flamingo-facts",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-094",
+      "category": "Мир животных",
+      "text": "«Рог» нарвала — это длинный зуб, который обычно вырастает из верхней челюсти самца.",
+      "source_url": "https://oceanexplorer.noaa.gov/ocean-fact/narwhal/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-095",
+      "category": "Мир животных",
+      "text": "У медуз нет мозга в привычном смысле: сигналы по телу передаёт сеть нервных клеток.",
+      "source_url": "https://ocean.si.edu/ocean-life/invertebrates/jellyfish-and-comb-jellies",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-096",
+      "category": "Мир животных",
+      "text": "У некоторых кубомедуз есть сложные глаза с хрусталиками, хотя привычного мозга у них нет.",
+      "source_url": "https://ocean.si.edu/ocean-life/invertebrates/jellyfish-and-comb-jellies",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-097",
+      "category": "Мир животных",
+      "text": "Скелет акулы состоит преимущественно из хряща, а не из костей.",
+      "source_url": "https://ocean.si.edu/ocean-life/sharks-rays/sharks",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-098",
+      "category": "Мир животных",
+      "text": "Акулы регулярно теряют зубы и отращивают новые: за жизнь у некоторых видов сменяются тысячи зубов.",
+      "source_url": "https://ocean.si.edu/ocean-life/sharks-rays/sharks",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-099",
+      "category": "Космос",
+      "text": "Ио, спутник Юпитера, — самое вулканически активное тело Солнечной системы: на нём сотни вулканов.",
+      "source_url": "https://science.nasa.gov/jupiter/jupiter-moons/io/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-100",
+      "category": "Космос",
+      "text": "С поверхности Энцелада, спутника Сатурна, в космос вырываются струи водяного пара и частиц льда.",
+      "source_url": "https://science.nasa.gov/saturn/moons/enceladus/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-101",
+      "category": "Космос",
+      "text": "Ледяные выбросы Энцелада подпитывают одно из колец Сатурна — разреженное кольцо E.",
+      "source_url": "https://science.nasa.gov/saturn/moons/enceladus/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-102",
+      "category": "Космос",
+      "text": "Тритон, крупнейший спутник Нептуна, движется по орбите в сторону, обратную вращению планеты.",
+      "source_url": "https://science.nasa.gov/neptune/moons/triton/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-103",
+      "category": "Космос",
+      "text": "Из-за долгого обращения Нептуна вокруг Солнца каждый сезон на этой планете длится более 40 земных лет.",
+      "source_url": "https://science.nasa.gov/neptune/neptune-facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-104",
+      "category": "Космос",
+      "text": "На Плутоне есть горы высотой до нескольких километров, сложенные из водяного льда.",
+      "source_url": "https://science.nasa.gov/dwarf-planets/pluto/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-105",
+      "category": "Космос",
+      "text": "Большинство известных астероидов обращается вокруг Солнца между орбитами Марса и Юпитера.",
+      "source_url": "https://science.nasa.gov/solar-system/asteroids/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-106",
+      "category": "Космос",
+      "text": "Луна обходит Землю примерно за 27,3 суток, но полный цикл её фаз длится около 29,5 суток.",
+      "source_url": "https://science.nasa.gov/moon/moon-phases/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-107",
+      "category": "Наука и природа",
+      "text": "Небо кажется голубым, потому что молекулы воздуха сильнее рассеивают коротковолновый свет.",
+      "source_url": "https://www.nesdis.noaa.gov/about/k-12-education/atmosphere/why-the-sky-blue",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-108",
+      "category": "Наука и природа",
+      "text": "На закате солнечный свет проходит более длинный путь в атмосфере, и красные оттенки становятся заметнее.",
+      "source_url": "https://www.noaa.gov/jetstream/clouds/color-of-clouds",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-109",
+      "category": "Наука и природа",
+      "text": "Полярное сияние возникает, когда энергичные частицы возбуждают атомы и молекулы верхней атмосферы.",
+      "source_url": "https://science.nasa.gov/sun/auroras/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-110",
+      "category": "Наука и природа",
+      "text": "Зелёный цвет полярного сияния обычно создают возбуждённые атомы кислорода на большой высоте.",
+      "source_url": "https://science.nasa.gov/sun/auroras/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-111",
+      "category": "Наука и природа",
+      "text": "Туман — это облако, которое образуется у самой поверхности земли.",
+      "source_url": "https://www.nesdis.noaa.gov/about/k-12-education/atmosphere/whats-the-difference-between-fog-and-clouds",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-112",
+      "category": "Наука и природа",
+      "text": "Некоторые куски пемзы плавают в воде: внутри этой вулканической породы много пузырьков газа.",
+      "source_url": "https://volcanoes.usgs.gov/vsc/glossary/pumice.html",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-113",
+      "category": "Наука и природа",
+      "text": "В горах вода кипит при более низкой температуре, потому что атмосферное давление с высотой падает.",
+      "source_url": "https://www.usgs.gov/water-science-school/science/facts-about-water",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-114",
+      "category": "Наука и природа",
+      "text": "Облака часто белые, потому что крошечные капли рассеивают солнечный свет разных цветов примерно одинаково.",
+      "source_url": "https://www.noaa.gov/jetstream/clouds/color-of-clouds",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-115",
+      "category": "История изобретений",
+      "text": "«Чёрный пенни» — первая британская почтовая марка: она стала действительной для оплаты почты 6 мая 1840 года.",
+      "source_url": "https://postalmuseum.si.edu/exhibition/the-queen%E2%80%99s-own-postal-reforms-that-transformed-the-mail/the-worlds-first-postage-stamps",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-116",
+      "category": "История изобретений",
+      "text": "На первой британской марке был портрет королевы Виктории. С одной печатной формы получали лист из 240 марок.",
+      "source_url": "https://postalmuseum.si.edu/exhibition/the-queen%E2%80%99s-own-postal-reforms-that-transformed-the-mail/the-worlds-first-postage-stamps",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-117",
+      "category": "История изобретений",
+      "text": "В 1837 году Роуленд Хилл предложил единую дешёвую почтовую ставку и предоплату пересылки писем.",
+      "source_url": "https://postalmuseum.si.edu/exhibition/the-queen%E2%80%99s-own/postal-reforms-that-transformed-the-mail",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-118",
+      "category": "История изобретений",
+      "text": "Честер Карлсон изобрёл ксерографию — основу многих копировальных аппаратов — в 1938 году.",
+      "source_url": "https://www.si.edu/object/nmah_1029106",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-119",
+      "category": "История изобретений",
+      "text": "Копировальный аппарат Xerox 914 вышел на рынок в 1959 году — спустя более 20 лет после первых опытов Карлсона.",
+      "source_url": "https://www.si.edu/object/nmah_1029106",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-120",
+      "category": "История изобретений",
+      "text": "В 1969 году сотрудник Xerox Гэри Старквезер изобрёл лазерный принтер.",
+      "source_url": "https://postalmuseum.si.edu/exhibition/america%E2%80%99s-mailing-industry-industry-segments-printing-and-printers/xerox",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-121",
+      "category": "История изобретений",
+      "text": "Пишущая машина Remington 1874 года печатала только заглавные буквы и уже имела раскладку QWERTY.",
+      "source_url": "https://americanhistory.si.edu/collections/object/nmah_850542",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-122",
+      "category": "История изобретений",
+      "text": "Первым товаром, пробитым по штрихкоду в американском супермаркете в 1974 году, стала жевательная резинка.",
+      "source_url": "https://americanhistory.si.edu/ne/collections/object/nmah_892778",
+      "reviewed_on": "2026-11-16"
+    }
+  ]
+}

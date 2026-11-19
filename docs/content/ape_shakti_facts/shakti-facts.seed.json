@@ -1,0 +1,288 @@
+{
+  "schema_version": 1,
+  "collection": "Факты от профессора Шакти",
+  "status": "draft",
+  "created_at": "2026-11-16",
+  "facts": [
+    {
+      "id": "SHK-001",
+      "category": "Полиграфия",
+      "text": "В офсетной литографии краска закрепляется на печатающих участках формы, а увлажнённые пробельные участки её отталкивают.",
+      "source_url": "https://postalmuseum.si.edu/exhibition/stamps-take-flight-creating-america%E2%80%99s-stamps/the-lure-of-lithography",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-002",
+      "category": "Полиграфия",
+      "text": "В офсете изображение сначала переходит с формы на резинотканевое полотно, а уже затем — на бумагу.",
+      "source_url": "https://postalmuseum.si.edu/exhibition/stamps-take-flight-creating-america%E2%80%99s-stamps/the-lure-of-lithography",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-003",
+      "category": "Полиграфия",
+      "text": "В многоцветной офсетной печати разные красочные слои наносят отдельно и точно совмещают.",
+      "source_url": "https://postalmuseum.si.edu/exhibition/stamps-take-flight-creating-america%E2%80%99s-stamps/the-lure-of-lithography",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-004",
+      "category": "Полиграфия",
+      "text": "UV-чернила отверждаются ультрафиолетовым светом: такой отпечаток можно обрабатывать сразу после печати.",
+      "source_url": "https://mimaki.com/news/product/entry-88955.html",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-005",
+      "category": "Полиграфия",
+      "text": "Белая UV-краска помогает печатать на прозрачных материалах и создавать многослойные изображения.",
+      "source_url": "https://mimaki.com/news/product/entry-88955.html",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-006",
+      "category": "Полиграфия",
+      "text": "Некоторые широкоформатные принтеры Mimaki умеют не только печатать UV-изображение, но и вырезать его по контуру.",
+      "source_url": "https://mimaki.com/product/inkjet/print-cut/ucjv300-series/1000/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-007",
+      "category": "Полиграфия",
+      "text": "При DTF-печати рисунок сначала печатают зеркально на специальной плёнке, а затем переносят на ткань.",
+      "source_url": "https://epson.com/dtg-dtf-printers-for-makers",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-008",
+      "category": "Полиграфия",
+      "text": "Для переноса DTF-изображения используют термоклеевой порошок и нагрев — без этого этапа перевод на ткань не получится.",
+      "source_url": "https://epson.com/dtg-dtf-printers-for-makers",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-042",
+      "category": "Мир животных",
+      "text": "У кошек есть «третье веко» — мигательная перепонка, которая защищает глаза, увлажняет их и помогает прищуриваться, когда они дремлют.",
+      "source_url": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feline-vision-problems-host-possible-causes",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-009",
+      "category": "Мир животных",
+      "text": "За сетчаткой кошачьего глаза расположен отражающий слой — тапетум. Он помогает лучше видеть при слабом освещении.",
+      "source_url": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feline-vision-problems-host-possible-causes",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-010",
+      "category": "Мир животных",
+      "text": "У вомбатов помёт имеет форму небольших кубиков. Такая необычная форма образуется в кишечнике.",
+      "source_url": "https://www.nationalgeographic.com/animals/article/wombat-poop-cube-why-is-it-square-shaped",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-011",
+      "category": "Мир животных",
+      "text": "У осьминога три сердца: два направляют кровь через жабры, а третье разносит её по телу.",
+      "source_url": "https://ocean.si.edu/ocean-life/invertebrates/octopuses-squids-and-relatives",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-012",
+      "category": "Мир животных",
+      "text": "Кровь осьминога голубая: кислород в ней переносит вещество с медью — гемоцианин.",
+      "source_url": "https://ocean.si.edu/ocean-life/invertebrates/octopuses-squids-and-relatives",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-013",
+      "category": "Мир животных",
+      "text": "У морских коньков потомство вынашивает самец: самка помещает икру в его выводковую сумку.",
+      "source_url": "https://oceanservice.noaa.gov/facts/seahorse.html",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-014",
+      "category": "Мир животных",
+      "text": "Морской конёк может цепляться закрученным хвостом за водоросли и другие опоры.",
+      "source_url": "https://www.aoml.noaa.gov/outreach/bubbles/C_seahorse_bubble.pdf",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-015",
+      "category": "Мир животных",
+      "text": "Осьминоги умеют решать головоломки и менять окраску, чтобы приспосабливаться к окружению.",
+      "source_url": "https://www.si.edu/object/8-mind-boggling-facts-about-octopus%3Ayt_qeP2uWZt3fg",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-016",
+      "category": "Космос",
+      "text": "Один оборот Венеры вокруг оси длится примерно 243 земных суток — дольше её года, который занимает около 225 суток.",
+      "source_url": "https://science.nasa.gov/venus/venus-facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-017",
+      "category": "Космос",
+      "text": "На Венере Солнце восходит на западе и заходит на востоке: планета вращается в обратную сторону относительно Земли.",
+      "source_url": "https://science.nasa.gov/venus/venus-facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-018",
+      "category": "Космос",
+      "text": "Год на Меркурии длится всего 88 земных суток — это самая быстрая планета Солнечной системы.",
+      "source_url": "https://science.nasa.gov/mercury/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-019",
+      "category": "Космос",
+      "text": "От одного полудня до следующего на Меркурии проходит около 176 земных суток.",
+      "source_url": "https://science.nasa.gov/mercury/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-020",
+      "category": "Космос",
+      "text": "На Марсе находится Олимп — крупнейший известный вулкан Солнечной системы.",
+      "source_url": "https://science.nasa.gov/mars/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-021",
+      "category": "Космос",
+      "text": "Средняя плотность Сатурна меньше плотности воды. Теоретически он мог бы плавать в гигантском водоёме.",
+      "source_url": "https://science.nasa.gov/saturn/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-022",
+      "category": "Космос",
+      "text": "На северном полюсе Сатурна наблюдается огромный шестиугольный атмосферный поток.",
+      "source_url": "https://science.nasa.gov/saturn/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-023",
+      "category": "Космос",
+      "text": "Уран вращается почти лёжа на боку: наклон его оси составляет примерно 98 градусов.",
+      "source_url": "https://science.nasa.gov/uranus/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-024",
+      "category": "Наука и природа",
+      "text": "Лёд плавает, потому что его плотность ниже плотности жидкой воды.",
+      "source_url": "https://www.usgs.gov/water-science-school/science/water-density",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-025",
+      "category": "Наука и природа",
+      "text": "При замерзании плотность обычной воды уменьшается примерно на 9 процентов.",
+      "source_url": "https://www.usgs.gov/water-science-school/science/water-density",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-026",
+      "category": "Наука и природа",
+      "text": "Приблизительно при +4 °C пресная вода имеет максимальную плотность.",
+      "source_url": "https://www.usgs.gov/water-science-school/science/water-density",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-027",
+      "category": "Наука и природа",
+      "text": "Морская вода обычно плотнее пресной из-за растворённых солей.",
+      "source_url": "https://www.usgs.gov/water-science-school/science/water-density",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-028",
+      "category": "Наука и природа",
+      "text": "Радуга появляется, когда солнечный свет преломляется и отражается внутри капель воды.",
+      "source_url": "https://www.nesdis.noaa.gov/about/k-12-education/optical-phenomena/what-causes-rainbow",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-029",
+      "category": "Наука и природа",
+      "text": "У второй радуги над основной цвета идут в обратном порядке: внутри капель свет отражается дважды.",
+      "source_url": "https://www.nesdis.noaa.gov/about/k-12-education/optical-phenomena/what-causes-rainbow",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-030",
+      "category": "Наука и природа",
+      "text": "Морские приливы вызваны в основном притяжением Луны, но Солнце тоже заметно влияет на них.",
+      "source_url": "https://www.usgs.gov/observatories/hvo/news/volcano-watch-tidal-lunacy",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-031",
+      "category": "Наука и природа",
+      "text": "Участки земной коры могут смещаться на миллиметры и сантиметры в год — это измеряют геодезическими приборами.",
+      "source_url": "https://earthquake.usgs.gov/research/eqproc/sliprates.php",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-032",
+      "category": "История изобретений",
+      "text": "Литографию изобрёл Алоиз Зенефельдер в 1796 году. Первые изображения переносили с каменной поверхности.",
+      "source_url": "https://americanhistory.si.edu/collections/object-groups/printing-presses/lithographic-presses",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-033",
+      "category": "История изобретений",
+      "text": "Известная Библия Гутенберга была напечатана в Майнце примерно в 1455 году.",
+      "source_url": "https://guides.loc.gov/gutenberg",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-034",
+      "category": "История изобретений",
+      "text": "По оценкам Библию Гутенберга напечатали тиражом около 180 экземпляров.",
+      "source_url": "https://www.loc.gov/exhibits/bibles/interactives/gutenberg/index.html",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-035",
+      "category": "История изобретений",
+      "text": "Примерно 145 экземпляров Библии Гутенберга были отпечатаны на бумаге, а остальные — на пергамене.",
+      "source_url": "https://www.loc.gov/exhibits/bibles/interactives/gutenberg/index.html",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-036",
+      "category": "История изобретений",
+      "text": "Подвижные металлические литеры применяли в Корее задолго до печати Библии Гутенберга.",
+      "source_url": "https://www.loc.gov/exhibits/bibles/interactives/gutenberg/index.html",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-037",
+      "category": "История изобретений",
+      "text": "К концу 1460-х европейские печатники научились совмещать наборный текст и гравюры на дереве на одной странице.",
+      "source_url": "https://www.loc.gov/loc/lcib/0503/heavenly.html",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-038",
+      "category": "История изобретений",
+      "text": "В начале XX века Айра Рубел разработал офсетную печать для бумаги с промежуточным резиновым валиком.",
+      "source_url": "https://americanhistory.si.edu/collections/object-groups/printing-presses/lithographic-presses",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-039",
+      "category": "История изобретений",
+      "text": "После Второй мировой войны появилась практичная фотонаборная машина Lumitype, созданная Луи Мойру и Рене Игонне.",
+      "source_url": "https://postalmuseum.si.edu/exhibition/america%E2%80%99s-mailing-industry-industry-segments/printing-and-printers",
+      "reviewed_on": "2026-11-16"
+    }
+  ]
+}
