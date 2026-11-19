@@ -522,6 +522,25 @@ class PaperWriteMySqlIT {
     }
 
     @Test
+    void stockPutReplaysIdenticalRequestAndRejectsChangedDelta() throws IOException {
+        seed(20);
+        UUID key = UUID.randomUUID();
+        MockMvc mvc = editorMvc();
+        var original = editorCall(mvc, editorRequest(key));
+        assertCommitted(key, original);
+        var committedPaper = paperState();
+
+        var replay = editorCall(mvc, editorRequest(key));
+        assertSameResponse(original, replay);
+        assertCommitted(key, replay);
+
+        assertKeyConflict(editorCall(mvc, stockRequest(key, 0, -5)));
+        assertThat(paperState()).isEqualTo(committedPaper);
+        assertThat(journal()).containsExactly(log(20, 16));
+        assertCommitted(key, original);
+    }
+
+    @Test
     void sequentialReplayReturnsTheOriginalBytesAfterAnIndependentChange() {
         seed(20);
         UUID key = UUID.randomUUID();
@@ -597,7 +616,10 @@ class PaperWriteMySqlIT {
             var original = first.get(8, TimeUnit.SECONDS);
             assertThat(original.getResponse().getStatus()).isEqualTo(statusCode);
             assertSameResponse(original, second.get(8, TimeUnit.SECONDS));
-            if (statusCode == 422) {
+            if (statusCode == 200) {
+                assertCommitted(key, original);
+                assertThat(journal()).containsExactly(log(20, 16));
+            } else {
                 assertRejectedReceipt(receipt(7, key), original, "NEGATIVE_STOCK");
             }
             assertThat(stock()).isEqualTo(finalStock);

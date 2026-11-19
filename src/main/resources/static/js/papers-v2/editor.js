@@ -633,6 +633,18 @@
             dialog.close();
         }
     });
+    dialog.querySelector('[data-editor-discard]').addEventListener('click', () => {
+        if (current.busy || current.draft.pending) {
+            tell('Сначала завершите или проверьте незавершённую операцию.', true);
+            return;
+        }
+        if (!remember(current, {delta: '', changes: {}})) {
+            tell('Не удалось удалить черновик. Данные сохранены для восстановления.', true);
+            return;
+        }
+        dialog.close();
+    });
+
     function dismissByEscape(event) {
         event.preventDefault();
         if (event.repeat) {

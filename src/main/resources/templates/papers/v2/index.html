@@ -6,6 +6,8 @@
   <title>APE · Бумага</title>
   <link rel="icon" th:href="@{/favicon/favicon-32x32.png}" type="image/png" sizes="32x32">
   <link rel="stylesheet" th:href="@{/css/papers-v2.css}">
+  <link rel="stylesheet" th:href="@{/css/seasonal-winter.css}">
+  <script th:src="@{/js/papers-v2/seasonal-winter.js}" defer></script>
   <script th:if="${paperCatalogueSyncInterval != null or paperCatalogueActions == true or paperEditorEnabled == true}"
           th:src="@{/js/request-feedback.js}" th:attr="data-login-url=@{/login}" defer></script>
   <script th:if="${paperCatalogueSyncInterval != null}" th:src="@{/js/papers-v2/catalogue-sync.js}" defer></script>

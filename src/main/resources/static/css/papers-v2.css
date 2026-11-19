@@ -617,7 +617,7 @@ body.papers-v2::after {
   box-shadow: var(--dialog-shadow);
 }
 
-:where(body.papers-v2) .pv2-operation::backdrop { background: var(--backdrop); }
+:where(body.papers-v2) .pv2-operation::backdrop { background: rgba(10, 29, 65, .75); }
 :where(body.papers-v2) .pv2-operation-remove { width: min(26.5rem, calc(100% - 1.5rem)); }
 :where(body.papers-v2) .pv2-operation-journal { width: min(63rem, calc(100% - 1.5rem)); }
 
@@ -871,7 +871,7 @@ body.papers-v2::after {
   box-shadow: var(--dialog-shadow);
 }
 
-:where(body.papers-v2) .pv2-modal::backdrop { background: var(--backdrop); }
+:where(body.papers-v2) .pv2-modal::backdrop { background: rgba(10, 29, 65, .75); }
 :where(body.papers-v2) .pv2-modal-content {
   display: flex;
   flex-direction: column;
@@ -1098,7 +1098,7 @@ body.papers-v2::after {
   color: var(--text);
 }
 
-:where(body.papers-v2) .pv2-editor::backdrop { background: rgba(10, 29, 65, .68); }
+:where(body.papers-v2) .pv2-editor::backdrop { background: rgba(10, 29, 65, .75); }
 
 :where(body.papers-v2) .pv2-editor:has(.pv2-editor-shakti:not([hidden])) {
   --shakti-peek-space: var(--shakti-remark-space);
@@ -1375,4 +1375,12 @@ body.papers-v2::after {
   :where(body.papers-v2) .pv2-editor-header,
   :where(body.papers-v2) .pv2-editor-body,
   :where(body.papers-v2) .pv2-editor-footer { padding-inline: .75rem; }
+}
+
+
+/* APE: compact layout on wide screens */
+@media (min-width: 1440px) {
+  :where(body.papers-v2) .pv2-app {
+    max-width: min(90vw, 1413px);
+  }
 }

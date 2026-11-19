@@ -48,7 +48,6 @@
                 <label>Высота, мм<input name="height" type="number" required min="1" max="2147483647" step="1"></label>
                 <label>Филиал
                   <select name="officeId" required>
-                    <option value="">Выберите филиал</option>
                     <option th:each="office : ${paperEditorOffices}" th:value="${office.id}" th:text="${office.office}"></option>
                   </select>
                 </label>
@@ -70,6 +69,7 @@
           <button type="button" class="pv2-editor-button" data-editor-continue
                   aria-describedby="paperEditorCloseWarning">Продолжить редактирование</button>
           <button type="button" class="pv2-editor-button" data-editor-close-draft>Закрыть с черновиком</button>
+          <button type="button" class="pv2-editor-button" data-editor-discard>Закрыть без сохранения</button>
         </div>
       </div>
       <footer class="pv2-editor-footer">

@@ -54,6 +54,7 @@
 
 <section class="pv2-fact" th:fragment="shaktiFact" aria-labelledby="factTitle">
   <img class="pv2-shakti-image" th:src="@{/img/papers-v2/shakti-professor.png}" width="1122" height="1402" alt="Профессор Шакти в очках и белом халате">
+  <span class="pv2-shakti-hat" aria-hidden="true"></span>
   <div class="pv2-factsbody">
     <div class="pv2-fact-copy">
       <h2 class="pv2-facts-title" id="factTitle"><span aria-hidden="true">🐾</span> Факт от Шакти</h2>
@@ -126,7 +127,7 @@
       <label for="cellSearch">Поиск по ячейке</label>
       <div class="pv2-field">
         <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg>
-        <input id="cellSearch" name="cell" type="search" inputmode="search" autocomplete="off" th:value="${cell}" placeholder="Например, A-01">
+        <input id="cellSearch" name="cell" type="search" inputmode="search" autocomplete="off" th:value="${cell}" placeholder="Например, A01">
         <button class="pv2-search-clear" type="button" data-clear-search="cell" hidden
                 aria-controls="cellSearch" aria-label="Очистить поиск по ячейке" th:if="${liveCatalogue == true}">
           <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
