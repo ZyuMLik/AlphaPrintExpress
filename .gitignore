@@ -52,3 +52,6 @@ application-*.private.properties
 
 # Local Spring Boot configuration
 /src/main/resources/application-local.properties
+# Python cache
+__pycache__/
+*.py[cod]
