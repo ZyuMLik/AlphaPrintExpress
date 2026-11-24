@@ -8,11 +8,12 @@ class Element extends EventTarget {
     append(...children) { this.children.push(...children); }
 }
 
-function setup(fetch, sharedStorage) {
+function setup(fetch, sharedStorage, sessionUrl) {
     let reloads = 0;
     const context = loadRequestFeedback({
-        document: {createElement: () => new Element()},
-        location: {reload: () => { reloads += 1; }},
+        document: {createElement: () => new Element(),
+            currentScript: {dataset: {loginUrl: '/ape/login', sessionUrl}}},
+        location: {origin: 'http://localhost', reload: () => { reloads += 1; }},
         sessionStorage: sharedStorage,
         fetch
     });
@@ -20,6 +21,44 @@ function setup(fetch, sharedStorage) {
 }
 
 const json = data => new Response(JSON.stringify(data), {headers: {'Content-Type': 'application/json'}});
+
+test('refreshes stale CSRF on demand and submits only when the caller explicitly retries', async () => {
+    const sent = [];
+    const stale = () => new Response(null, {status: 403, headers: {'X-APE-Request-Error': 'csrf'}});
+    const options = {method: 'PUT', body: '{"delta":2}',
+        headers: {'X-CSRF-TOKEN': 'fixture-old', 'Idempotency-Key': 'fixture-command'}};
+    const scope = {actor: '7', authority: 'paperAdmin'};
+    const calls = [
+        stale(), json({accountId: '7', paperAdmin: true, csrfHeader: 'X-CSRF-TOKEN', csrfToken: 'fixture-fresh'}),
+        json({saved: true})
+    ];
+    const client = setup(async (url, init) => {
+        sent.push([String(url), init]);
+        return calls.shift();
+    }, undefined, '/ape/api/session-context');
+    await assert.rejects(client.write('/ape/write', options, undefined, scope), {kind: 'refreshed-csrf'});
+    assert.deepEqual(sent.map(([, init]) => init.method ?? 'GET'), ['PUT', 'GET']);
+    assert.equal(sent[1][0], 'http://localhost/ape/api/session-context');
+    assert.equal(sent[1][1].cache, 'no-store');
+    await client.write('/ape/write', options, undefined, scope);
+    assert.equal(sent[2][1].body, options.body);
+    assert.equal(sent[2][1].headers['Idempotency-Key'], 'fixture-command');
+    assert.equal(sent[2][1].headers['X-APE-Expected-Account'], '7');
+    assert.equal(sent[2][1].headers['X-CSRF-TOKEN'], 'fixture-fresh');
+});
+
+test('separates lost login, account changes and lost permission after a CSRF rejection', async () => {
+    for (const [accountId, kind] of [[null, 'unauthorized'], ['8', 'account-changed'], ['7', 'forbidden']]) {
+        let calls = 0;
+        const client = setup(async () => ++calls === 1
+            ? new Response(null, {status: 403, headers: {'X-APE-Request-Error': 'csrf'}})
+            : json({accountId, paperAdmin: false, csrfHeader: 'X-CSRF-TOKEN', csrfToken: 'fixture-fresh'}),
+        undefined, '/ape/api/session-context');
+        await assert.rejects(client.write('/ape/write', {method: 'PUT'}, undefined,
+            {actor: '7', authority: 'paperAdmin'}), {kind});
+        assert.equal(calls, 2);
+    }
+});
 
 test('expired sessions and login redirects are distinct from ambiguous 403 and unexpected HTML', async () => {
     const redirected = (url) => Object.assign({url, redirected: true});

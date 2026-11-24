@@ -52,17 +52,32 @@
   </div>
 </header>
 
-<section class="pv2-fact" th:fragment="shaktiFact" aria-labelledby="factTitle">
+<section class="pv2-fact" th:fragment="shaktiFact" aria-labelledby="factTitle" data-fact-kind="loading"
+         th:attr="data-shakti-module=${shaktiFactsLab == true} ? @{/js/papers-v2/shakti-lab/rotation.mjs} : @{/js/papers-v2/shakti/rotation.mjs},
+                  data-shakti-ordinary=${shaktiFactsLab == true} ? @{/js/papers-v2/shakti-lab/ordinary.json} : @{/js/papers-v2/shakti/ordinary.v2.json},
+                  data-shakti-special=${shaktiFactsLab == true} ? @{/js/papers-v2/shakti-lab/special.json} : @{/js/papers-v2/shakti/special.v2.json}">
   <img class="pv2-shakti-image" th:src="@{/img/papers-v2/shakti-professor.png}" width="1122" height="1402" alt="Профессор Шакти в очках и белом халате">
   <span class="pv2-shakti-hat" aria-hidden="true"></span>
   <div class="pv2-factsbody">
-    <div class="pv2-fact-copy">
-      <h2 class="pv2-facts-title" id="factTitle"><span aria-hidden="true">🐾</span> Факт от Шакти</h2>
-      <p class="pv2-facts-text" id="factText">У кошек есть «третье веко» — мигательная перепонка, которая защищает глаза, увлажняет их и помогает прищуриваться, когда они дремлют.</p>
+    <div class="pv2-fact-copy" aria-live="polite" aria-atomic="true">
+      <h2 class="pv2-facts-title" id="factTitle"><span aria-hidden="true">🐾</span> <span data-fact-heading>Факт от Шакти</span></h2>
+      <p class="pv2-facts-text" id="factText"><span data-fact-loading>Профессор подбирает интересный факт…</span><span data-fact-fallback="SHK-042">Во внутреннем уголке кошачьего глаза есть третье веко — тонкая мигательная перепонка. Она защищает глаз от царапин и помогает сохранять его поверхность влажной.</span></p>
+      <figure class="pv2-fact-comment" data-fact-comment hidden>
+        <figcaption>Комментарий профессора Шакти</figcaption>
+        <blockquote data-fact-quote></blockquote>
+      </figure>
     </div>
     <div class="pv2-factfooter">
-      <span id="factIndex">Мир животных · № 042</span>
-      <button class="pv2-about" id="about" type="button" aria-haspopup="dialog">ⓘ Кто такая Шакти?</button>
+      <div class="pv2-fact-meta">
+        <span id="factIndex">Мир животных · № 042</span>
+        <a data-fact-source href="https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feline-vision-problems-host-possible-causes"
+           target="_blank" rel="noopener noreferrer">Источник</a>
+      </div>
+      <div class="pv2-fact-actions">
+        <button class="pv2-about" data-fact-next type="button" aria-disabled="true" hidden>Ещё факт</button>
+        <button class="pv2-about" id="about" type="button" aria-haspopup="dialog">ⓘ Кто такая Шакти?</button>
+      </div>
+      <p class="pv2-fact-status" role="status" data-fact-status></p>
     </div>
   </div>
   <span class="pv2-watermark" aria-hidden="true">🐾</span>
@@ -96,13 +111,13 @@
 
 <th:block th:fragment="filters">
   <nav class="pv2-tabs" aria-label="Филиал">
-    <a class="pv2-tab" th:href="${liveCatalogue} ? @{${krilovaLink}} : @{/papersKrilova}" th:attr="aria-current=${activeOfficeId == 1 ? 'page' : null}">
+    <a class="pv2-tab" data-office-target="1" th:href="${liveCatalogue} ? @{${krilovaLink}} : @{/papersKrilova}" th:attr="aria-current=${activeOfficeId == 1 ? 'page' : null}">
       <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> <span>Крылова</span>
     </a>
-    <a class="pv2-tab" th:href="${liveCatalogue} ? @{${marksaLink}} : @{/papersMarksa}" th:attr="aria-current=${activeOfficeId == 2 ? 'page' : null}">
+    <a class="pv2-tab" data-office-target="2" th:href="${liveCatalogue} ? @{${marksaLink}} : @{/papersMarksa}" th:attr="aria-current=${activeOfficeId == 2 ? 'page' : null}">
       <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> <span>Маркса</span>
     </a>
-    <a class="pv2-tab" th:href="${liveCatalogue} ? @{${allPapersLink}} : @{/papers}" th:attr="aria-current=${activeOfficeId == null ? 'page' : null}">
+    <a class="pv2-tab" data-office-target="all" th:href="${liveCatalogue} ? @{${allPapersLink}} : @{/papers}" th:attr="aria-current=${activeOfficeId == null ? 'page' : null}">
       <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7 12 2Z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg> <span>Вся бумага</span>
     </a>
   </nav>
@@ -180,7 +195,7 @@
   </template>
   <p class="pv2-scroll-hint" id="scrollHint" hidden>Прокрутите таблицу вправо, чтобы увидеть остальные столбцы.</p>
   <div class="pv2-table-scroll" id="stockScroll" role="region" aria-label="Склад бумаги"
-       th:attr="data-office-id=${activeOfficeId}">
+       th:attr="data-office-id=${activeOfficeId},data-paper-url=${paperCatalogueActions == true} ? @{/api/papers} : null">
     <table class="pv2-tbl">
       <thead>
         <tr>
@@ -194,6 +209,7 @@
       </thead>
       <tbody id="stock">
         <tr th:each="paper : ${liveCatalogue == true ? catalogue : allPapers}"
+            th:id="|paper-row-${paper.id}|"
             th:hidden="${liveCatalogue == true and !matchingPaperIds.contains(paper.id)}"
             th:attr="data-paper-id=${paper.id},data-density=${paper.density},data-width=${paper.width},data-height=${paper.height},data-sheets=${paper.sheets},data-changed=${paper.dateOfChanges?.time}">
           <td><span class="pv2-pill" th:text="${paper.cell}"></span></td>

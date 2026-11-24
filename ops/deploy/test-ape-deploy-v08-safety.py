@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import sys
@@ -21,17 +22,21 @@ SPEC = importlib.util.spec_from_file_location('lab08', FILE)
 lab = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(lab)
 MANIFEST = b'Manifest-Version: 1.0\r\nImplementation-Version: 1.5.0\r\n\r\n'
+CANDIDATE_MANIFEST = MANIFEST.replace(b'1.5.0', b'1.5.1')
 CSS = 'BOOT-INF/classes/static/css/papers-v2.css'
 TEMPLATE = 'BOOT-INF/classes/templates/papers/v2/index.html'
 UUID = '12345678-1234-1234-1234-123456789abc'
 
 
-def fixture_jar(path, manifest=MANIFEST, extra=None, css=True):
+def fixture_jar(path, manifest=MANIFEST, extra=None, css=True, shakti=False):
     with zipfile.ZipFile(path, 'w') as jar:
         jar.writestr('META-INF/MANIFEST.MF', manifest)
         if css:
             jar.writestr(CSS, '.sample{}')
         jar.writestr(TEMPLATE, '<p>fixture</p>')
+        if shakti:
+            for name in ('shakti-card.mjs', 'shakti/rotation.mjs', 'shakti/ordinary.v2.json', 'shakti/special.v2.json'):
+                jar.writestr('BOOT-INF/classes/static/js/papers-v2/' + name, '')
         if extra:
             with warnings.catch_warnings():
                 warnings.simplefilter('ignore', UserWarning)
@@ -45,12 +50,12 @@ def response(stdout=b'', code=0):
 
 
 class ManifestChecks(unittest.TestCase):
-    def inspect(self, **kwargs):
+    def inspect(self, version='1.5.0', **kwargs):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'candidate.jar'
             sha = fixture_jar(path, **kwargs)
             with path.open('rb') as stream:
-                lab.verify_jar(stream, sha)
+                lab.verify_jar(stream, sha, version)
 
     def test_manifest_folds_case_and_continuations_in_main_section(self):
         self.inspect(manifest=b'Manifest-Version: 1.0\r\nimplementation-version: 1.\r\n'
@@ -92,6 +97,13 @@ class ManifestChecks(unittest.TestCase):
     def test_oversized_manifest_rejected(self):
         with self.assertRaisesRegex(lab.LabError, 'oversized'):
             self.inspect(manifest=MANIFEST + b'x' * (129 * 1024))
+
+    def test_candidate_requires_manifest_version_and_shakti_assets(self):
+        self.inspect('1.5.1', manifest=CANDIDATE_MANIFEST, shakti=True)
+        with self.assertRaisesRegex(lab.LabError, 'unexpected JAR version'):
+            self.inspect('1.5.1', shakti=True)
+        with self.assertRaisesRegex(lab.LabError, 'required Shakti v2 assets'):
+            self.inspect('1.5.1', manifest=CANDIDATE_MANIFEST)
 
 
 class StateChecks(unittest.TestCase):
@@ -156,6 +168,68 @@ class StateChecks(unittest.TestCase):
                                  ('stop',), ('start', 'base', self.sha)])
         self.assertEqual(lab.pointer(), 'base')
         self.assertEqual(lab.journal()['result'], 'rollback_verified')
+
+    def use_two_artifacts(self):
+        artifact = self.parent / 'candidate.jar'
+        candidate_sha = fixture_jar(artifact, CANDIDATE_MANIFEST, shakti=True)
+        artifact.chmod(0o600)
+        for slot in ('good', 'broken'):
+            shutil.rmtree(lab.release_path(slot))
+            lab.publish(slot, artifact, candidate_sha, '1.5.1')
+        self.initial = lab.baseline_record(candidate_sha, self.sha)
+        lab.write_json(self.root / 'operation.json', self.initial)
+        return candidate_sha
+
+    def test_bad_candidate_auto_rolls_back_to_separately_verified_150(self):
+        candidate_sha = self.use_two_artifacts()
+        with ExitStack() as stack:
+            calls = self.fake_service(stack)
+            self.assertEqual(lab.deploy('broken', self.deadline, -1), 2)
+            self.assertEqual(lab.deploy('good', self.deadline, -1), 0)
+            self.assertEqual(lab.deploy('base', self.deadline, -1), 0)
+        self.assertEqual(calls, [('stop',), ('start', 'broken', candidate_sha),
+                                 ('stop',), ('start', 'base', self.sha),
+                                 ('stop',), ('start', 'good', candidate_sha),
+                                 ('stop',), ('start', 'base', self.sha)])
+        self.assertEqual(lab.pointer(), 'base')
+        self.assertEqual(lab.journal(), dict(self.initial, result='committed'))
+
+    def test_wrong_candidate_hash_is_rejected_before_stopping_baseline(self):
+        self.use_two_artifacts()
+        self.initial['releases']['candidate']['sha256'] = '0' * 64
+        lab.write_json(self.root / 'operation.json', self.initial)
+        with patch.object(lab, 'control') as control:
+            with self.assertRaisesRegex(lab.LabError, 'SHA-256 mismatch'):
+                lab.deploy('good', self.deadline, -1)
+        control.assert_not_called()
+        self.assertEqual(lab.pointer(), 'base')
+
+    def test_schema_two_recovery_rejects_a_wrong_release_version(self):
+        self.use_two_artifacts()
+        self.initial['releases']['base']['version'] = '1.5.1'
+        lab.write_json(self.root / 'operation.json', self.initial)
+        with patch.object(lab, 'control') as control:
+            with self.assertRaisesRegex(lab.LabError, 'preserve state'):
+                lab.recover(self.deadline, -1)
+        control.assert_not_called()
+
+    def test_interrupted_two_artifact_switch_uses_baseline_identity(self):
+        candidate_sha = self.use_two_artifacts()
+        self.pending('good')
+        lab.switch('good', candidate_sha, '1.5.1')
+        with patch.object(lab, 'verify_db') as db:
+            with self.assertRaisesRegex(lab.LabError, 'disagrees with durable lab intent'):
+                lab.launcher('good', self.sha)
+        db.assert_not_called()
+        with ExitStack() as stack:
+            calls = self.fake_service(stack, running='good')
+            self.assertEqual(lab.recover(self.deadline, -1), 'rollback_verified')
+        self.assertEqual(calls, [('stop',), ('start', 'base', self.sha)])
+        self.assertEqual(lab.pointer(), 'base')
+
+    def test_identical_hashes_are_not_two_release_identities(self):
+        with self.assertRaisesRegex(lab.LabError, 'distinct SHA-256'):
+            lab.baseline_record(self.sha, self.sha)
 
     def test_full_disk_on_prepare_does_not_stop_service(self):
         with patch.object(lab, 'write_json', side_effect=OSError(28, 'no space')), \
@@ -361,8 +435,8 @@ except loaded['LockBusy']:
         replacement.chmod(0o400)
         verify = lab.verify_jar
 
-        def replaced(stream, sha):
-            verify(stream, sha)
+        def replaced(stream, sha, version):
+            verify(stream, sha, version)
             os.replace(replacement, path)
 
         with patch.object(lab, 'verify_jar', side_effect=replaced):

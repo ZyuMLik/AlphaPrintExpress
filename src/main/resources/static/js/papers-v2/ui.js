@@ -5,6 +5,24 @@
     const dropdowns = page.querySelectorAll('.pv2-nav-dropdown');
     const dialog = page.querySelector('#dialog');
     const about = page.querySelector('#about');
+    const factCard = page.querySelector('.pv2-fact[data-shakti-module]');
+    if (factCard) {
+        const nextFact = factCard.querySelector('[data-fact-next]');
+        const moduleScript = document.querySelector('#shaktiCardModule');
+        const startup = setTimeout(showFactFallback, 10_000);
+        moduleScript?.addEventListener('error', showFactFallback, {once: true});
+        factCard.addEventListener('shakti:mounted', () => clearTimeout(startup), {once: true});
+        factCard.addEventListener('shakti:startup-error', showFactFallback, {once: true});
+
+        function showFactFallback() {
+            clearTimeout(startup);
+            if (nextFact.hidden && factCard.dataset.factKind === 'loading') {
+                factCard.dataset.factId = factCard.querySelector('[data-fact-fallback]').dataset.factFallback;
+                factCard.dataset.factKind = 'fallback';
+                factCard.querySelector('[data-fact-status]').textContent = 'Не удалось загрузить факты.';
+            }
+        }
+    }
 
     menuToggle.hidden = false;
     menuToggle.addEventListener('click', () => {
@@ -120,6 +138,8 @@
         let activeHeader;
         let direction = 1;
         let legacySearch = false;
+        let tableRevision = 0;
+        let latestCreation;
 
         function updateRows(reorderBase = false) {
             const separator = legacySearch ? /[ |-]/ : /[\s|-]+/;
@@ -170,6 +190,7 @@
             if (!row) {
                 row = page.querySelector('#paperStockRow').content.querySelector('tr').cloneNode(true);
                 row.dataset.paperId = id;
+                row.id = 'paper-row-' + id;
                 const edit = row.querySelector('[data-edit-paper]');
                 if (edit) {
                     edit.prepend(edit.nextElementSibling);
@@ -220,6 +241,7 @@
         }
 
         function reconcileTable(update) {
+            tableRevision += 1;
             const active = document.activeElement;
             const focusedInStock = active && stock.contains(active);
             const {scrollLeft, scrollTop} = tableScroll;
@@ -251,6 +273,65 @@
                     }
                 }
             });
+        }
+
+        async function showCreated({detail}) {
+            let {paper} = detail;
+            const {message} = detail;
+            latestCreation = detail;
+            const status = page.querySelector('#paperOperationStatus');
+            const id = String(paper.id);
+            if (belongsToOffice(paper) && !stock.contains(rows.get(id)?.row)) {
+                const revision = tableRevision;
+                try {
+                    const {data} = await window.apeRequest.request(tableScroll.dataset.paperUrl + '/' + id,
+                        {cache: 'no-store', headers: {Accept: 'application/json'}});
+                    if (revision === tableRevision && data?.id === paper.id &&
+                        typeof data.name === 'string' && typeof data.cell === 'string' &&
+                        [data.width, data.height, data.density, data.sheets].every(Number.isSafeInteger)) {
+                        paper = data;
+                        stock.dispatchEvent(new CustomEvent('papers:updated', {detail: {id, paper}}));
+                    }
+                } catch {
+                    // Creation was confirmed. A failed read only affects the table feedback.
+                }
+            }
+            if (latestCreation !== detail || status.textContent !== message) return;
+
+            const localRow = rows.get(id)?.row;
+            const otherOffice = !belongsToOffice(paper);
+            if (!otherOffice && !stock.contains(localRow)) {
+                status.textContent = message + ' Строка пока не найдена в таблице. Обновите каталог вручную.';
+                return;
+            }
+            const link = document.createElement('a');
+            link.textContent = 'Показать добавленную бумагу';
+            if (otherOffice) {
+                const tabs = Array.from(officeTabs);
+                const tab = tabs.find(item => item.dataset.officeTarget === String(paper.officePaper?.id)) ??
+                    tabs.find(item => item.dataset.officeTarget === 'all');
+                const target = new URL(tab.href);
+                for (const field of ['name', 'cell', 'searchMode']) target.searchParams.delete(field);
+                target.hash = 'paper-row-' + id;
+                link.href = target.href;
+                status.append(' Позиция находится в другом филиале.');
+            } else {
+                link.href = '#paper-row-' + id;
+                if (localRow.hidden) status.append(' Позиция скрыта текущим поиском.');
+                link.addEventListener('click', event => {
+                    const row = rows.get(id)?.row;
+                    if (!stock.contains(row)) return;
+                    event.preventDefault();
+                    if (row.hidden) {
+                        nameField.value = cellField.value = '';
+                        updateSearch(true);
+                    }
+                    row.tabIndex = -1;
+                    row.focus();
+                    row.scrollIntoView({block: 'nearest'});
+                });
+            }
+            status.append(' ', link);
         }
 
         function setQuery(url) {
@@ -356,6 +437,7 @@
                 }
             });
         });
+        stock.addEventListener('papers:created', showCreated);
         restoreQuery();
 
         const submit = form.querySelector('.pv2-search-submit');

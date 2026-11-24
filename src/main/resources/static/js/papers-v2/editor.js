@@ -30,7 +30,7 @@
     const reviewOffice = dialog.querySelector('[data-editor-review-office]');
     const login = dialog.querySelector('[data-editor-login]');
     const reload = dialog.querySelector('[data-editor-reload]');
-    const {request, needsRecovery, saveDraft, preserveBeforeReload} = window.apeRequest;
+    const {request, write, needsRecovery, saveDraft, preserveBeforeReload} = window.apeRequest;
     const csrf = document.querySelector('meta[name="pv2-csrf"]').content;
     const csrfHeader = document.querySelector('meta[name="pv2-csrf-header"]').content;
     const metadataFields = ['name', 'cell', 'density', 'width', 'height', 'officeId'];
@@ -267,14 +267,18 @@
 
     function requestSnapshot(state, pending) {
         const headers = {Accept: 'application/json, application/problem+json'};
+        headers['X-APE-Expected-Account'] = dialog.dataset.actor;
         if (pending) {
             headers[csrfHeader] = csrf;
             headers['Content-Type'] = 'application/json';
             headers['Idempotency-Key'] = pending.key;
         }
-        return request(dialog.dataset.api + '/' + state.id, {
+        const url = dialog.dataset.api + '/' + state.id;
+        const options = {
             method: pending ? 'PUT' : 'GET', headers, body: pending?.body, cache: 'no-store'
-        });
+        };
+        return pending ? write(url, options, undefined, {actor: dialog.dataset.actor, authority: 'paperAdmin'}) :
+            request(url, options);
     }
 
     function validSnapshot(state, data) {
@@ -444,6 +448,8 @@
         const code = result.data?.code;
         if (needsRecovery(result.error)) {
             showAuth(state, result.error);
+        } else if (['stale-csrf', 'refreshed-csrf', 'forbidden'].includes(result.error?.kind)) {
+            tell(result.error.message + ' Исходная команда сохранена.', true);
         } else if (result.status === 409 && code === 'PAPER_LOCK_CONFLICT') {
             tell('Позиция временно заблокирована. Попробуйте повторить исходную команду чуть позже.', true);
         } else if (result.status === 409 && code === 'IDEMPOTENCY_KEY_REUSED') {

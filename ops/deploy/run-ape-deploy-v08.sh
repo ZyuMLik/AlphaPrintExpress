@@ -5,7 +5,7 @@ set -euo pipefail
 case "$1" in
   --run|--status|--recover|--cleanup|--check-mysql-client) action=${1#--} ;;
   *)
-    echo 'Usage: --run --sha256 HASH --db-uuid UUID | --status | --recover | --cleanup | --check-mysql-client' >&2
+    echo 'Usage: --run --sha256 HASH [--base-sha256 HASH] --db-uuid UUID | --status | --recover | --cleanup | --check-mysql-client' >&2
     exit 1
     ;;
 esac

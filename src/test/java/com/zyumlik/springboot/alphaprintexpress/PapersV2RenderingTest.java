@@ -23,6 +23,7 @@ import org.springframework.boot.test.context.TestComponent;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -86,10 +87,48 @@ class PapersV2RenderingTest {
                 "href=\"/papersKrilova\"", "href=\"/papersMarksa\"",
                 "action=\"/searchPapers\"", "name=\"sort\" value=\"1\"",
                 "aria-labelledby=\"shaktiTitle\"", "Факт от Шакти", "Профессор Шакти",
+                "Она защищает глаз от царапин", "data-fact-fallback=\"SHK-042\"", ">Источник</a>",
+                "data-fact-kind=\"loading\"", "Профессор подбирает интересный факт…",
+                "src=\"/js/papers-v2/shakti-card.mjs\"", "data-fact-next", "data-fact-comment",
+                "data-shakti-module=\"/js/papers-v2/shakti/rotation.mjs\"",
+                "data-shakti-ordinary=\"/js/papers-v2/shakti/ordinary.v2.json\"",
+                "data-shakti-special=\"/js/papers-v2/shakti/special.v2.json\"",
                 "Семь раз отмерь, один раз напечатай. А потом дай коту проверить!")
                 .doesNotContain("action=\"/logout\"", "href=\"/adminPanel\"",
-                        "/css/bootstrap.css", "/js/blocks.js", "th:fragment=", "th:each=");
+                        "/css/bootstrap.css", "/js/blocks.js", "th:fragment=", "th:each=",
+                        "shakti-lab/");
         mvc.perform(head("/papers")).andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ordinary.json", "special.json", "rotation.mjs"})
+    void draftLabAssetsHaveNoPublicRoute(String asset) throws Exception {
+        mvc.perform(get("/js/papers-v2/shakti-lab/" + asset)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void approvedShaktiAssetsUseTheApplicationContextPath() throws Exception {
+        String html = render(get("/ape/papers").contextPath("/ape"));
+        assertThat(html).contains(
+                "src=\"/ape/js/papers-v2/shakti-card.mjs\"",
+                "data-shakti-module=\"/ape/js/papers-v2/shakti/rotation.mjs\"",
+                "data-shakti-ordinary=\"/ape/js/papers-v2/shakti/ordinary.v2.json\"",
+                "data-shakti-special=\"/ape/js/papers-v2/shakti/special.v2.json\"");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"shakti-card.mjs", "shakti/rotation.mjs", "shakti/ordinary.v2.json", "shakti/special.v2.json"})
+    void guestsCanFetchShaktiAssetsWithBrowserCompatibleContentTypes(String asset) throws Exception {
+        String path = "/ape/js/papers-v2/" + asset;
+        var response = mvc.perform(get(path).contextPath("/ape")).andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(response.getContentAsByteArray()).isNotEmpty();
+        var type = MediaType.parseMediaType(response.getContentType());
+        if (asset.endsWith(".mjs")) {
+            assertThat(type.getSubtype()).isEqualTo("javascript");
+        } else {
+            assertThat(type.isCompatibleWith(MediaType.APPLICATION_JSON)).isTrue();
+        }
+        mvc.perform(head(path).contextPath("/ape")).andExpect(status().isOk());
     }
 
     @Test

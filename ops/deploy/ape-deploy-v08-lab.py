@@ -33,6 +33,8 @@ ROOT = HOME / '.local/state/ape-deploy-v08-lab'
 LOCK = ROOT.with_suffix('.lock')
 CREDENTIALS = HOME / '.local/share/ape-v2-dev/mysql.readonly.env'
 SOURCE = Path(__file__).resolve().parents[2] / 'target/AlphaPrintExpress-1.5.0.jar'
+CANDIDATE_SOURCE = SOURCE.with_name('AlphaPrintExpress-1.5.1.jar')
+RELEASE_VERSIONS = {'base': '1.5.0', 'candidate': '1.5.1'}
 HELPER = Path('/usr/local/libexec/ape-deploy-v08-control')
 JAVA = '/usr/bin/java'
 CLEAN_ENV = {'PATH': '/usr/bin:/bin', 'LC_ALL': 'C'}
@@ -174,10 +176,21 @@ def read_json(name):
 def journal():
     try:
         data = read_json('operation.json')
-        require(set(data) == {'schema', 'sha256', 'active', 'pending', 'result'}
-                and type(data['schema']) is int and data['schema'] == 1
-                and isinstance(data['sha256'], str) and SHA.fullmatch(data['sha256'])
-                and data['active'] in HEALTHY_SLOTS, 'invalid operation record')
+        require(type(data.get('schema')) is int, 'invalid journal schema')
+        common = {'schema', 'active', 'pending', 'result'}
+        if data['schema'] == 1:
+            require(set(data) == common | {'sha256'} and valid_hash(data['sha256']),
+                    'invalid single-artifact operation record')
+        else:
+            require(data['schema'] == 2 and set(data) == common | {'releases'}, 'invalid journal schema')
+            releases = data['releases']
+            require(type(releases) is dict and set(releases) == set(RELEASE_VERSIONS), 'invalid release identities')
+            for role, version in RELEASE_VERSIONS.items():
+                spec = releases[role]
+                require(type(spec) is dict and set(spec) == {'version', 'sha256'}
+                        and spec['version'] == version and valid_hash(spec['sha256']), 'invalid release identity')
+            require(releases['base']['sha256'] != releases['candidate']['sha256'], 'duplicate release identity')
+        require(data['active'] in HEALTHY_SLOTS, 'invalid active release')
         pending = data['pending']
         if pending is None:
             require(data['result'] in ('baseline', 'committed', 'rollback_verified'),
@@ -188,6 +201,18 @@ def journal():
         return data
     except (LabError, OSError, ValueError, TypeError):
         raise LabError('operation record missing or invalid; preserve state for manual inspection') from None
+
+
+def valid_hash(value):
+    return isinstance(value, str) and SHA.fullmatch(value) is not None
+
+
+def release_identity(data, slot):
+    if data['schema'] == 1:
+        return data['sha256'], RELEASE_VERSIONS['base']
+    role = 'base' if slot == 'base' else 'candidate'
+    spec = data['releases'][role]
+    return spec['sha256'], spec['version']
 
 
 def finish(data, active, result):
@@ -245,7 +270,7 @@ def manifest_main(data):
     return sections[0]
 
 
-def verify_jar(stream, sha):
+def verify_jar(stream, sha, version=RELEASE_VERSIONS['base']):
     before = os.fstat(stream.fileno())
     require(0 < before.st_size <= 256 * 1024 * 1024, 'JAR is empty or exceeds size limit')
     require(digest(stream) == sha, 'JAR SHA-256 mismatch')
@@ -258,11 +283,16 @@ def verify_jar(stream, sha):
             required = {'BOOT-INF/classes/static/css/papers-v2.css',
                         'BOOT-INF/classes/templates/papers/v2/index.html'}
             require(required.issubset(names), 'missing required Papers v2 assets')
+            if version == RELEASE_VERSIONS['candidate']:
+                prefix = 'BOOT-INF/classes/static/js/papers-v2/'
+                shakti = {'shakti-card.mjs', 'shakti/rotation.mjs',
+                          'shakti/ordinary.v2.json', 'shakti/special.v2.json'}
+                require(all(prefix + asset in names for asset in shakti), 'missing required Shakti v2 assets')
             info = jar.getinfo(manifests[0])
             require(info.file_size <= 128 * 1024, 'oversized JAR manifest')
             with jar.open(info) as entry:
                 main = manifest_main(bounded(entry, 128 * 1024))
-        require(main.get(b'implementation-version') == b'1.5.0', 'unexpected JAR version')
+        require(main.get(b'implementation-version') == version.encode('ascii'), 'unexpected JAR version')
         require(main.get(b'ape-schema-change', b'none') == b'none', 'JAR declares a schema change')
     except (zipfile.BadZipFile, UnicodeError, NotImplementedError) as exc:
         raise LabError('invalid JAR structure') from exc
@@ -279,7 +309,7 @@ def release_path(slot):
     return ROOT / 'releases' / slot
 
 
-def verify_release(slot, sha):
+def verify_release(slot, sha, version=RELEASE_VERSIONS['base']):
     place = release_path(slot)
     with private_dir(ROOT) as root_fd, private_dir('releases', dir_fd=root_fd) as releases_fd, \
             private_dir(slot, dir_fd=releases_fd) as release_fd:
@@ -287,7 +317,7 @@ def verify_release(slot, sha):
             require(stat.S_IMODE(os.fstat(stream.fileno()).st_mode) == 0o400,
                     'published JAR is writable')
             jar_info = os.fstat(stream.fileno())
-            verify_jar(stream, sha)
+            verify_jar(stream, sha, version)
         with private_file('application.properties', dir_fd=release_fd) as stream:
             conf_info = os.fstat(stream.fileno())
             require(stat.S_IMODE(conf_info.st_mode) == 0o400
@@ -302,7 +332,7 @@ def verify_release(slot, sha):
     return place
 
 
-def publish(slot, source, sha):
+def publish(slot, source, sha, version=RELEASE_VERSIONS['base']):
     place = release_path(slot)
     place.mkdir(mode=0o700)
     dest = place / 'ape.jar'
@@ -316,7 +346,7 @@ def publish(slot, source, sha):
     settings.chmod(0o400)
     with private_file(settings) as stream:
         os.fsync(stream.fileno())
-    verify_release(slot, sha)
+    verify_release(slot, sha, version)
     sync_dir(place)
     sync_dir(place.parent)
 
@@ -328,8 +358,8 @@ def pointer():
     return expected[raw]
 
 
-def switch(slot, sha):
-    place = verify_release(slot, sha)
+def switch(slot, sha, version=RELEASE_VERSIONS['base']):
+    place = verify_release(slot, sha, version)
     try:
         pointer()  # only replace a known lab link
     except FileNotFoundError:
@@ -594,8 +624,9 @@ def fault(point, marker):
 
 def recover(deadline, lock_fd):
     data = journal()
-    active, sha = data['active'], data['sha256']
-    verify_release(active, sha)
+    active = data['active']
+    sha, version = release_identity(data, active)
+    verify_release(active, sha, version)
     try:
         current = pointer()
     except FileNotFoundError:
@@ -606,11 +637,11 @@ def recover(deadline, lock_fd):
     if current != active or not healthy(active, deadline):
         stop(deadline, lock_fd)
         if current != active:
-            switch(active, sha)
+            switch(active, sha, version)
         launch(deadline, lock_fd, active, sha)
     wait_healthy(active, deadline)
     require(pointer() == active, 'unexpected link after recovery')
-    verify_release(active, sha)
+    verify_release(active, sha, version)
     remaining(deadline)
     if data['pending'] is not None:
         finish(data, active, 'rollback_verified')
@@ -623,12 +654,13 @@ def recover(deadline, lock_fd):
 
 def deploy(slot, deadline, lock_fd, marker=None):
     data = journal()
-    previous, sha = data['active'], data['sha256']
+    previous = data['active']
     require(data['pending'] is None, 'unfinished operation: run --recover')
     require(type(slot) is str and slot in VIEWS and slot != previous, 'unexpected candidate')
     require(pointer() == previous, 'active pointer disagrees with operation record')
-    verify_release(previous, sha)
-    verify_release(slot, sha)
+    verify_release(previous, *release_identity(data, previous))
+    sha, version = release_identity(data, slot)
+    verify_release(slot, sha, version)
     require(healthy(previous, deadline), 'baseline unhealthy')
     intended = dict(data, pending=slot, result='pending')
     write_json(ROOT / 'operation.json', intended)
@@ -639,14 +671,14 @@ def deploy(slot, deadline, lock_fd, marker=None):
         stop(candidate_deadline, lock_fd)
         fault('after-stop', marker)
         fault('before-switch', marker)
-        switch(slot, sha)
+        switch(slot, sha, version)
         fault('after-switch', marker)
         fault('before-start', marker)
         launch(candidate_deadline, lock_fd, slot, sha)
         fault('after-start', marker)
         wait_healthy(slot, candidate_deadline)
         require(pointer() == slot, 'unexpected candidate link')
-        verify_release(slot, sha)
+        verify_release(slot, sha, version)
     except UncertainJob:
         raise
     except (LabError, OSError, subprocess.SubprocessError) as exc:
@@ -699,9 +731,10 @@ def verify_db(config, deadline):
 
 def launcher(slot, sha):
     data = journal()
-    require(sha == data['sha256'] and slot in (data['active'], data['pending'])
+    expected_sha, version = release_identity(data, slot)
+    require(sha == expected_sha and slot in (data['active'], data['pending'])
             and pointer() == slot, 'launcher target disagrees with durable lab intent')
-    verify_release(slot, sha)
+    verify_release(slot, sha, version)
     config = read_json('lab.json')
     require(set(config) == {'username', 'password', 'remember_me', 'db_uuid'}
             and all(isinstance(value, str) and value and
@@ -709,7 +742,7 @@ def launcher(slot, sha):
                     for value in config.values())
             and UUID.fullmatch(config['db_uuid']), 'invalid private lab settings')
     verify_db(config, time.monotonic() + 10)
-    verify_release(slot, sha)
+    verify_release(slot, sha, version)
     args = java_args(slot)
     env = {**CLEAN_ENV, 'HOME': str(HOME), 'SPRING_DATASOURCE_USERNAME': config['username'],
            'SPRING_DATASOURCE_PASSWORD': config['password'], 'APE_REMEMBER_ME_KEY': config['remember_me']}
@@ -726,17 +759,32 @@ def check_java(deadline):
             'the lab requires Java 17 at /usr/bin/java')
 
 
-def provision(sha, db_uuid, deadline, lock_fd):
-    require(isinstance(sha, str) and SHA.fullmatch(sha) and UUID.fullmatch(db_uuid),
-            'expected SHA-256 and synthetic MySQL UUID are required')
+def baseline_record(sha, base_sha):
+    require(valid_hash(sha), 'expected JAR SHA-256 is required')
+    state = {'active': 'base', 'pending': None, 'result': 'baseline'}
+    if base_sha is None:
+        return dict(state, schema=1, sha256=sha)
+    require(valid_hash(base_sha) and base_sha != sha, 'base and candidate must have distinct SHA-256 values')
+    return dict(state, schema=2, releases={
+        'base': {'version': RELEASE_VERSIONS['base'], 'sha256': base_sha},
+        'candidate': {'version': RELEASE_VERSIONS['candidate'], 'sha256': sha},
+    })
+
+
+def provision(sha, db_uuid, deadline, lock_fd, base_sha=None):
+    require(UUID.fullmatch(db_uuid), 'expected synthetic MySQL UUID is required')
+    data = baseline_record(sha, base_sha)
+    candidate = CANDIDATE_SOURCE if base_sha is not None else SOURCE
     require(not os.path.lexists(ROOT), 'lab state already exists: inspect with --status')
     helper = HELPER.lstat()
     require(stat.S_ISREG(helper.st_mode) and helper.st_uid == 0
             and stat.S_IMODE(helper.st_mode) == 0o755, 'install the root-owned lab helper as described in README')
     check_java(deadline)
     check_mysql_client(min(deadline, time.monotonic() + 5))
-    with private_file(SOURCE, private=False) as stream:
-        verify_jar(stream, sha)
+    sources = {'base': SOURCE, 'good': candidate, 'broken': candidate}
+    for slot in ('base', 'good') if base_sha is not None else ('base',):
+        with private_file(sources[slot], private=False) as stream:
+            verify_jar(stream, *release_identity(data, slot))
     require(down(deadline), 'lab port or unit already in use')
     user, password = credentials(CREDENTIALS)
     config = {'username': user, 'password': password, 'db_uuid': db_uuid,
@@ -744,23 +792,23 @@ def provision(sha, db_uuid, deadline, lock_fd):
     verify_db(config, min(deadline, time.monotonic() + 10))
     ROOT.mkdir(mode=0o700)
     (ROOT / 'releases').mkdir(mode=0o700)
-    for slot in VIEWS:
-        publish(slot, SOURCE, sha)
+    for slot, source in sources.items():
+        publish(slot, source, *release_identity(data, slot))
     atomic_write(ROOT / 'launcher.py', Path(__file__).read_bytes())
     (ROOT / 'launcher.py').chmod(0o400)
     write_json(ROOT / 'lab.json', config)
-    write_json(ROOT / 'operation.json', {'schema': 1, 'sha256': sha, 'active': 'base',
-                                         'pending': None, 'result': 'baseline'})
-    switch('base', sha)
+    write_json(ROOT / 'operation.json', data)
+    base_hash, version = release_identity(data, 'base')
+    switch('base', base_hash, version)
     sync_dir(ROOT.parent)
-    launch(deadline, lock_fd, 'base', sha)
+    launch(deadline, lock_fd, 'base', base_hash)
     wait_healthy('base', deadline)
 
 
 def cleanup(deadline, lock_fd):
     data = journal()
     require(data['pending'] is None, 'unfinished operation: retain state and run --recover')
-    verify_release(data['active'], data['sha256'])
+    verify_release(data['active'], *release_identity(data, data['active']))
     require(pointer() == data['active'], 'unexpected pointer: retain state for inspection')
     stop(deadline, lock_fd)
     shutil.rmtree(ROOT)
@@ -780,14 +828,21 @@ def crash_trial(slot, signum, point, lock_fd):
             'controller did not reach the requested fault point')
 
 
-def full_test(sha, db_uuid, lock_fd):
-    provision(sha, db_uuid, time.monotonic() + 90, lock_fd)
+def full_test(sha, db_uuid, lock_fd, base_sha=None):
+    provision(sha, db_uuid, time.monotonic() + 90, lock_fd, base_sha)
     probe = capture([sys.executable, '-I', str(Path(__file__).resolve()), 'status'],
                     time.monotonic() + 5)
     require(probe.returncode == 75, 'parallel CLI failed to refuse the held lock')
+    if base_sha is not None:
+        require(deploy('broken', time.monotonic() + 150, lock_fd) == 2 and pointer() == 'base',
+                'broken 1.5.1 candidate did not roll back to 1.5.0')
     require(deploy('good', time.monotonic() + 150, lock_fd) == 0, 'healthy switch failed')
-    require(deploy('broken', time.monotonic() + 150, lock_fd) == 2,
-            'broken candidate did not produce a verified rollback')
+    if base_sha is not None:
+        require(deploy('base', time.monotonic() + 150, lock_fd) == 0, 'verified downgrade to 1.5.0 failed')
+        require(deploy('good', time.monotonic() + 150, lock_fd) == 0, 'repeat upgrade to 1.5.1 failed')
+    else:
+        require(deploy('broken', time.monotonic() + 150, lock_fd) == 2,
+                'broken candidate did not produce a verified rollback')
     for signum, points in ((signal.SIGKILL, FAULTS), (signal.SIGTERM, ('after-switch',))):
         for point in points:
             crash_trial('base', signum, point, lock_fd)
@@ -813,6 +868,7 @@ def main():
     sub = parser.add_subparsers(dest='action', required=True)
     run = sub.add_parser('run')
     run.add_argument('--sha256', required=True)
+    run.add_argument('--base-sha256', help='separate 1.5.0 rollback hash; --sha256 then describes 1.5.1')
     run.add_argument('--db-uuid', required=True)
     for action in ('status', 'recover', 'cleanup', 'check-mysql-client'):
         sub.add_parser(action)
@@ -829,13 +885,14 @@ def main():
         return
     with locked() as lock_fd:
         if args.action == 'run':
-            full_test(args.sha256, args.db_uuid, lock_fd)
+            full_test(args.sha256, args.db_uuid, lock_fd, args.base_sha256)
         elif args.action == 'status':
             if not os.path.lexists(ROOT):
                 print('No lab state')
                 return
             data = journal()
             print('Recorded:', data['active'], 'candidate:', data['pending'], 'result:', data['result'])
+            print('Recorded release version:', release_identity(data, data['active'])[1])
             print('Link:', pointer())
             print('Recorded release healthy:', bool(healthy(data['active'], time.monotonic() + 12)))
         elif args.action == 'recover':

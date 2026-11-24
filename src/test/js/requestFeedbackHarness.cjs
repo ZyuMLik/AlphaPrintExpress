@@ -7,7 +7,7 @@ const script = readFileSync(path.join(__dirname, '../../main/resources/static/js
 module.exports = function loadRequestFeedback(context) {
     context.window ??= {};
     context.document.baseURI ??= 'http://localhost/ape/page';
-    context.document.currentScript = {dataset: {loginUrl: '/ape/login'}};
+    context.document.currentScript ??= {dataset: {loginUrl: '/ape/login'}};
     Object.assign(context, {URL, AbortSignal, AbortController, DOMException});
     if (!context.sessionStorage) {
         const drafts = new Map();

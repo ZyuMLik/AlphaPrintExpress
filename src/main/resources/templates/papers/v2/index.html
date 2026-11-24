@@ -9,9 +9,10 @@
   <link rel="stylesheet" th:href="@{/css/seasonal-winter.css}">
   <script th:src="@{/js/papers-v2/seasonal-winter.js}" defer></script>
   <script th:if="${paperCatalogueSyncInterval != null or paperCatalogueActions == true or paperEditorEnabled == true}"
-          th:src="@{/js/request-feedback.js}" th:attr="data-login-url=@{/login}" defer></script>
+          th:src="@{/js/request-feedback.js}" th:attr="data-login-url=@{/login},data-session-url=@{/api/session-context}" defer></script>
   <script th:if="${paperCatalogueSyncInterval != null}" th:src="@{/js/papers-v2/catalogue-sync.js}" defer></script>
   <script th:src="@{/js/papers-v2/ui.js}" defer></script>
+  <script id="shaktiCardModule" th:src="@{/js/papers-v2/shakti-card.mjs}" type="module"></script>
   <th:block th:if="${paperCatalogueActions == true}">
     <th:block th:if="${paperProtectedDeleteEnabled == true or paperEditorEnabled == true}"
               sec:authorize="hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')">
@@ -47,7 +48,7 @@
       <div id="paperEditorRecovery" class="pv2-editor-recovery" sec:authorize="hasAuthority('ROLE_ADMIN')" hidden></div>
     </th:block>
     <div id="paperDeleteRecovery" class="pv2-editor-recovery" hidden
-         th:if="${paperCatalogueActions == true and paperCreateDeleteEnabled == true and paperProtectedDeleteEnabled == true}"
+         th:if="${paperCatalogueActions == true and paperCreateDeleteEnabled == true}"
          sec:authorize="hasAuthority('ROLE_SUPER_ADMIN')"></div>
     <div th:replace="~{papers/v2/fragments :: stockTable}"></div>
     <p class="pv2-notice" th:if="${preview}">Предпросмотр. В таблице демонстрационные данные.</p>

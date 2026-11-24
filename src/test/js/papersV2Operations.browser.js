@@ -27,11 +27,12 @@ async ({phase}) => {
 
     window.fetch = (input, options) => {
         const url = new URL(input, location.href);
-        if (options?.method === 'POST') {
-            writes.push({path: url.pathname, values: new URLSearchParams(options.body)});
+        if (['POST', 'DELETE'].includes(options?.method)) {
+            writes.push({path: url.pathname, method: options.method, values: new URLSearchParams(options.body),
+                key: options.headers?.['Idempotency-Key'], body: options.body});
             if (handleWrite) return handleWrite(input, options);
         } else if (handleRead) {
-            const override = handleRead(url);
+            const override = handleRead(url, options);
             if (override) return override;
         }
         return realFetch(input, options);
@@ -108,10 +109,74 @@ async ({phase}) => {
                 'Unknown creation outcome repeated or untracked status was not preserved');
             dialog.querySelector('footer [data-operation-close]').click();
             checks.push('«Без учёта» сохранилось как −1, потерянный ответ не вызвал повтор создания');
+            handleWrite = undefined;
+
+            let releaseOldCatalogue;
+            let reads = 0;
+            handleRead = url => {
+                if (url.pathname !== '/api/papers' || ++reads !== 1) return;
+                return realFetch(url).then(response => new Promise(resolve => {
+                    releaseOldCatalogue = () => resolve(response);
+                }));
+            };
+            $('[data-catalogue-refresh]').click();
+            await until(() => releaseOldCatalogue, 'Old catalogue read did not begin');
+            open.click();
+            await until(() => !form.querySelector('[data-create-confirm-checked]').hidden,
+                'Uncertain draft was not restored for its account');
+            form.querySelector('[data-create-confirm-checked]').click();
+            form.querySelector('[data-create-discard]').click();
+            field('name').value = 'Позиция вне фильтра';
+            field('cell').value = 'ZZ-52';
+            form.requestSubmit(submit);
+            await until(() => !dialog.open && status.textContent.includes('скрыта текущим поиском'),
+                'Hidden creation was not explained');
+            releaseOldCatalogue();
+            await until(() => reads >= 2 && !$('[data-catalogue-refresh]').hasAttribute('aria-disabled'),
+                'A fresh read was not issued after the old catalogue response');
+            check(location.href === initialUrl && $('#paperSearch').value === 'проверка' &&
+                $('#cellSearch').value === 'Z-' && writes.length === 5, 'The hidden creation changed the filters');
+            status.querySelector('a').click();
+            check(!$('#paperSearch').value && !$('#cellSearch').value &&
+                document.activeElement.closest('tr')?.textContent.includes('Позиция вне фильтра') &&
+                sort.getAttribute('aria-sort') === 'descending', 'Explicit reveal did not focus the row and preserve sort');
+            checks.push('Скрытая позиция объяснена, устаревший GET отброшен, явный показ сохранил сортировку');
+
+            open.click();
+            field('name').value = 'Позиция другого филиала';
+            field('cell').value = 'C-52';
+            field('officeid').value = '1';
+            form.requestSubmit(submit);
+            await until(() => !dialog.open && status.textContent.includes('в другом филиале'),
+                'Creation in another branch was not explained');
+            const branch = new URL(status.querySelector('a').href);
+            check(branch.pathname.endsWith('/papersKrilova') && branch.hash.startsWith('#paper-row-') &&
+                location.pathname.endsWith('/papersMarksa') && writes.length === 6,
+                'Other-branch reveal did not point to the new row');
+            checks.push('Для другого филиала показана ссылка на позицию без смены текущего филиала');
+
+            let detailReads = 0;
+            handleRead = (url, options) => {
+                if (url.pathname.startsWith('/api/papers/')) {
+                    check(options.cache === 'no-store', 'Recovery read used a cache');
+                    detailReads++;
+                }
+            };
+            $('#stock').addEventListener('papers:updated', event => row(event.detail.id)?.remove(), {once: true});
+            open.click();
+            field('name').value = 'Позиция после сверки';
+            field('cell').value = 'D-52';
+            form.requestSubmit(submit);
+            await until(() => !dialog.open && status.querySelector('a') && detailReads === 1,
+                'Missing row was not reconciled once');
+            check(writes.length === 7 && [...$('#stock').rows].some(item =>
+                item.textContent.includes('Позиция после сверки')), 'Recovery did not show the row or repeated POST');
+            checks.push('Отсутствующая строка восстановлена одним GET без повторного POST');
         }
 
         if (phase === 'delete') {
             const dialog = $('#paperDelete');
+            const protectedDelete = dialog.dataset.protectedDelete === 'true';
             const form = dialog.querySelector('form');
             const submit = form.querySelector('[type=submit]');
             const message = dialog.querySelector('[data-operation-message]');
@@ -161,8 +226,13 @@ async ({phase}) => {
 
             await chooseDelete(paper.id);
             await until(() => !submit.disabled, 'Snapshot did not load on reopening');
-            handleRead = url => url.pathname === '/api/papers/' + paper.id ?
-                Promise.resolve(json({...paper, sheets: 20})) : undefined;
+            const previewPath = protectedDelete ? '/api/papers-v2/' + paper.id + '/delete-preview' :
+                '/api/papers/' + paper.id;
+            handleRead = url => {
+                if (url.pathname !== previewPath) return;
+                return realFetch(url).then(response => response.json()).then(snapshot => json(protectedDelete ?
+                    {...snapshot, paper: {...snapshot.paper, sheets: 20}} : {...snapshot, sheets: 20}));
+            };
             form.requestSubmit(submit);
             await until(() => message.textContent.includes('Данные изменились') && !submit.disabled,
                 'A changed snapshot did not request confirmation');
@@ -172,9 +242,12 @@ async ({phase}) => {
             form.requestSubmit();
             await until(() => !dialog.open && !row(paper.id), 'Confirmed deletion did not remove its row');
             await until(() => document.activeElement.id === 'paperSearch', 'Focus did not return after deleting the row');
-            check(writes.length === 1 && writes[0].path === '/deletePaper' && writes[0].values.has('_csrf') &&
+            const removedByExpectedRoute = protectedDelete ?
+                writes[0]?.method === 'DELETE' && writes[0]?.path === '/api/papers-v2/' + paper.id && !!writes[0]?.key :
+                writes[0]?.path === '/deletePaper' && writes[0]?.values.has('_csrf');
+            check(writes.length === 1 && removedByExpectedRoute &&
                 !(await catalogue()).some(item => item.id === paper.id), 'Deletion was duplicated or did not commit');
-            checks.push('SUPER_ADMIN, актуальный снимок, отмена, повторное подтверждение после изменения и однократный POST');
+            checks.push('SUPER_ADMIN, актуальный снимок, отмена, повторное подтверждение и однократное удаление');
 
             handleRead = undefined;
             const untracked = (await catalogue()).find(item => item.name === untrackedName);
@@ -187,12 +260,32 @@ async ({phase}) => {
                 throw new TypeError('Response lost after commit');
             };
             form.requestSubmit(submit);
-            await until(() => message.textContent.includes('не подтверждён'), 'Lost deletion response was not reported');
+            await until(() => message.textContent.includes(protectedDelete ? 'Исходная команда сохранена' : 'не подтверждён'),
+                'Lost deletion response was not reported');
             form.requestSubmit();
             check(writes.length === 2 && dialog.open && submit.disabled &&
                 !(await catalogue()).some(item => item.id === untracked.id), 'Unknown deletion result triggered another write');
             dialog.querySelector('footer [data-operation-close]').click();
-            checks.push('Потерянный ответ после удаления «Без учёта» не вызвал повторный POST');
+            checks.push('Потерянный ответ после удаления «Без учёта» не вызвал автоматический повтор');
+            await until(() => !dialog.open, 'Deletion recovery dialog did not close');
+            $('#paperDeleteRecovery button').click();
+            if (protectedDelete) {
+                const retry = dialog.querySelector('[data-delete-retry]');
+                await until(() => dialog.open && !retry.hidden && !retry.disabled,
+                    'Protected recovery did not offer the original command');
+                check(writes.length === 2, 'Opening recovery sent a write');
+                handleWrite = undefined;
+                retry.click();
+            }
+            await until(() => !dialog.open && $('#paperDeleteRecovery').hidden, 'Read-only deletion check did not finish');
+            if (protectedDelete) {
+                check(writes.length === 3 && writes[2].key === writes[1].key && writes[2].body === writes[1].body,
+                    'Protected recovery did not send the exact original command');
+                checks.push('Защищённое удаление восстановлено явным повтором исходной команды');
+            } else {
+                check(writes.length === 2, 'Read-only deletion check sent a write');
+                checks.push('Проверка исхода удаления завершилась чтением каталога');
+            }
         }
 
         if (phase === 'journal') {

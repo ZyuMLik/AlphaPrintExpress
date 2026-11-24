@@ -4,8 +4,10 @@ import com.zyumlik.springboot.alphaprintexpress.config.PaperEditorActivation;
 import com.zyumlik.springboot.alphaprintexpress.config.SecurityConfig;
 import com.zyumlik.springboot.alphaprintexpress.controller.PaperController;
 import com.zyumlik.springboot.alphaprintexpress.controller.PaperWriteErrorHandler;
+import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperDeleteController;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperEditorController;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperRestController;
+import com.zyumlik.springboot.alphaprintexpress.controller.REST.SessionContextController;
 import com.zyumlik.springboot.alphaprintexpress.model.MyUser;
 import com.zyumlik.springboot.alphaprintexpress.model.Office;
 import com.zyumlik.springboot.alphaprintexpress.model.Paper;
@@ -16,14 +18,18 @@ import com.zyumlik.springboot.alphaprintexpress.repository.PaperOperationReposit
 import com.zyumlik.springboot.alphaprintexpress.repository.PaperRepository;
 import com.zyumlik.springboot.alphaprintexpress.repository.UserRepository;
 import com.zyumlik.springboot.alphaprintexpress.service.OfficeServiceImpl;
+import com.zyumlik.springboot.alphaprintexpress.service.PaperDeleteService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperEditorService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperLogsServiceImpl;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperServiceImpl;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperWriteService;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSessionEvent;
+import jakarta.servlet.http.HttpSessionListener;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.web.servlet.ServletListenerRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
@@ -44,8 +50,21 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 @Import({SecurityConfig.class, PaperController.class, PaperRestController.class, PaperEditorController.class,
         PaperEditorActivation.class, PaperWriteErrorHandler.class, PaperWriteService.class, PaperEditorService.class,
         PaperServiceImpl.class, OfficeServiceImpl.class, PaperLogsServiceImpl.class, PaperOperationRepository.class,
-        PapersV2EditorLab.SyntheticData.class, PapersMvcLab.LabMarker.class})
+        PapersV2EditorLab.SyntheticData.class, PapersMvcLab.LabMarker.class, ShaktiFactsLab.class,
+        SessionContextController.class, PapersLabCalculator.class, PaperDeleteController.class, PaperDeleteService.class})
 class PapersMvcLab {
+    @Bean
+    ServletListenerRegistrationBean<HttpSessionListener> labSessionTimeout() {
+        int seconds = Integer.parseInt(System.getenv().getOrDefault("PAPERS_EDITOR_LAB_SESSION_SECONDS", "0"));
+        if (seconds < 0 || seconds > 120) throw new IllegalArgumentException("Invalid lab session timeout");
+        return new ServletListenerRegistrationBean<>(new HttpSessionListener() {
+            @Override
+            public void sessionCreated(HttpSessionEvent event) {
+                if (seconds > 0) event.getSession().setMaxInactiveInterval(seconds);
+            }
+        });
+    }
+
     @Bean
     PersistenceManagedTypes paperEntities() {
         return PersistenceManagedTypes.of(Paper.class.getName(), Office.class.getName(),
@@ -60,6 +79,8 @@ class PapersMvcLab {
                     7, "paper-lab", password, "ROLE_ADMIN");
             jdbc.update("INSERT INTO users (id, name, password, roles) VALUES (?, ?, ?, ?)",
                     8, "paper-lab-super", password, "ROLE_SUPER_ADMIN");
+            jdbc.update("INSERT INTO users (id, name, password, roles) VALUES (?, ?, ?, ?)",
+                    9, "paper-lab-other", password, "ROLE_ADMIN");
         };
     }
 

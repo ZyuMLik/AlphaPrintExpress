@@ -1,6 +1,7 @@
 package com.zyumlik.springboot.alphaprintexpress.config;
 
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperEditorController;
+import com.zyumlik.springboot.alphaprintexpress.controller.REST.SessionContextController;
 import com.zyumlik.springboot.alphaprintexpress.service.MyUserDetailService;
 import org.springframework.boot.autoconfigure.web.servlet.WebMvcAutoConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -25,6 +26,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.RememberMeServices;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.rememberme.TokenBasedRememberMeServices;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.util.matcher.AndRequestMatcher;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.util.matcher.DispatcherTypeRequestMatcher;
@@ -67,11 +70,17 @@ public class SecurityConfig {
                     new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
                     new AntPathRequestMatcher(PaperEditorController.PATH + "/**")));
         }
+        var denied = new AccessDeniedHandlerImpl();
         return http.csrf(Customizer.withDefaults())
+                .exceptionHandling(errors -> errors.accessDeniedHandler((request, response, failure) -> {
+                    if (failure instanceof CsrfException) response.setHeader("X-APE-Request-Error", "csrf");
+                    denied.handle(request, response, failure);
+                }))
                 .addFilterBefore(new AccountLookupFailureFilter(),
                         org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter.class)
                 .addFilterAfter(new AccountStateFilter(repository, rememberMeKey),
                         org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter.class)
+                .addFilterAfter(new ExpectedAccountFilter(), AccountStateFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(new AndRequestMatcher(
                                 new DispatcherTypeRequestMatcher(DispatcherType.ERROR),
@@ -79,6 +88,7 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/error").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/error").permitAll()
+                        .requestMatchers(HttpMethod.GET, SessionContextController.PATH).permitAll()
 
                         .requestMatchers(HttpMethod.GET,
                                 "/", "/papers", "/papersKrilova", "/papersMarksa", "/searchPapers",

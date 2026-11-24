@@ -3,6 +3,7 @@ package com.zyumlik.springboot.alphaprintexpress;
 import com.zyumlik.springboot.alphaprintexpress.controller.AboutCompany;
 import com.zyumlik.springboot.alphaprintexpress.controller.LoginController;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperRestController;
+import com.zyumlik.springboot.alphaprintexpress.controller.REST.SessionContextController;
 import com.zyumlik.springboot.alphaprintexpress.config.SecurityConfig;
 import com.zyumlik.springboot.alphaprintexpress.repository.UserRepository;
 import com.zyumlik.springboot.alphaprintexpress.service.LoginService;
@@ -27,12 +28,14 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.mockito.Mockito.when;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 
-@WebMvcTest(controllers = {AboutCompany.class, LoginController.class, PaperRestController.class})
+@WebMvcTest(controllers = {AboutCompany.class, LoginController.class, PaperRestController.class, SessionContextController.class})
 @Import(SecurityConfig.class)
 @AutoConfigureMockMvc(print = MockMvcPrint.NONE)
 @TestPropertySource(properties = {
@@ -85,7 +88,8 @@ class SecurityMvcTests {
                         .with(csrf().useInvalidToken())
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("name", "test-user"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("X-APE-Request-Error", "csrf"));
     }
 
     @Test
@@ -182,6 +186,32 @@ class SecurityMvcTests {
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("X-APE-Request-Error"));
+    }
+
+    @Test
+    void contextExposesOnlyCurrentAccountWithNoStore() throws Exception {
+        mockMvc.perform(get(SessionContextController.PATH))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.accountId").doesNotExist())
+                .andExpect(jsonPath("$.paperAdmin").value(false))
+                .andExpect(jsonPath("$.csrfToken").isNotEmpty());
+        mockMvc.perform(get(SessionContextController.PATH).session(authenticatedAdminSession()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accountId").value("1"))
+                .andExpect(jsonPath("$.paperAdmin").value(true))
+                .andExpect(jsonPath("$.paperDelete").value(false));
+    }
+
+    @Test
+    void currentAccountCannotSubmitOriginalAccountsCommandEvenWithValidCsrf() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/papers")
+                        .session(authenticatedAdminSession()).with(csrf())
+                        .header("X-APE-Expected-Account", "2")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().string("X-APE-Request-Error", "account-changed"));
     }
 }

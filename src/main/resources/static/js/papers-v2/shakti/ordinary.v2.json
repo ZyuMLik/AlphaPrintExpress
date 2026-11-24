@@ -1,0 +1,1129 @@
+{
+  "schema_version": 1,
+  "collection": "Факты от профессора Шакти",
+  "status": "approved",
+  "created_at": "2026-11-21",
+  "facts": [
+    {
+      "id": "SHK-001",
+      "category": "Полиграфия",
+      "text": "В мокром офсете печатающие участки формы принимают краску, а увлажняющий раствор на пробельных участках помогает её отталкивать.",
+      "source_url": "https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=P1009O71.TXT",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-002",
+      "category": "Полиграфия",
+      "text": "В офсете изображение сначала переходит с формы на резинотканевое полотно, а уже затем — на бумагу.",
+      "source_url": "https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=P1009O71.TXT",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-003",
+      "category": "Полиграфия",
+      "text": "В четырёхкрасочном офсете каждую краску печатают с отдельной формы. Цветовые слои точно совмещают, чтобы получился единый рисунок.",
+      "source_url": "https://helpx.adobe.com/indesign/desktop/print/ink-and-color-management/process-colors-cmyk-overview.html",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-004",
+      "category": "Полиграфия",
+      "text": "В LED-UV принтерах ультрафиолет отверждает чернила. У некоторых моделей отпечаток можно сразу передать на следующую операцию без дополнительной сушки.",
+      "source_url": "https://mimaki.com/news/product/entry-88955.html",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-005",
+      "category": "Полиграфия",
+      "text": "Белая UV-краска помогает печатать на прозрачных материалах и создавать многослойные изображения.",
+      "source_url": "https://mimaki.com/news/product/entry-88955.html",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-006",
+      "category": "Полиграфия",
+      "text": "Некоторые широкоформатные принтеры Mimaki умеют не только печатать UV-изображение, но и вырезать его по контуру.",
+      "source_url": "https://mimaki.com/product/inkjet/print-cut/ucjv300-series/1000/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-007",
+      "category": "Полиграфия",
+      "text": "При DTF-печати рисунок сначала наносят на специальную плёнку. Затем с неё изображение переносят на ткань с помощью термопресса.",
+      "source_url": "https://epson.com/dtg-dtf-printers-for-makers",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-008",
+      "category": "Полиграфия",
+      "text": "При DTF-переносе с термоклеевым порошком его наносят на ещё влажный отпечаток. Нагрев отверждает клеевой слой, после чего рисунок переносят на ткань термопрессом.",
+      "source_url": "https://epson.com/dtg-dtf-printers-for-makers",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-042",
+      "category": "Мир животных",
+      "text": "Во внутреннем уголке кошачьего глаза есть третье веко — тонкая мигательная перепонка. Она защищает глаз от царапин и помогает сохранять его поверхность влажной.",
+      "source_url": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feline-vision-problems-host-possible-causes",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-009",
+      "category": "Мир животных",
+      "text": "За сетчаткой кошачьего глаза расположен отражающий слой — тапетум. Он помогает лучше видеть при слабом освещении.",
+      "source_url": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feline-vision-problems-host-possible-causes",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-010",
+      "category": "Мир животных",
+      "text": "У вомбатов помёт имеет форму небольших кубиков. Такая необычная форма образуется в кишечнике.",
+      "source_url": "https://www.nationalgeographic.com/animals/article/wombat-poop-cube-why-is-it-square-shaped",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-011",
+      "category": "Мир животных",
+      "text": "У осьминога три сердца: два направляют кровь через жабры, а третье разносит её по телу.",
+      "source_url": "https://ocean.si.edu/ocean-life/invertebrates/octopuses-squids-and-relatives",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-012",
+      "category": "Мир животных",
+      "text": "Кровь осьминога голубая: кислород в ней переносит вещество с медью — гемоцианин.",
+      "source_url": "https://ocean.si.edu/ocean-life/invertebrates/octopuses-squids-and-relatives",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-013",
+      "category": "Мир животных",
+      "text": "У морских коньков потомство вынашивает самец: самка помещает икру в его выводковую сумку.",
+      "source_url": "https://oceanservice.noaa.gov/facts/seahorse.html",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-014",
+      "category": "Мир животных",
+      "text": "Морской конёк может цепляться закрученным хвостом за водоросли и другие опоры.",
+      "source_url": "https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/lined-seahorse/",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-015",
+      "category": "Мир животных",
+      "text": "Гигантский тихоокеанский осьминог умеет менять окраску, чтобы сливаться с окружением. В опытах такие осьминоги также учились открывать банки.",
+      "source_url": "https://caseagrant.ucsd.edu/seafood-profiles/giant-pacific-octopus",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-016",
+      "category": "Космос",
+      "text": "Один оборот Венеры вокруг оси длится примерно 243 земных суток — дольше её года, который занимает около 225 суток.",
+      "source_url": "https://science.nasa.gov/venus/venus-facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-017",
+      "category": "Космос",
+      "text": "На Венере Солнце восходит на западе и заходит на востоке: планета вращается в обратную сторону относительно Земли.",
+      "source_url": "https://science.nasa.gov/venus/venus-facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-018",
+      "category": "Космос",
+      "text": "Год на Меркурии длится всего 88 земных суток. Меркурий движется по орбите вокруг Солнца быстрее любой другой планеты.",
+      "source_url": "https://science.nasa.gov/mercury/facts/",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-019",
+      "category": "Космос",
+      "text": "От одного полудня до следующего на Меркурии проходит около 176 земных суток.",
+      "source_url": "https://science.nasa.gov/mercury/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-020",
+      "category": "Космос",
+      "text": "На Марсе находится Олимп — крупнейший известный вулкан Солнечной системы.",
+      "source_url": "https://science.nasa.gov/mars/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-021",
+      "category": "Космос",
+      "text": "Средняя плотность Сатурна — около 0,69 грамма на кубический сантиметр. Это примерно две трети плотности воды.",
+      "source_url": "https://ssd.jpl.nasa.gov/planets/phys_par.html",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-022",
+      "category": "Космос",
+      "text": "На северном полюсе Сатурна наблюдается огромный шестиугольный атмосферный поток.",
+      "source_url": "https://science.nasa.gov/saturn/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-023",
+      "category": "Космос",
+      "text": "Уран вращается почти лёжа на боку: наклон его оси составляет примерно 98 градусов.",
+      "source_url": "https://science.nasa.gov/uranus/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-024",
+      "category": "Наука и природа",
+      "text": "Лёд плавает, потому что его плотность ниже плотности жидкой воды.",
+      "source_url": "https://www.usgs.gov/water-science-school/science/water-density",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-025",
+      "category": "Наука и природа",
+      "text": "При замерзании обычная вода увеличивается в объёме примерно на 9 %.",
+      "source_url": "https://www.usgs.gov/water-science-school/science/water-density",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-026",
+      "category": "Наука и природа",
+      "text": "Приблизительно при +4 °C пресная вода имеет максимальную плотность.",
+      "source_url": "https://www.usgs.gov/water-science-school/science/water-density",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-027",
+      "category": "Наука и природа",
+      "text": "Морская вода обычно плотнее пресной из-за растворённых солей.",
+      "source_url": "https://www.usgs.gov/water-science-school/science/water-density",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-028",
+      "category": "Наука и природа",
+      "text": "Радуга появляется, когда солнечный свет преломляется и отражается внутри капель воды.",
+      "source_url": "https://www.nesdis.noaa.gov/about/k-12-education/optical-phenomena/what-causes-rainbow",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-029",
+      "category": "Наука и природа",
+      "text": "У второй радуги над основной цвета идут в обратном порядке: внутри капель свет отражается дважды.",
+      "source_url": "https://www.nesdis.noaa.gov/about/k-12-education/optical-phenomena/what-causes-rainbow",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-030",
+      "category": "Наука и природа",
+      "text": "Морские приливы вызваны в основном притяжением Луны, но Солнце тоже заметно влияет на них.",
+      "source_url": "https://www.usgs.gov/observatories/hvo/news/volcano-watch-tidal-lunacy",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-031",
+      "category": "Наука и природа",
+      "text": "Участки земной коры могут смещаться на миллиметры и сантиметры в год — это измеряют геодезическими приборами.",
+      "source_url": "https://earthquake.usgs.gov/research/eqproc/sliprates.php",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-032",
+      "category": "История изобретений",
+      "text": "В 1796 году Алоиз Зенефельдер разработал литографию. Он наносил рисунок на плоский камень, с которого затем печатал оттиски.",
+      "source_url": "https://cameo.mfa.org/wiki/Lithograph_stone",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-033",
+      "category": "История изобретений",
+      "text": "Известная Библия Гутенберга была напечатана в Майнце примерно в 1455 году.",
+      "source_url": "https://guides.loc.gov/gutenberg",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-034",
+      "category": "История изобретений",
+      "text": "По оценкам Библию Гутенберга напечатали тиражом около 180 экземпляров.",
+      "source_url": "https://www.loc.gov/exhibits/bibles/interactives/gutenberg/index.html",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-035",
+      "category": "История изобретений",
+      "text": "Примерно 145 экземпляров Библии Гутенберга были отпечатаны на бумаге, а остальные — на пергамене.",
+      "source_url": "https://www.loc.gov/exhibits/bibles/interactives/gutenberg/index.html",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-036",
+      "category": "История изобретений",
+      "text": "Подвижные металлические литеры применяли в Корее задолго до печати Библии Гутенберга.",
+      "source_url": "https://www.loc.gov/exhibits/bibles/interactives/gutenberg/index.html",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-037",
+      "category": "История изобретений",
+      "text": "Около 1462 года Альбрехт Пфистер напечатал в Бамберге немецкое издание «Библии бедных». На его страницах текст, набранный подвижными литерами, соседствует с гравюрами на дереве.",
+      "source_url": "https://kdih.badw.de/datenbank/druck/16/0/a",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-038",
+      "category": "История изобретений",
+      "text": "В начале XX века Айра Рубел применил офсет для печати на бумаге. Изображение на бумагу переносил промежуточный цилиндр с резинотканевым полотном.",
+      "source_url": "https://www.ub.edu/artsgrafiques/sites/default/files/base%20de%20dades/the_rebirth_of_lithographic_printing.pdf",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-039",
+      "category": "История изобретений",
+      "text": "В 1946 году Луи Мойру и Рене Игонне показали прототип фотонаборной машины Lumitype. Она формировала набор с помощью света.",
+      "source_url": "https://www.invent.org/inductees/louis-marius-moyroud",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-043",
+      "category": "Полиграфия",
+      "text": "В ксилографии рисунок вырезают на деревянной доске, а краску наносят на выступающие участки формы.",
+      "source_url": "https://www.metmuseum.org/pt/perspectives/series/materials-and-techniques",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-044",
+      "category": "Полиграфия",
+      "text": "В глубокой печати краска удерживается в углублениях формы. Например, в офорте она заполняет протравленные линии и участки, которые затем отпечатываются на бумаге.",
+      "source_url": "https://www.metmuseum.org/perspectives/materials-and-techniques-printmaking-etching",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-045",
+      "category": "Полиграфия",
+      "text": "При офорте рисунок на металлической пластине протравливают кислотой через защитный слой лака.",
+      "source_url": "https://www.metmuseum.org/perspectives/materials-and-techniques-printmaking-etching",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-046",
+      "category": "Полиграфия",
+      "text": "В шелкографии краску продавливают через сетку, а закрытые участки сетки работают как трафарет.",
+      "source_url": "https://www.metmuseum.org/perspectives/materials-and-techniques-printmaking-screenprint",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-047",
+      "category": "Полиграфия",
+      "text": "В литографии рисунок наносят на плоскую форму. После химической обработки печатающие участки принимают краску, а увлажнённые пробельные участки её отталкивают.",
+      "source_url": "https://www.metmuseum.org/perspectives/materials-and-techniques-printmaking-lithograph",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-048",
+      "category": "Полиграфия",
+      "text": "В многокрасочной ротационной глубокой печати у каждой краски своя секция с печатным цилиндром. Полотно последовательно проходит через эти секции.",
+      "source_url": "https://www.epa.gov/sites/default/files/2020-11/documents/c4s09-2.pdf",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-049",
+      "category": "Полиграфия",
+      "text": "В ротационной глубокой печати объём ячейки на цилиндре влияет на количество краски в отпечатке. Меняя глубину или площадь ячеек, получают разные тона.",
+      "source_url": "https://www.epa.gov/sites/default/files/2020-11/documents/c4s09-2.pdf",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-050",
+      "category": "Полиграфия",
+      "text": "Печатающая головка Epson MicroPiezo выталкивает капли чернил механическим движением пьезоэлемента, без нагрева чернил.",
+      "source_url": "https://files.support.epson.com/pdf/600q__/600q__ti.pdf",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-051",
+      "category": "История изобретений",
+      "text": "В ранней литографии бумагу требовалось равномерно прижимать к печатному камню. Слишком сильное давление на узком участке могло его расколоть.",
+      "source_url": "https://amhistory.si.edu/docs/harris_printing_presses_graphic_arts_2_1996.pdf",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-052",
+      "category": "История изобретений",
+      "text": "К 1820 году скребковые литографские прессы стали заметно меньше, чем первые модели. Появились даже переносные варианты.",
+      "source_url": "https://amhistory.si.edu/docs/harris_printing_presses_graphic_arts_2_1996.pdf",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-053",
+      "category": "История изобретений",
+      "text": "Литографы XIX века могли снять с камня оттиск жирной краской на специальной бумаге. Через неё рисунок переносили на другой камень или на цинковую пластину.",
+      "source_url": "https://www.mfa.org/beyond-the-gallery/sylvester-koehler-exploring-print-history/print-history-in-1892-catalogue",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-054",
+      "category": "История изобретений",
+      "text": "Первые общегосударственные марки США поступили в продажу 1 июля 1847 года. На пятицентовой был Бенджамин Франклин, на десятицентовой — Джордж Вашингтон.",
+      "source_url": "https://facts.usps.com/1847-2/",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-055",
+      "category": "История изобретений",
+      "text": "Первые общегосударственные марки США печатали на листах без перфорации. Почтовые служащие отделяли марки ножницами. Перфорированные марки появились в США в 1857 году.",
+      "source_url": "https://facts.usps.com/1847-2/",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-056",
+      "category": "История изобретений",
+      "text": "В декабре 1854 года братья Уильям и Генри Бемроуз подали заявку на машину для перфорации бумаги. Патент выдали в июне 1855-го. В 1857 году в США переделанную машину применили для перфорации почтовых марок.",
+      "source_url": "https://www.stormthecastle.com/stamp-collecting/free-books/CHASE-3c-U-S-1851-1857-%2B-8-pp-Bookmarked.pdf#page=177",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-057",
+      "category": "История изобретений",
+      "text": "Американские марки Space Twins вышли в 1967 году. Для печати этого парного выпуска использовали и гравюру, и литографию.",
+      "source_url": "https://www.mysticstamp.com/1331-32-1967-5c-accomplishments-in-space/",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-058",
+      "category": "История изобретений",
+      "text": "15 ноября 1974 года почта США выпустила самоклеящуюся рождественскую марку с флюгером в виде голубя. Изображённый флюгер находится в Маунт-Верноне.",
+      "source_url": "https://about.usps.com/who/profile/history/christmas-holiday-stamps.htm",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-059",
+      "category": "Мир животных",
+      "text": "Кораллы — не растения, а животные. Многие из них живут в симбиозе с микроскопическими водорослями.",
+      "source_url": "https://oceanservice.noaa.gov/facts/coral.html",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-060",
+      "category": "Мир животных",
+      "text": "Коралловые рифы растут благодаря полипам, которые создают твёрдый скелет из карбоната кальция.",
+      "source_url": "https://oceanservice.noaa.gov/facts/coralmadeof.html",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-061",
+      "category": "Мир животных",
+      "text": "Летучие мыши — единственные млекопитающие, способные к активному полёту, а не только к планированию.",
+      "source_url": "https://www.nps.gov/subjects/bats/how-bats-fly.htm",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-062",
+      "category": "Мир животных",
+      "text": "Многие насекомоядные летучие мыши находят добычу с помощью эхолокации — по отражению издаваемых ими звуков.",
+      "source_url": "https://www.nps.gov/subjects/bats/echolocation.htm",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-063",
+      "category": "Мир животных",
+      "text": "Колибри умеют зависать на месте и летать назад: их крылья движутся настолько быстро, что это трудно заметить.",
+      "source_url": "https://www.nationalzoo.si.edu/animals/news/how-do-you-weigh-hummingbird",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-064",
+      "category": "Мир животных",
+      "text": "Некоторые бабочки пробуют листья лапками. Так самка может определить, подходит ли растение для откладки яиц.",
+      "source_url": "https://www.floridamuseum.ufl.edu/exhibits/blog/butterfly-moment-how-do-they-taste/",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-065",
+      "category": "Мир животных",
+      "text": "У некоторых морских звёзд на концах лучей есть светочувствительные глазки, различающие свет и тень.",
+      "source_url": "https://ocean.si.edu/ocean-life/invertebrates/sea-stars-urchins-and-relatives",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-066",
+      "category": "Мир животных",
+      "text": "Возраст самой крупной гренландской акулы в исследованной выборке оценили примерно в 392 года. С учётом неопределённости метода оценка лежала в диапазоне от 272 до 512 лет.",
+      "source_url": "https://www.canada.ca/en/environment-climate-change/services/species-risk-public-registry/cosewic-assessments-status-reports/greenland-shark-2025.html",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-067",
+      "category": "Космос",
+      "text": "Юпитер вращается быстрее всех планет Солнечной системы: один оборот занимает около 9,9 часа.",
+      "source_url": "https://science.nasa.gov/jupiter/jupiter-facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-068",
+      "category": "Космос",
+      "text": "Большое Красное Пятно на Юпитере — гигантский атмосферный вихрь. Надёжные наблюдения именно этого вихря известны с 1831 года.",
+      "source_url": "https://science.nasa.gov/solar-system/planets/jupiter/jupiters-great-red-spot-getting-taller-as-it-shrinks/",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-069",
+      "category": "Космос",
+      "text": "Ганимед, спутник Юпитера, больше планеты Меркурий и является крупнейшим спутником Солнечной системы.",
+      "source_url": "https://science.nasa.gov/jupiter/jupiter-moons/ganymede/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-070",
+      "category": "Космос",
+      "text": "Ганимед — единственный известный спутник планеты с собственным магнитным полем.",
+      "source_url": "https://science.nasa.gov/jupiter/jupiter-moons/ganymede/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-071",
+      "category": "Космос",
+      "text": "На спутнике Сатурна Титане есть озёра и моря из жидких углеводородов, в том числе метана и этана.",
+      "source_url": "https://science.nasa.gov/solar-system/moons/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-072",
+      "category": "Космос",
+      "text": "У Луны нет «вечно тёмной» стороны: её дальнее полушарие тоже регулярно освещается Солнцем.",
+      "source_url": "https://science.nasa.gov/moon/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-073",
+      "category": "Космос",
+      "text": "Солнечная система совершает полный оборот вокруг центра Млечного Пути примерно за 230 миллионов лет.",
+      "source_url": "https://science.nasa.gov/solar-system/solar-system-facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-074",
+      "category": "Космос",
+      "text": "Под ледяной корой Европы, спутника Юпитера, вероятно, скрывается огромный океан жидкой воды.",
+      "source_url": "https://science.nasa.gov/jupiter/jupiter-facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-075",
+      "category": "Наука и природа",
+      "text": "После землетрясения сейсмические P-волны приходят к приборам раньше S-волн, потому что распространяются быстрее.",
+      "source_url": "https://earthquake.usgs.gov/earthquakes/events/1906calif/18april/earthwaves.php",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-076",
+      "category": "Наука и природа",
+      "text": "В P-волне частицы породы колеблются вдоль направления движения волны, а в S-волне — поперёк.",
+      "source_url": "https://earthquake.usgs.gov/earthquakes/events/1906calif/18april/earthwaves.php",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-077",
+      "category": "Наука и природа",
+      "text": "Гром возникает из-за стремительного расширения воздуха, который нагревает электрический разряд молнии.",
+      "source_url": "https://www.weather.gov/safety/lightning-science-overview",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-078",
+      "category": "Наука и природа",
+      "text": "В канале молнии воздух может нагреваться примерно до 28 000 °C — значительно горячее поверхности Солнца.",
+      "source_url": "https://www.weather.gov/safety/lightning-science-overview",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-079",
+      "category": "Наука и природа",
+      "text": "Расплавленная порода под землёй называется магмой, а после выхода на поверхность — лавой.",
+      "source_url": "https://www.usgs.gov/media/audio/what-difference-between-magma-and-lava",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-080",
+      "category": "Наука и природа",
+      "text": "Вязкая магма хуже выпускает газы, поэтому давление может расти и приводить к взрывным извержениям.",
+      "source_url": "https://www.usgs.gov/faqs/how-do-volcanoes-erupt",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-081",
+      "category": "Наука и природа",
+      "text": "Около 97 % всей воды Земли находится в океане, который покрывает более 70 % поверхности планеты.",
+      "source_url": "https://oceanservice.noaa.gov/facts/oceanwater.html",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-082",
+      "category": "Наука и природа",
+      "text": "Часть морской соли попадает в океан с реками: вода вымывает минералы из горных пород на суше.",
+      "source_url": "https://www.usgs.gov/faqs/why-ocean-salty",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-083",
+      "category": "Полиграфия",
+      "text": "Флексография печатает с гибких рельефных форм. Её часто используют для упаковки и этикеток.",
+      "source_url": "https://viv.nl/en/production/printing/flexographic-printing/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-084",
+      "category": "Полиграфия",
+      "text": "Во флексографии краску на форму подаёт анилоксовый вал с множеством выгравированных ячеек.",
+      "source_url": "https://data.epo.org/publication-server/rest/v1.2/patents/EP1292120NWA2/document.pdf",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-085",
+      "category": "Полиграфия",
+      "text": "В цифровой печати можно менять данные от экземпляра к экземпляру: например, имена или персональные номера.",
+      "source_url": "https://specialpapers.fedrigoni.com/nam/glossary/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-086",
+      "category": "Полиграфия",
+      "text": "Граммаж бумаги измеряют в г/м²: он показывает массу одного квадратного метра листа, а не его толщину.",
+      "source_url": "https://specialpapers.fedrigoni.com/nam/glossary/",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-087",
+      "category": "Полиграфия",
+      "text": "Направление волокон бумаги влияет на качество биговки, сгибания и других послепечатных операций.",
+      "source_url": "https://specialpapers.fedrigoni.com/nam/glossary/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-088",
+      "category": "Полиграфия",
+      "text": "Перед сгибанием плотной бумаги часто делают биг — канавку по линии сгиба, чтобы уменьшить риск трещин.",
+      "source_url": "https://specialpapers.fedrigoni.com/nam/glossary/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-089",
+      "category": "Полиграфия",
+      "text": "В лазерном принтере тонер переносится электростатически, а затем закрепляется на бумаге нагревом и давлением.",
+      "source_url": "https://kaas.hpcloud.hp.com/pdf-public/pdf_380033_en-US-1.pdf",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-090",
+      "category": "Полиграфия",
+      "text": "В струйной печати краситель может быть растворён в чернилах, а пигмент состоит из мельчайших твёрдых частиц.",
+      "source_url": "https://www.hp.com/us-en/tech-takes/printers/glossary/inkjet-printers.html",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-091",
+      "category": "Мир животных",
+      "text": "Розовый цвет фламинго связан с каротиноидами из пищи: водорослей и мелких рачков.",
+      "source_url": "https://nationalzoo.si.edu/animals/news/why-are-flamingos-pink-and-other-flamingo-facts",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-092",
+      "category": "Мир животных",
+      "text": "Фламинго процеживают пищу из воды, опуская голову клювом вниз и прокачивая воду языком.",
+      "source_url": "https://nationalzoo.si.edu/animals/news/why-are-flamingos-pink-and-other-flamingo-facts",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-093",
+      "category": "Мир животных",
+      "text": "Гнездо фламинго похоже на небольшой грязевой вулкан. Оба родителя помогают высиживать яйцо.",
+      "source_url": "https://nationalzoo.si.edu/animals/news/why-are-flamingos-pink-and-other-flamingo-facts",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-094",
+      "category": "Мир животных",
+      "text": "«Рог» нарвала — это длинный зуб, который обычно вырастает из верхней челюсти самца.",
+      "source_url": "https://oceanexplorer.noaa.gov/ocean-fact/narwhal/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-095",
+      "category": "Мир животных",
+      "text": "У медуз нет мозга в привычном смысле: сигналы по телу передаёт сеть нервных клеток.",
+      "source_url": "https://ocean.si.edu/ocean-life/invertebrates/jellyfish-and-comb-jellies",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-096",
+      "category": "Мир животных",
+      "text": "У кубомедуз сложные глаза с хрусталиками расположены на небольших чувствительных органах — ропалиях.",
+      "source_url": "https://ocean.si.edu/ocean-life/invertebrates/jellyfish-and-comb-jellies",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-097",
+      "category": "Мир животных",
+      "text": "Скелет акулы состоит преимущественно из хряща, а не из костей.",
+      "source_url": "https://ocean.si.edu/ocean-life/sharks-rays/sharks",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-098",
+      "category": "Мир животных",
+      "text": "Акулы регулярно теряют зубы и отращивают новые: за жизнь у некоторых видов сменяются тысячи зубов.",
+      "source_url": "https://ocean.si.edu/ocean-life/sharks-rays/sharks",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-099",
+      "category": "Космос",
+      "text": "Ио, спутник Юпитера, — самое вулканически активное тело Солнечной системы: на нём сотни вулканов.",
+      "source_url": "https://science.nasa.gov/jupiter/jupiter-moons/io/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-100",
+      "category": "Космос",
+      "text": "С поверхности Энцелада, спутника Сатурна, в космос вырываются струи водяного пара и частиц льда.",
+      "source_url": "https://science.nasa.gov/saturn/moons/enceladus/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-101",
+      "category": "Космос",
+      "text": "Ледяные выбросы Энцелада подпитывают одно из колец Сатурна — разреженное кольцо E.",
+      "source_url": "https://science.nasa.gov/saturn/moons/enceladus/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-102",
+      "category": "Космос",
+      "text": "Тритон, крупнейший спутник Нептуна, движется по орбите в сторону, обратную вращению планеты.",
+      "source_url": "https://science.nasa.gov/neptune/moons/triton/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-103",
+      "category": "Космос",
+      "text": "Из-за долгого обращения Нептуна вокруг Солнца каждый сезон на этой планете длится более 40 земных лет.",
+      "source_url": "https://science.nasa.gov/neptune/neptune-facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-104",
+      "category": "Космос",
+      "text": "На Плутоне есть горы высотой до нескольких километров, сложенные из водяного льда.",
+      "source_url": "https://science.nasa.gov/dwarf-planets/pluto/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-105",
+      "category": "Космос",
+      "text": "Большинство известных астероидов обращается вокруг Солнца между орбитами Марса и Юпитера.",
+      "source_url": "https://science.nasa.gov/solar-system/asteroids/facts/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-106",
+      "category": "Космос",
+      "text": "Луна обходит Землю примерно за 27,3 суток, но полный цикл её фаз длится около 29,5 суток.",
+      "source_url": "https://science.nasa.gov/moon/moon-phases/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-107",
+      "category": "Наука и природа",
+      "text": "Небо кажется голубым, потому что молекулы воздуха сильнее рассеивают коротковолновый свет.",
+      "source_url": "https://www.nesdis.noaa.gov/about/k-12-education/atmosphere/why-the-sky-blue",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-108",
+      "category": "Наука и природа",
+      "text": "На закате солнечный свет проходит более длинный путь в атмосфере, и красные оттенки становятся заметнее.",
+      "source_url": "https://www.noaa.gov/jetstream/clouds/color-of-clouds",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-109",
+      "category": "Наука и природа",
+      "text": "Полярное сияние возникает, когда энергичные частицы возбуждают атомы и молекулы верхней атмосферы.",
+      "source_url": "https://science.nasa.gov/sun/auroras/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-110",
+      "category": "Наука и природа",
+      "text": "Зелёный цвет полярного сияния обычно создают возбуждённые атомы кислорода на большой высоте.",
+      "source_url": "https://science.nasa.gov/sun/auroras/",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-111",
+      "category": "Наука и природа",
+      "text": "Туман — это облако, которое образуется у самой поверхности земли.",
+      "source_url": "https://www.nesdis.noaa.gov/about/k-12-education/atmosphere/whats-the-difference-between-fog-and-clouds",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-112",
+      "category": "Наука и природа",
+      "text": "Некоторые куски пемзы плавают в воде: газ, удерживаемый в порах этой вулканической породы, снижает её среднюю плотность.",
+      "source_url": "https://vcresearch.berkeley.edu/news/how-x-rays-helped-solve-mystery-floating-rocks",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-113",
+      "category": "Наука и природа",
+      "text": "В горах вода кипит при более низкой температуре, потому что атмосферное давление с высотой падает.",
+      "source_url": "https://www.usgs.gov/water-science-school/science/facts-about-water",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-114",
+      "category": "Наука и природа",
+      "text": "Облака часто белые, потому что крошечные капли рассеивают солнечный свет разных цветов примерно одинаково.",
+      "source_url": "https://www.noaa.gov/jetstream/clouds/color-of-clouds",
+      "reviewed_on": "2026-11-16"
+    },
+    {
+      "id": "SHK-115",
+      "category": "История изобретений",
+      "text": "«Чёрный пенни» — первая в мире клеевая почтовая марка. В Британии она стала действительной для оплаты писем 6 мая 1840 года.",
+      "source_url": "https://www.royalmintmuseum.org.uk/journal/guest-articles/penny-black",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-116",
+      "category": "История изобретений",
+      "text": "Первую британскую почтовую марку «Чёрный пенни» украшал портрет королевы Виктории. На печатной форме было 240 изображений марки — на целый лист.",
+      "source_url": "https://www.royalmintmuseum.org.uk/journal/guest-articles/penny-black",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-117",
+      "category": "История изобретений",
+      "text": "В 1837 году Роуленд Хилл предложил брать небольшую единую плату за пересылку писем одного весового разряда. Плату должен был вносить отправитель заранее.",
+      "source_url": "https://postalmuseum.si.edu/sites/default/files/education/pdfs/design-it-lesson-1.pdf",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-118",
+      "category": "История изобретений",
+      "text": "В 1938 году Честер Карлсон и Отто Корнеи получили первый успешный электрофотографический отпечаток. Этот способ лёг в основу ксерографии.",
+      "source_url": "https://xerox.com/downloads/dl/usa/en/innovation/innovation_storyofxerography.pdf",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-119",
+      "category": "История изобретений",
+      "text": "В 1959 году представили копировальный аппарат Xerox 914. От первого удачного опыта Карлсона до показа аппарата прошло больше двадцати лет.",
+      "source_url": "https://xerox.com/downloads/dl/usa/en/innovation/innovation_storyofxerography.pdf",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-120",
+      "category": "История изобретений",
+      "text": "В 1967 году Гэри Старквезер предложил формировать изображение в копировальном аппарате лазером. После перехода в исследовательский центр Xerox PARC в 1971-м он построил первый лазерный принтер.",
+      "source_url": "https://www.computerhistory.org/revolution/story/351",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-121",
+      "category": "История изобретений",
+      "text": "В 1874 году в продажу поступила пишущая машинка Remington Sholes & Glidden. У неё уже была раскладка QWERTY, а печатала она только прописными буквами.",
+      "source_url": "https://collection.powerhouse.com.au/object/238772",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-122",
+      "category": "История изобретений",
+      "text": "26 июня 1974 года в супермаркете Marsh в штате Огайо впервые отсканировали код UPC при розничной продаже. Под сканер положили пачку жевательной резинки.",
+      "source_url": "https://support.gs1.org/support/solutions/articles/43000734073-gs1-historical-timeline",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-123",
+      "category": "Полиграфия",
+      "text": "В процессной печати CMYK используют голубую, пурпурную, жёлтую и чёрную краски. Сочетая их в разных пропорциях, получают разные цвета и оттенки.",
+      "source_url": "https://helpx.adobe.com/indesign/desktop/print/ink-and-color-management/process-colors-cmyk-overview.html",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-124",
+      "category": "Полиграфия",
+      "text": "Печатный растр передаёт оттенки мелкими точками. В одних растрах меняется размер точек, в других — плотность их размещения. На обычном расстоянии они сливаются в зрительно сплошной тон.",
+      "source_url": "https://specialpapers.fedrigoni.com/nam/glossary/",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-125",
+      "category": "Полиграфия",
+      "text": "Плашечная краска — это заранее приготовленная смесь; для неё обычно нужна отдельная печатная форма, в отличие от цвета, собранного из CMYK.",
+      "source_url": "https://helpx.adobe.com/indesign/desktop/print/ink-and-color-management/process-colors-cmyk-overview.html",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-126",
+      "category": "Полиграфия",
+      "text": "Регистрационные метки — небольшие мишени, по которым совмещают отдельные цветоделённые изображения при многокрасочной печати.",
+      "source_url": "https://helpx.adobe.com/illustrator/desktop/save-and-export/export-files-to-different-formats/add-printers-marks-and-bleeds.html",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-127",
+      "category": "Полиграфия",
+      "text": "Обрезные метки показывают, где нужно разрезать отпечатанный лист, и помогают контролировать положение будущего обрезного формата.",
+      "source_url": "https://helpx.adobe.com/illustrator/desktop/save-and-export/export-files-to-different-formats/add-printers-marks-and-bleeds.html",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-128",
+      "category": "Полиграфия",
+      "text": "Вылеты — это продолжение изображения за линию обрезки: они нужны, чтобы после резки по краю не осталась белая полоска.",
+      "source_url": "https://helpx.adobe.com/illustrator/desktop/save-and-export/export-files-to-different-formats/add-printers-marks-and-bleeds.html",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-129",
+      "category": "Полиграфия",
+      "text": "Контрольные цветовые шкалы могут содержать CMYK-плашки и серые поля с шагом 10%; по ним печатник оценивает плотность красок.",
+      "source_url": "https://helpx.adobe.com/illustrator/desktop/save-and-export/export-files-to-different-formats/add-printers-marks-and-bleeds.html",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-130",
+      "category": "Полиграфия",
+      "text": "Водяной знак в бумаге можно получить, изменяя толщину бумажного слоя: участки с меньшим количеством волокон становятся заметны на просвет.",
+      "source_url": "https://paper.gatech.edu/watermarks",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-131",
+      "category": "Мир животных",
+      "text": "Медоносная пчела сообщает сородичам о корме виляющим танцем. Угол виляющего пробега на сотах указывает направление, а его длительность несёт информацию о расстоянии.",
+      "source_url": "https://content.ces.ncsu.edu/honey-bee-dance-language",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-132",
+      "category": "Мир животных",
+      "text": "Аксолотль способен восстанавливать потерянные конечности: у места повреждения образуется группа клеток, из которых формируются новые ткани.",
+      "source_url": "https://qrius.si.edu/browse/object/10025484",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-133",
+      "category": "Мир животных",
+      "text": "Морские выдры используют камни и другие твёрдые предметы как инструменты, чтобы раскалывать раковины и панцири добычи.",
+      "source_url": "https://nationalzoo.si.edu/news/smithsonian-study-reveals-tool-using-sea-otters-not-closely-related",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-134",
+      "category": "Мир животных",
+      "text": "Богомоловые креветки воспринимают поляризованный свет; некоторые участки их тела могут выглядеть по-разному для наблюдателя через поляризационные фильтры.",
+      "source_url": "https://ocean.si.edu/ocean-life/invertebrates/built-underwater-polarized-lenses",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-135",
+      "category": "Мир животных",
+      "text": "Дельфины могут спать одним полушарием мозга. Второе при этом остаётся достаточно активным, чтобы поддерживать дыхание.",
+      "source_url": "https://www.fisheries.noaa.gov/feature-story/11-cool-facts-about-whales-dolphins-and-porpoises",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-136",
+      "category": "Мир животных",
+      "text": "Некоторые афалины в заливе Шарк-Бей носят морские губки на морде, когда ищут добычу на дне. Губка, вероятно, помогает защитить морду при обследовании грунта.",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC1157020/",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-137",
+      "category": "Мир животных",
+      "text": "Морские черепахи не могут втянуть голову и ласты под панцирь: их тело приспособлено к быстрому плаванию.",
+      "source_url": "https://www.fisheries.noaa.gov/feature-story/10-tremendous-turtle-facts",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-138",
+      "category": "Мир животных",
+      "text": "Некоторые монархи из восточной популяции Северной Америки осенью пролетают свыше 3 000 км до мест зимовки в Мексике. Весной они начинают путь на север, который продолжают следующие поколения.",
+      "source_url": "https://www.fws.gov/species/monarch-danaus-plexippus",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-139",
+      "category": "Космос",
+      "text": "Солнечному свету требуется около 8 минут 20 секунд, чтобы добраться от Солнца до Земли.",
+      "source_url": "https://science.nasa.gov/mission/voyager/voyager-1/voyager-1-what-is-a-light-day/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-140",
+      "category": "Космос",
+      "text": "Кольца Сатурна состоят из миллиардов частиц льда и камня. Большинство — размером от пылинки до дома, хотя встречаются и более крупные глыбы.",
+      "source_url": "https://science.nasa.gov/saturn/facts/",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-141",
+      "category": "Космос",
+      "text": "Венера — самая горячая планета Солнечной системы: её плотная атмосфера удерживает тепло из-за мощного парникового эффекта.",
+      "source_url": "https://science.nasa.gov/venus/venus-facts/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-142",
+      "category": "Космос",
+      "text": "Солнечные сутки на Марсе длятся около 24,6 часа; марсианские сутки называют солами.",
+      "source_url": "https://science.nasa.gov/mars/facts/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-143",
+      "category": "Космос",
+      "text": "Фобос, крупнейший спутник Марса, облетает планету примерно три раза за марсианские сутки и постепенно приближается к ней.",
+      "source_url": "https://science.nasa.gov/mars/moons/phobos/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-144",
+      "category": "Космос",
+      "text": "Луна тоже испытывает лунотрясения: их регистрировали сейсмометры, оставленные астронавтами программы «Аполлон».",
+      "source_url": "https://science.nasa.gov/moon/moonquakes/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-145",
+      "category": "Космос",
+      "text": "В постоянно затенённых кратерах у полюсов Меркурия может сохраняться водяной лёд, несмотря на высокие температуры освещённой поверхности.",
+      "source_url": "https://science.nasa.gov/mercury/facts/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-146",
+      "category": "Космос",
+      "text": "Луна ежегодно удаляется от Земли примерно на 3,8 сантиметра; это измеряют лазерными отражателями, оставленными на Луне.",
+      "source_url": "https://www.nasa.gov/missions/lro/laser-beams-reflected-between-earth-and-moon-boost-science/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-147",
+      "category": "Наука и природа",
+      "text": "В сухом воздухе Земли около 78% составляет азот и около 21% — кислород; остальная доля приходится на другие газы.",
+      "source_url": "https://www.noaa.gov/jetstream/atmosphere",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-148",
+      "category": "Наука и природа",
+      "text": "В морской воде звук распространяется примерно со скоростью 1 500 м/с, а в воздухе — около 340 м/с.",
+      "source_url": "https://oceanservice.noaa.gov/facts/sound.html",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-149",
+      "category": "Наука и природа",
+      "text": "Смена времён года связана прежде всего с наклоном земной оси примерно на 23,4°, а не с тем, что Земля то ближе, то дальше от Солнца.",
+      "source_url": "https://science.nasa.gov/earth/facts/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-150",
+      "category": "Наука и природа",
+      "text": "Снежные кристаллы обычно имеют шестилучевую симметрию: её задаёт порядок, в котором молекулы воды располагаются в кристалле льда.",
+      "source_url": "https://www.noaa.gov/stories/how-do-snowflakes-form-science-behind-snow",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-151",
+      "category": "Наука и природа",
+      "text": "Около 68% пресной воды Земли хранится в ледниках, ледяных щитах и постоянном снежном покрове.",
+      "source_url": "https://www.noaa.gov/education/resource-collections/freshwater/water-cycle",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-152",
+      "category": "Наука и природа",
+      "text": "Растения возвращают воду в атмосферу через листья: испарение с их поверхности называется транспирацией.",
+      "source_url": "https://www.noaa.gov/education/resource-collections/freshwater/water-cycle",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-153",
+      "category": "Наука и природа",
+      "text": "Океан кажется синим не только из-за отражения неба: вода сильнее поглощает красные части спектра, поэтому до наблюдателя лучше доходят синие оттенки.",
+      "source_url": "https://oceanservice.noaa.gov/facts/oceanblue.html",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-154",
+      "category": "Наука и природа",
+      "text": "Магнитосфера Земли отклоняет многие заряженные частицы солнечного ветра. Благодаря этому она помогает защищать планету и её атмосферу.",
+      "source_url": "https://science.nasa.gov/science-research/earth-science/earths-magnetosphere-protecting-our-planet-from-harmful-space-energy/",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-155",
+      "category": "История изобретений",
+      "text": "Снимок Жозефа Ньепса, созданный в 1827 году, считается самой ранней сохранившейся фотографией, полученной с помощью камеры-обскуры.",
+      "source_url": "https://www.hrc.utexas.edu/niepce-heliograph/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-156",
+      "category": "История изобретений",
+      "text": "К 1824 году пятнадцатилетний Луи Брайль разработал систему письма с ячейкой из шести выпуклых точек. В ней 63 комбинации с хотя бы одной точкой, а также пустая ячейка.",
+      "source_url": "https://www.rnib.org.uk/living-with-sight-loss/education-and-learning/braille-tactile-codes/braille-through-the-years-past-present-and-future/",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-157",
+      "category": "История изобретений",
+      "text": "Ласло Биро вместе с братом-химиком Дьёрдем разработал подходящие чернила для шариковой ручки: первый прототип показали в 1931 году, а патенты подали в 1938-м.",
+      "source_url": "https://www.dpma.de/en/explore/milestones/inventions-that-made-history/ballpoint-pen",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-158",
+      "category": "История изобретений",
+      "text": "В конце 1830-х Сэмюэл Морзе и Альфред Вейл работали над телеграфом и его кодом. Первое официальное сообщение по линии Вашингтон — Балтимор отправили 24 мая 1844 года.",
+      "source_url": "https://www.nps.gov/articles/000/the-transcontinental-telegraph.htm",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-159",
+      "category": "История изобретений",
+      "text": "В 1968 году Спенсер Сильвер разработал клей, от которого поверхности легко отделялись. Арт Фрай применил его для закладок, а в 1980-м 3M выпустила листки Post-it.",
+      "source_url": "https://www.post-it.com/3M/en_US/post-it/contact-us/about-us/",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-160",
+      "category": "История изобретений",
+      "text": "В 1984 году Чак Халл разработал стереолитографию — один из первых практических методов 3D-печати; его принтер SLA-1 появился в 1987 году.",
+      "source_url": "https://www.vam.ac.uk/articles/at-the-press-of-a-button-a-va-history-of-3d-printing",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-161",
+      "category": "История изобретений",
+      "text": "Китайская письменная традиция связывает усовершенствование бумагоделия с чиновником Цай Лунем около 105 года н. э. Бумага в Китае существовала и раньше.",
+      "source_url": "https://bioresources.cnr.ncsu.edu/resources/on-paper-a-celebration-of-two-millennia-of-the-work-and-craft-of-papermakers/",
+      "reviewed_on": "2026-11-23"
+    },
+    {
+      "id": "SHK-162",
+      "category": "История изобретений",
+      "text": "В 1877 году Томас Эдисон создал фонограф — первую машину, которая могла не только записывать звук, но и воспроизводить его.",
+      "source_url": "https://americanhistory.si.edu/documentsgallery/exhibitions/hear-my-voice/4.html",
+      "reviewed_on": "2026-11-21"
+    }
+  ],
+  "revision": 2
+}

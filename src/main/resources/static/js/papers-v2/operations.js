@@ -1,7 +1,7 @@
 (() => {
     const stock = document.getElementById('stock');
     const status = document.getElementById('paperOperationStatus');
-    const {request, showActions, RequestError, captureFields, restoreFields,
+    const {request, write, refreshSession, showActions, RequestError, captureFields, restoreFields,
         saveDraft, readDraft, clearDraft, preserveBeforeReload} = window.apeRequest;
     const accept = {Accept: 'application/json, application/problem+json'};
     const unknownOutcome = 'Результат операции не подтверждён. Проверьте каталог и журнал перед новой попыткой.';
@@ -61,10 +61,11 @@
         };
     }
 
-    async function send(url, options, {expected, timeout} = {}) {
+    async function send(url, options, {expected, timeout, scope} = {}) {
         try {
-            const result = await request(url, {...options, headers: {...accept, ...options.headers}},
-                {timeout, empty: expected === 204});
+            const payload = {...options, headers: {...accept, ...options.headers}};
+            const settings = {timeout, empty: expected === 204};
+            const result = scope ? await write(url, payload, settings, scope) : await request(url, payload, settings);
             if (expected && result.status !== expected) throw new RequestError('invalid', result.status);
             return result.data;
         } catch (error) {
@@ -80,12 +81,13 @@
         }
     }
 
-    function read(url, signal) {
-        return send(url, {cache: 'no-store', signal}, {timeout: 12000});
+    function read(url, signal, actor) {
+        const headers = actor ? {'X-APE-Expected-Account': actor} : undefined;
+        return send(url, {cache: 'no-store', signal, headers}, {timeout: 12000});
     }
 
-    function post(form, values, expected) {
-        return send(form.action, {method: 'POST', body: values}, {expected});
+    function post(form, values, expected, scope) {
+        return send(form.action, {method: 'POST', body: values}, {expected, scope});
     }
 
     function removeRequest(url, operation) {
@@ -97,11 +99,12 @@
             headers: {'Content-Type': 'application/json', [csrfHeader]: csrf,
                 'Idempotency-Key': operation.key},
             body: operation.body
-        }, {expected: 204});
+        }, {expected: 204, scope: {actor: remove.dialog.dataset.actor, authority: 'paperDelete'}});
     }
 
     function rejected(error) {
-        return error instanceof RejectedRequest || ['unauthorized', 'forbidden'].includes(error.kind);
+        return error instanceof RejectedRequest ||
+            ['unauthorized', 'account-changed', 'forbidden', 'stale-csrf', 'refreshed-csrf'].includes(error.kind);
     }
 
     function explain(error, fallback) {
@@ -147,10 +150,12 @@
         let draft;
         let writing = false;
         let uncertain = false;
+        let restoreBlocked = false;
+        const scope = {actor: create.dialog.dataset.actor, authority: 'paperAdmin'};
 
         function keepDraft() {
             draft = {fields: captureFields(fields), uncertain};
-            saveDraft(draftKey, draft);
+            return saveDraft(draftKey, draft);
         }
 
         function clearErrors() {
@@ -182,33 +187,49 @@
             showActions(create.actions);
         });
 
-        link.addEventListener('click', event => {
+        link.addEventListener('click', async event => {
             if (!canOpen(event)) return;
             event.preventDefault();
             status.textContent = '';
             const saved = draft ?? readDraft(draftKey);
             resetForm();
+            restoreBlocked = Boolean(saved);
+            create.open(link);
             if (saved) {
                 draft = saved;
+                submit.disabled = true;
+                create.busy(true);
+                try {
+                    await refreshSession(scope);
+                } catch (error) {
+                    create.message.textContent = error.message + ' Исходный черновик сохранён.';
+                    showActions(create.actions, error, () => preserveBeforeReload(draftKey, saved, create.message));
+                    return;
+                } finally {
+                    create.busy(false);
+                }
+                restoreBlocked = false;
                 restoreFields(fields, saved.fields);
                 sheets.disabled = untracked.checked;
                 submit.disabled = uncertain = saved.uncertain;
                 checked.hidden = !uncertain;
                 discard.hidden = uncertain;
-            }
-            create.open(link);
-            if (saved) {
                 create.message.textContent = uncertain ? unknownOutcome : 'Черновик восстановлен. Проверьте поля перед отправкой.';
             }
         });
         untracked.addEventListener('change', () => { sheets.disabled = untracked.checked; });
-        form.addEventListener('input', () => { if (draft) keepDraft(); });
+        form.addEventListener('input', () => { if (draft && !restoreBlocked) keepDraft(); });
         form.addEventListener('submit', async event => {
             event.preventDefault();
-            if (!create.dialog.open || writing || uncertain) return;
+            if (!create.dialog.open || writing || uncertain || restoreBlocked) return;
             writing = true;
             uncertain = true;
-            keepDraft();
+            if (!keepDraft()) {
+                writing = uncertain = false;
+                keepDraft();
+                create.message.textContent = 'Запрос не отправлен. Браузер не смог сохранить данные для проверки результата.';
+                return;
+            }
             submit.disabled = true;
             discard.hidden = true;
             create.busy(true);
@@ -218,8 +239,10 @@
             try {
                 const values = new URLSearchParams(new FormData(form));
                 if (untracked.checked) values.set('sheets', '-1');
-                const paper = paperSnapshot(await post(form, values, 201));
-                publish(paper.id, paper, 'Бумага добавлена в филиале «' + paper.officePaper.office + '».');
+                const paper = paperSnapshot(await post(form, values, 201, scope));
+                const message = 'Бумага добавлена в филиале «' + paper.officePaper.office + '».';
+                publish(paper.id, paper, message);
+                stock.dispatchEvent(new CustomEvent('papers:created', {detail: {paper, message}}));
                 create.message.textContent = '';
                 uncertain = false;
                 draft = undefined;
@@ -254,7 +277,7 @@
             }
         });
         create.dialog.addEventListener('close', () => {
-            if (!create.dialog.open && create.message.textContent && !writing) {
+            if (!create.dialog.open && create.message.textContent && !writing && !restoreBlocked) {
                 keepDraft();
             }
         });
@@ -273,12 +296,10 @@
         const storageKey = 'ape.papers-v2.delete:' + previewUrl + ':' + remove.dialog.dataset.actor;
         let pending = {};
         let storageReadable = true;
-        if (protectedDelete) {
-            try {
-                pending = JSON.parse(sessionStorage.getItem(storageKey)) ?? {};
-            } catch {
-                storageReadable = false;
-            }
+        try {
+            pending = JSON.parse(sessionStorage.getItem(storageKey)) ?? {};
+        } catch {
+            storageReadable = false;
         }
         let snapshot;
         let reading;
@@ -380,7 +401,7 @@
         async function load(id, signal) {
             const url = protectedDelete ? `${previewUrl}/${id}/delete-preview` :
                 remove.dialog.dataset.paperUrl + '/' + id;
-            const value = await read(url, signal);
+            const value = await read(url, signal, remove.dialog.dataset.actor);
             if (protectedDelete) {
                 if (!value?.paper || typeof value.version !== 'string') throw new Error('Invalid delete snapshot');
                 value.paper.version = value.version;
@@ -407,9 +428,24 @@
             operation = pending[id];
             details.hidden = true;
             submit.disabled = true;
-            retry.hidden = !operation;
+            retry.hidden = !operation || operation.legacy;
             retry.disabled = false;
             const signal = reading = remove.open(opener);
+            if (operation?.legacy) {
+                remove.message.textContent = 'Результат удаления неизвестен. Повторная отправка заблокирована. Сверьте каталог и журнал.';
+                try {
+                    const {data} = await request(remove.dialog.dataset.paperUrl, {cache: 'no-store', signal,
+                        headers: {'X-APE-Expected-Account': remove.dialog.dataset.actor}});
+                    if (!signal.aborted && Array.isArray(data) && data.every(paper => Number.isSafeInteger(paper?.id)) &&
+                        !data.some(paper => paper.id === id) && forgetPending(id)) {
+                        publish(id, null, 'Позиция отсутствует в каталоге.');
+                        remove.dialog.close();
+                    }
+                } catch {
+                    // Keep the operation blocked until a successful read confirms absence.
+                }
+                return;
+            }
             if (operation) {
                 remove.message.textContent = 'Результат удаления позиции ' + id +
                     ' неизвестен. Повтор исходной команды может завершить удаление, если сервер ещё не применил её.';
@@ -476,7 +512,7 @@
         }
 
         retry.addEventListener('click', () => {
-            if (remove.dialog.open && operation && !busy) resolveDelete(Number(input.value));
+            if (remove.dialog.open && operation && !operation.legacy && !busy) resolveDelete(Number(input.value));
         });
         renderRecovery();
 
@@ -507,12 +543,24 @@
                     return;
                 }
                 remove.message.textContent = 'Удаляем бумагу…';
+                operation = {legacy: true};
+                pending[id] = operation;
+                if (!persistPending()) {
+                    delete pending[id];
+                    operation = undefined;
+                    renderRecovery();
+                    remove.message.textContent = 'Запрос не отправлен. Браузер не смог сохранить состояние операции.';
+                    return;
+                }
                 sending = true;
-                await post(form, new URLSearchParams(new FormData(form)), 204);
+                await post(form, new URLSearchParams(new FormData(form)), 204,
+                    {actor: remove.dialog.dataset.actor, authority: 'paperDelete'});
+                forgetPending(id);
                 publish(id, null, 'Бумага удалена.');
                 remove.dialog.close();
             } catch (error) {
                 const refused = rejected(error);
+                if (sending && refused) forgetPending(id);
                 if (!sending || !refused) snapshot = undefined;
                 const fallback = sending ? unknownOutcome : 'Не удалось проверить актуальность позиции. Откройте окно ещё раз.';
                 remove.message.textContent = sending && !refused ?

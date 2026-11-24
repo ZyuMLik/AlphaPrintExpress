@@ -5,16 +5,19 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.2.3</version>
+        <version>3.5.16</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>com.zyumlik.springboot</groupId>
     <artifactId>AlphaPrintExpress</artifactId>
-    <version>1.5.0</version>
+    <version>1.5.2</version>
     <name>AlphaPrintExpress</name>
     <description>AlphaPrintExpress</description>
     <properties>
         <java.version>17</java.version>
+        <tomcat.version>10.1.62</tomcat.version>
+        <!-- Keep the JDBC driver used by 1.5.0 while the deployment target is MySQL 5.7. -->
+        <mysql.version>8.3.0</mysql.version>
     </properties>
     <dependencies>
         <dependency>
@@ -95,9 +98,8 @@
 
 
         <dependency>
-            <groupId>org.hibernate</groupId>
-            <artifactId>hibernate-validator</artifactId>
-            <version>8.0.1.Final</version>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
 
         <dependency>
@@ -233,6 +235,16 @@
     </profiles>
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <!-- Also exclude drafts left in target/classes by an incremental build. -->
+                    <excludes>
+                        <exclude>shakti-facts/*.reviewed-draft.json</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>

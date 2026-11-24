@@ -1,0 +1,285 @@
+{
+  "schema_version": 1,
+  "additions": [
+    {
+      "id": "SHK-123",
+      "category": "Полиграфия",
+      "text": "Полноцветная процессная печать CMYK использует четыре базовые краски: голубую, пурпурную, жёлтую и чёрную; из их сочетаний получают тысячи оттенков.",
+      "source_url": "https://helpx.adobe.com/indesign/desktop/print/ink-and-color-management/process-colors-cmyk-overview.html",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-124",
+      "category": "Полиграфия",
+      "text": "В растрированной печати оттенки передаются точками разного размера и расположения: на обычном расстоянии глаз воспринимает их как сплошной тон.",
+      "source_url": "https://helpx.adobe.com/indesign/desktop/print/ink-and-color-management/process-colors-cmyk-overview.html",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-125",
+      "category": "Полиграфия",
+      "text": "Плашечная краска — это заранее приготовленная смесь; для неё обычно нужна отдельная печатная форма, в отличие от цвета, собранного из CMYK.",
+      "source_url": "https://helpx.adobe.com/indesign/desktop/print/ink-and-color-management/process-colors-cmyk-overview.html",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-126",
+      "category": "Полиграфия",
+      "text": "Регистрационные метки — небольшие мишени, по которым совмещают отдельные цветоделённые изображения при многокрасочной печати.",
+      "source_url": "https://helpx.adobe.com/illustrator/desktop/save-and-export/export-files-to-different-formats/add-printers-marks-and-bleeds.html",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-127",
+      "category": "Полиграфия",
+      "text": "Обрезные метки показывают, где нужно разрезать отпечатанный лист, и помогают контролировать положение будущего обрезного формата.",
+      "source_url": "https://helpx.adobe.com/illustrator/desktop/save-and-export/export-files-to-different-formats/add-printers-marks-and-bleeds.html",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-128",
+      "category": "Полиграфия",
+      "text": "Вылеты — это продолжение изображения за линию обрезки: они нужны, чтобы после резки по краю не осталась белая полоска.",
+      "source_url": "https://helpx.adobe.com/illustrator/desktop/save-and-export/export-files-to-different-formats/add-printers-marks-and-bleeds.html",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-129",
+      "category": "Полиграфия",
+      "text": "Контрольные цветовые шкалы могут содержать CMYK-плашки и серые поля с шагом 10%; по ним печатник оценивает плотность красок.",
+      "source_url": "https://helpx.adobe.com/illustrator/desktop/save-and-export/export-files-to-different-formats/add-printers-marks-and-bleeds.html",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-130",
+      "category": "Полиграфия",
+      "text": "Водяной знак в бумаге можно получить, изменяя толщину бумажного слоя: участки с меньшим количеством волокон становятся заметны на просвет.",
+      "source_url": "https://paper.gatech.edu/watermarks",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-131",
+      "category": "Мир животных",
+      "text": "Пчёлы-разведчицы сообщают сородичам о найденном цветочном участке с помощью «виляющего танца»: направление и длительность движений передают направление и расстояние до корма.",
+      "source_url": "https://gardens.si.edu/gardens/pollinator-garden/why-what-when-where-who-how-pollination/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-132",
+      "category": "Мир животных",
+      "text": "Аксолотль способен восстанавливать потерянные конечности: у места повреждения образуется группа клеток, из которых формируются новые ткани.",
+      "source_url": "https://qrius.si.edu/browse/object/10025484",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-133",
+      "category": "Мир животных",
+      "text": "Морские выдры используют камни и другие твёрдые предметы как инструменты, чтобы раскалывать раковины и панцири добычи.",
+      "source_url": "https://nationalzoo.si.edu/news/smithsonian-study-reveals-tool-using-sea-otters-not-closely-related",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-134",
+      "category": "Мир животных",
+      "text": "Богомоловые креветки воспринимают поляризованный свет; некоторые участки их тела могут выглядеть по-разному для наблюдателя через поляризационные фильтры.",
+      "source_url": "https://ocean.si.edu/ocean-life/invertebrates/built-underwater-polarized-lenses",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-135",
+      "category": "Мир животных",
+      "text": "Во время сна дельфины отдыхают только одним полушарием мозга, а второе остаётся активным, чтобы животное могло всплывать и дышать.",
+      "source_url": "https://www.fisheries.noaa.gov/feature-story/11-cool-facts-about-whales-dolphins-and-porpoises",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-136",
+      "category": "Мир животных",
+      "text": "Некоторые афалины в заливе Шарк-Бей надевают морские губки на кончик морды, защищая его, когда ищут пищу на морском дне.",
+      "source_url": "https://www.fisheries.noaa.gov/feature-story/11-cool-facts-about-whales-dolphins-and-porpoises",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-137",
+      "category": "Мир животных",
+      "text": "Морские черепахи не могут втянуть голову и ласты под панцирь: их тело приспособлено к быстрому плаванию.",
+      "source_url": "https://www.fisheries.noaa.gov/feature-story/10-tremendous-turtle-facts",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-138",
+      "category": "Мир животных",
+      "text": "Восточные популяции бабочек-монархов осенью преодолевают более 3 000 км до мест зимовки в Мексике; весеннее возвращение на север продолжают несколько поколений потомков.",
+      "source_url": "https://home.nps.gov/articles/000/milkweed-and-monarchs.htm",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-139",
+      "category": "Космос",
+      "text": "Солнечному свету требуется около 8 минут 20 секунд, чтобы добраться от Солнца до Земли.",
+      "source_url": "https://science.nasa.gov/mission/voyager/voyager-1/voyager-1-what-is-a-light-day/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-140",
+      "category": "Космос",
+      "text": "Кольца Сатурна состоят из миллиардов отдельных частиц льда и камня — от пылинок до глыб размером с дом.",
+      "source_url": "https://science.nasa.gov/saturn/facts/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-141",
+      "category": "Космос",
+      "text": "Венера — самая горячая планета Солнечной системы: её плотная атмосфера удерживает тепло из-за мощного парникового эффекта.",
+      "source_url": "https://science.nasa.gov/venus/venus-facts/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-142",
+      "category": "Космос",
+      "text": "Солнечные сутки на Марсе длятся около 24,6 часа; марсианские сутки называют солами.",
+      "source_url": "https://science.nasa.gov/mars/facts/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-143",
+      "category": "Космос",
+      "text": "Фобос, крупнейший спутник Марса, облетает планету примерно три раза за марсианские сутки и постепенно приближается к ней.",
+      "source_url": "https://science.nasa.gov/mars/moons/phobos/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-144",
+      "category": "Космос",
+      "text": "Луна тоже испытывает лунотрясения: их регистрировали сейсмометры, оставленные астронавтами программы «Аполлон».",
+      "source_url": "https://science.nasa.gov/moon/moonquakes/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-145",
+      "category": "Космос",
+      "text": "В постоянно затенённых кратерах у полюсов Меркурия может сохраняться водяной лёд, несмотря на высокие температуры освещённой поверхности.",
+      "source_url": "https://science.nasa.gov/mercury/facts/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-146",
+      "category": "Космос",
+      "text": "Луна ежегодно удаляется от Земли примерно на 3,8 сантиметра; это измеряют лазерными отражателями, оставленными на Луне.",
+      "source_url": "https://www.nasa.gov/missions/lro/laser-beams-reflected-between-earth-and-moon-boost-science/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-147",
+      "category": "Наука и природа",
+      "text": "В сухом воздухе Земли около 78% составляет азот и около 21% — кислород; остальная доля приходится на другие газы.",
+      "source_url": "https://www.noaa.gov/jetstream/atmosphere",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-148",
+      "category": "Наука и природа",
+      "text": "В морской воде звук распространяется примерно со скоростью 1 500 м/с, а в воздухе — около 340 м/с.",
+      "source_url": "https://oceanservice.noaa.gov/facts/sound.html",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-149",
+      "category": "Наука и природа",
+      "text": "Смена времён года связана прежде всего с наклоном земной оси примерно на 23,4°, а не с тем, что Земля то ближе, то дальше от Солнца.",
+      "source_url": "https://science.nasa.gov/earth/facts/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-150",
+      "category": "Наука и природа",
+      "text": "Снежные кристаллы обычно имеют шестилучевую симметрию: её задаёт порядок, в котором молекулы воды располагаются в кристалле льда.",
+      "source_url": "https://www.noaa.gov/stories/how-do-snowflakes-form-science-behind-snow",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-151",
+      "category": "Наука и природа",
+      "text": "Около 68% пресной воды Земли хранится в ледниках, ледяных щитах и постоянном снежном покрове.",
+      "source_url": "https://www.noaa.gov/education/resource-collections/freshwater/water-cycle",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-152",
+      "category": "Наука и природа",
+      "text": "Растения возвращают воду в атмосферу через листья: испарение с их поверхности называется транспирацией.",
+      "source_url": "https://www.noaa.gov/education/resource-collections/freshwater/water-cycle",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-153",
+      "category": "Наука и природа",
+      "text": "Океан кажется синим не только из-за отражения неба: вода сильнее поглощает красные части спектра, поэтому до наблюдателя лучше доходят синие оттенки.",
+      "source_url": "https://oceanservice.noaa.gov/facts/oceanblue.html",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-154",
+      "category": "Наука и природа",
+      "text": "Магнитосфера Земли защищает планету от значительной части вредных частиц солнечного и космического происхождения.",
+      "source_url": "https://science.nasa.gov/science-research/earth-science/earths-magnetosphere-protecting-our-planet-from-harmful-space-energy/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-155",
+      "category": "История изобретений",
+      "text": "Снимок Жозефа Ньепса, созданный в 1827 году, считается самой ранней сохранившейся фотографией, полученной с помощью камеры-обскуры.",
+      "source_url": "https://www.hrc.utexas.edu/niepce-heliograph/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-156",
+      "category": "История изобретений",
+      "text": "К 1824 году Луи Брайль, которому было всего 15 лет, разработал систему письма на основе шести выпуклых точек; из ячейки получалось 63 варианта.",
+      "source_url": "https://www.rnib.org.uk/living-with-sight-loss/education-and-learning/braille-tactile-codes/braille-through-the-years-past-present-and-future/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-157",
+      "category": "История изобретений",
+      "text": "Ласло Биро вместе с братом-химиком Дьёрдем разработал подходящие чернила для шариковой ручки: первый прототип показали в 1931 году, а патенты подали в 1938-м.",
+      "source_url": "https://www.dpma.de/en/explore/milestones/inventions-that-made-history/ballpoint-pen",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-158",
+      "category": "История изобретений",
+      "text": "Азбуку Морзе в 1830-х годах разрабатывали Сэмюэл Морзе и его помощник Альфред Вейл; первая телеграфная линия между Вашингтоном и Балтимором передала сообщение в 1844 году.",
+      "source_url": "https://www.nps.gov/articles/000/the-transcontinental-telegraph.htm",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-159",
+      "category": "История изобретений",
+      "text": "Клей для стикеров Post-it появился в 1968 году благодаря разработке Спенсера Сильвера; Арт Фрай придумал использовать его для закладок, а блокноты вышли в продажу в 1980-м.",
+      "source_url": "https://www.moma.org/momaorg/shared/flattened_pages/moma_learning/art-fry-and-spencer-silver-post-it-note-1977/",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-160",
+      "category": "История изобретений",
+      "text": "В 1984 году Чак Халл разработал стереолитографию — один из первых практических методов 3D-печати; его принтер SLA-1 появился в 1987 году.",
+      "source_url": "https://www.vam.ac.uk/articles/at-the-press-of-a-button-a-va-history-of-3d-printing",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-161",
+      "category": "История изобретений",
+      "text": "Традиционные китайские записи связывают развитие технологии бумаги с чиновником Цай Лунем примерно в 105 году н. э.; его имя стало символом раннего китайского бумагоделия.",
+      "source_url": "https://thecpi.org.uk/library/PDF/Public/Publications/Fact%20Sheets/FS_History_July2020.pdf",
+      "reviewed_on": "2026-11-21"
+    },
+    {
+      "id": "SHK-162",
+      "category": "История изобретений",
+      "text": "В 1877 году Томас Эдисон создал фонограф — первую машину, которая могла не только записывать звук, но и воспроизводить его.",
+      "source_url": "https://americanhistory.si.edu/documentsgallery/exhibitions/hear-my-voice/4.html",
+      "reviewed_on": "2026-11-21"
+    }
+  ]
+}

@@ -1,8 +1,14 @@
 (() => {
     const loginUrl = document.currentScript?.dataset.loginUrl ?? '/login';
+    const contextUrl = document.currentScript?.dataset.sessionUrl;
+    let refreshedContext;
     const messages = {
         unauthorized: 'Для продолжения войдите снова.',
-        forbidden: 'Сервер отклонил запрос. Возможно, у вас недостаточно прав или устарел токен защиты формы.',
+        forbidden: contextUrl ? 'У текущей учётной записи недостаточно прав для этой операции.' :
+            'Сервер отклонил запрос. Возможно, у вас недостаточно прав или устарел токен защиты формы.',
+        'account-changed': 'Активна другая учётная запись. Войдите под исходной учётной записью.',
+        'stale-csrf': 'Срок действия токена защиты формы истёк.',
+        'refreshed-csrf': 'Токен защиты формы обновлён. Проверьте данные и повторите действие вручную.',
         redirect: 'Сервер перенаправил запрос. Если требуется вход, войдите снова.',
         html: 'Вместо ожидаемых данных сервер вернул HTML-страницу.',
         invalid: 'Сервер вернул данные в неожиданном формате.',
@@ -37,7 +43,10 @@
                 throw new RequestError(isLogin ? 'unauthorized' : 'redirect', response.status);
             }
             if (response.status === 401 || response.status === 403) {
-                throw new RequestError(response.status === 401 ? 'unauthorized' : 'forbidden', response.status);
+                const reason = response.headers.get('X-APE-Request-Error');
+                const kind = reason === 'csrf' ? 'stale-csrf' : reason === 'account-changed' ? reason :
+                    response.status === 401 ? 'unauthorized' : 'forbidden';
+                throw new RequestError(kind, response.status);
             }
             const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
             if (!response.ok) {
@@ -64,8 +73,48 @@
         }
     }
 
+    async function refreshSession({actor, authority}) {
+        const context = new URL(contextUrl, document.baseURI);
+        if (!contextUrl || context.origin !== location.origin) throw new RequestError('invalid');
+        const {data} = await request(context, {
+            mode: 'same-origin', cache: 'no-store', headers: {Accept: 'application/json'}
+        });
+        if (typeof data?.csrfHeader !== 'string' || typeof data.csrfToken !== 'string' ||
+            !(data.accountId === null || typeof data.accountId === 'string')) throw new RequestError('invalid');
+        if (actor && data.accountId === null) throw new RequestError('unauthorized');
+        if (actor && data.accountId !== actor) throw new RequestError('account-changed');
+        if (authority && data[authority] !== true) throw new RequestError('forbidden');
+        refreshedContext = data;
+    }
+
+    async function write(url, options, requestOptions, scope = {}) {
+        const {actor} = scope;
+        const headers = {...options.headers};
+        if (actor) headers['X-APE-Expected-Account'] = actor;
+        if (refreshedContext && (!actor || refreshedContext.accountId === actor)) {
+            headers[refreshedContext.csrfHeader] = refreshedContext.csrfToken;
+        }
+        try {
+            return await request(url, {...options, headers}, requestOptions);
+        } catch (error) {
+            if (error.kind !== 'stale-csrf' || !contextUrl) throw error;
+            refreshedContext = undefined;
+            try {
+                await refreshSession(scope);
+            } catch (failure) {
+                if (['unauthorized', 'account-changed', 'forbidden'].includes(failure.kind)) {
+                    throw new RequestError(failure.kind, error.status);
+                }
+                throw error;
+            }
+            // The button, not this recovery path, submits the next request.
+            throw new RequestError('refreshed-csrf', error.status);
+        }
+    }
+
     function needsRecovery(error) {
-        return ['unauthorized', 'forbidden', 'redirect'].includes(error?.kind);
+        return ['unauthorized', 'account-changed', 'redirect'].includes(error?.kind) ||
+            (!contextUrl && error?.kind === 'forbidden');
     }
 
     function showActions(container, error, beforeReload) {
@@ -139,6 +188,6 @@
         return false;
     }
 
-    window.apeRequest = {request, needsRecovery, showActions, RequestError,
+    window.apeRequest = {request, write, refreshSession, needsRecovery, showActions, RequestError,
         saveDraft, readDraft, takeDraft, clearDraft, captureFields, restoreFields, preserveBeforeReload};
 })();

@@ -354,7 +354,7 @@ def check_layout(browser, width, screenshots):
                 portrait.left >= 0 && portrait.right <= innerWidth && portrait.top >= 0 &&
                 portrait.bottom > panelBounds.top &&
                 portrait.bottom < Math.min(title.top, close.getBoundingClientRect().top) &&
-                backdrop.backgroundImage === 'none' && backdrop.backgroundColor === 'rgba(10, 29, 65, 0.68)' &&
+                backdrop.backgroundImage === 'none' && backdrop.backgroundColor === 'rgba(10, 29, 65, 0.75)' &&
                 (innerWidth === 320 ? remarkStyle.display === 'none' :
                     remarkStyle.display !== 'none' && remarkStyle.backgroundColor === 'rgba(0, 0, 0, 0)' &&
                     remarkStyle.fontFamily.replaceAll('"', '').startsWith('Trebuchet MS, Calibri, Carlito, Noto Sans') &&
@@ -462,7 +462,8 @@ def check_stock_toolbar(browser, screenshots):
     load_operations_frame(browser, sync_interval=300000)
     button_bounds = """
         const {x, y, width, height} = document.querySelector('[data-catalogue-refresh]').getBoundingClientRect();
-        return [x, y, width, height];
+        const toolbar = document.querySelector('.pv2-stock-toolbar').getBoundingClientRect();
+        return [x - toolbar.x, y - toolbar.y, width, height];
     """
     for width in (390, 1440):
         browser.script("document.querySelector('iframe').style.width = arguments[0] + 'px';", width)
@@ -512,7 +513,8 @@ def check_stock_toolbar(browser, screenshots):
                 time.getBoundingClientRect().right <= button.left && Math.abs(button.right - sync.right) < 1 &&
                 document.activeElement.matches('[data-catalogue-refresh]');
         """), width
-        assert browser.script(button_bounds) == baseline, (width, "success", baseline)
+        after = browser.script(button_bounds)
+        assert after == baseline, (width, "success", baseline, after)
         if screenshots:
             browser.screenshot_frame(screenshots / f"stock-toolbar-{width}.png")
 
@@ -532,7 +534,7 @@ def check_stock_toolbar(browser, screenshots):
         browser.wait_for("""
             const message = document.querySelector('[data-catalogue-message]');
             const toolbar = document.querySelector('.pv2-stock-toolbar');
-            return message.textContent.includes('Не удалось обновить каталог') &&
+            return message.textContent.includes('Сервер не смог выполнить запрос. Обновите каталог вручную.') &&
                 !toolbar.contains(message) && message.getBoundingClientRect().top >= toolbar.getBoundingClientRect().bottom &&
                 getComputedStyle(document.querySelector('[data-catalogue-updated]')).visibility === 'visible';
         """)

@@ -7,7 +7,7 @@
     <th:block th:replace="~{blocks :: bootstrap}"></th:block>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
-    <script defer th:src="@{/js/request-feedback.js}" th:attr="data-login-url=@{/login}"></script>
+    <script defer th:src="@{/js/request-feedback.js}" th:attr="data-login-url=@{/login},data-session-url=@{/api/session-context}"></script>
     <script defer th:src="@{/js/calculator/calculatorPrices.js}"></script>
 
 </head>

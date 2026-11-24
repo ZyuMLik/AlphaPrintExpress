@@ -5,6 +5,7 @@ import com.zyumlik.springboot.alphaprintexpress.config.MyUserDetails;
 import com.zyumlik.springboot.alphaprintexpress.config.SecurityConfig;
 import com.zyumlik.springboot.alphaprintexpress.controller.CalculatorController;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.CalculatorRestController;
+import com.zyumlik.springboot.alphaprintexpress.controller.REST.SessionContextController;
 import com.zyumlik.springboot.alphaprintexpress.model.Calculator.Calculator;
 import com.zyumlik.springboot.alphaprintexpress.model.MyUser;
 import com.zyumlik.springboot.alphaprintexpress.model.PaperPrices;
@@ -50,7 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
-@WebMvcTest(controllers = {CalculatorController.class, CalculatorRestController.class}, properties = {
+@WebMvcTest(controllers = {CalculatorController.class, CalculatorRestController.class, SessionContextController.class}, properties = {
         "spring.config.location=optional:classpath:/calculator-rendering-test-no-config/",
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
                 + "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration",
@@ -154,6 +155,12 @@ class CalculatorPricesRenderingTest {
                 .andExpect(status().isForbidden());
         mvc.perform(form().session(expired).header(token.getHeaderName(), token.getToken()))
                 .andExpect(status().isForbidden());
+
+        var fresh = mvc.perform(get(SessionContextController.PATH)).andExpect(status().isOk()).andReturn();
+        var csrf = json.readTree(fresh.getResponse().getContentAsString());
+        mvc.perform(api().session(session(fresh))
+                        .header(csrf.get("csrfHeader").asText(), csrf.get("csrfToken").asText()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.price").value("30,00"));
     }
 
     @Test

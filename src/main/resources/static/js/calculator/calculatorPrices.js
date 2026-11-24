@@ -11,7 +11,7 @@ const priceResult = document.querySelector(".price-result");
 const btnResult = document.getElementById("result");
 const message = document.getElementById("calculatorRequestStatus");
 const actions = document.getElementById("calculatorRequestActions");
-const {request, showActions, captureFields, restoreFields, takeDraft, preserveBeforeReload} = window.apeRequest;
+const {write, showActions, captureFields, restoreFields, takeDraft, preserveBeforeReload} = window.apeRequest;
 const fields = btnResult.form.querySelectorAll('input:not([type="hidden"]):not([type="button"]), select');
 const draftKey = 'ape.calculator-prices.draft';
 restoreFields(fields, takeDraft(draftKey));
@@ -83,7 +83,7 @@ btnResult.addEventListener('click', async function (e) {
     calculator.drillingQuantity = drillingQuantity.value;
 
     try {
-        const {data: calculatorPricesResult} = await request("api/calculatorPricesResult", {
+        const {data: calculatorPricesResult} = await write("api/calculatorPricesResult", {
             method: "POST",
             body: JSON.stringify(calculator),
             headers: {"Content-Type": "application/json", ...csrfHeaders()}

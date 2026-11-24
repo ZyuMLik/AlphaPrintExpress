@@ -122,7 +122,7 @@ function preview(query = '', catalogueRoute = route) {
     const dialog = new Element('dialog');
     dialog.querySelector = () => new Element('button');
     const selectors = {'#dialog': dialog, '#stockScroll': tableScroll, '[data-live-search]': form, '.pv2-empty': empty,
-        '[data-catalogue-url]': null};
+        '[data-catalogue-url]': null, '.pv2-fact[data-shakti-module]': null};
     page.querySelector = selector => Object.hasOwn(selectors, selector) ? selectors[selector] : new Element();
     page.querySelectorAll = selector => selector === '.pv2-tab' ? tabs : [];
     vm.runInNewContext(source, {
