@@ -1,0 +1,4 @@
+Offline configuration probe; no DB URL or connection.
+093aece9c4d242952c0b8e15aed26afe42c57d40eb54feed1d66addd7f9aa5a3  -
+Flyway Core 10.22.0 profile A: strict naming=true, skipDefaultCallbacks=true, callbacks=[]
+Flyway Core 10.22.0 profile B: strict naming=true, skipDefaultCallbacks=true, callbacks=[]

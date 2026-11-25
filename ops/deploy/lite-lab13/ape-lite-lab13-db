@@ -1,0 +1,248 @@
+#!/bin/bash
+# shellcheck disable=SC2016
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+umask 077
+# No config or address can be supplied by the SSH operator.
+conf=/etc/ape-lite-lab13
+toolchain=/opt/ape-lite-lab13-toolchain
+flyway_version=10.22.0
+launcher_sha=c2fdb7443604dfe4b960433d9d027c961b96a12feb4d331c08886452379e59e3
+cli_path=lib/flyway/flyway-commandline-10.22.0.jar
+cli_sha=21262c97032c9c036e288daa8004b50bb8509a458021656d9193c4c35744a9c5
+driver_path=drivers/mysql-connector-j-8.3.0.jar
+driver_sha=94e7fa815370cdcefed915db7f53f88445fac110f8c3818392b992ec9ee6d295
+schema=ape_lite_lab13
+port=13309
+[[ $# -ge 1 ]] || exit 2
+# SQL_MANIFEST_FUNCTIONS
+mysql_query() {
+    local -a format=()
+    [[ ${2:-} != raw ]] || format+=(--raw)
+    timeout -k 1 4 env -i PATH="$PATH" LC_ALL=C HOME=/nonexistent mysql \
+        --defaults-file=/proc/self/fd/7 --protocol=TCP --host=127.0.0.1 \
+        --port="$port" --database="$schema" --user="$db_user" --connect-timeout=2 \
+        --batch "${format[@]}" --skip-column-names --local-infile=0 --execute="$1" \
+        7<<< "$db_options" 2>/dev/null
+}
+
+check_files() {
+    local group=$1 path
+    shift
+    [[ ! -L $conf && -d $conf && $(stat -c '%u:%g:%a' -- "$conf") == 0:0:755 ]] || return 1
+    for path in "$@"; do
+        [[ ! -L $path && -f $path && $(stat -c '%u:%g:%a' -- "$path") == "0:$group:640" ]] || return 1
+    done
+}
+
+load_client() {
+    local file=$1
+    local -a options
+    [[ $(stat -c '%s' -- "$file") =~ ^[1-9][0-9]{0,2}$ ]] || return 1
+    db_options=$(< "$file") || return 1
+    mapfile -t options <<< "$db_options"
+    [[ ${#options[@]} == 3 && ${options[0]} == '[client]' && ${options[1]} =~ ^user=([A-Za-z][A-Za-z0-9_]{0,31})$ ]] || return 1
+    db_user=${BASH_REMATCH[1]}
+    [[ ${options[2]} =~ ^password=([A-Za-z0-9_.~!@%+=-]{1,128})$ ]] || return 1
+    db_password=${BASH_REMATCH[1]}
+}
+
+load_runtime() {
+    local group
+    group=$(id -g ape-lab13-svc) || return 1
+    check_files "$group" "$conf/mysql.cnf" "$conf/mysql.identity.tsv" "$conf/mysql.grants.tsv" \
+        "$conf/mysql.runtime-tables.txt" && load_client "$conf/mysql.cnf" || return 1
+    runtime_tables=$(< "$conf/mysql.runtime-tables.txt")
+}
+
+load_audit() {
+    local group record release
+    group=$(sql_audit_gid) && [[ $group =~ ^[1-9][0-9]*$ ]] || return 1
+    check_files "$group" "$conf/mysql.history.cnf" "$conf/mysql.history.identity.tsv" \
+        "$conf/flyway-A.conf" "$conf/flyway-B.conf" "$conf/flyway-toolchain.sha256" &&
+        load_client "$conf/mysql.history.cnf" || return 1
+    for release in A B; do
+        [[ $(stat -c '%s' -- "$conf/flyway-$release.conf") =~ ^[1-9][0-9]{0,2}$ ]] || return 1
+        record=$(< "$conf/flyway-$release.conf") || return 1
+        [[ $record == "$(flyway_options "$release")" ]] || return 1
+        sql_manifest "$conf" "$release" 0 "$group" verify || return 1
+    done
+    verify_toolchain
+}
+
+verify_hash() {
+    local digest
+    digest=$(sha256sum < "$1") && [[ ${digest%% *} == "$2" ]]
+}
+
+verify_toolchain() (
+    local invalid expected actual manifest work version drivers pattern
+    [[ ! -L $toolchain && -d $toolchain ]] || return 1
+    invalid=$(find "$toolchain" \( \! -uid 0 -o \! -gid 0 -o -perm /022 -o \! \( -type d -o -type f \) \) -print -quit) || return 1
+    [[ -z $invalid && -x $toolchain/flyway ]] || return 1
+    manifest=$conf/flyway-toolchain.sha256
+    expected=$(awk '
+        length($1) != 64 || $1 ~ /[^0-9a-f]/ || NF != 2 || substr($0,65,2) != "  " ||
+        $2 !~ /^[A-Za-z0-9_][A-Za-z0-9_.+\/-]*$/ || $2 ~ /(^|\/)[.][.]?(\/|$)|\/\/|\/$/ || seen[$2]++ { bad=1 }
+        { print $2 } END { if (bad || !NR) exit 1 }' "$manifest" | sort) || return 1
+    actual=$(find "$toolchain" -type f -printf '%P\n' | sort) || return 1
+    [[ $actual == "$expected" ]] || return 1
+    (cd -- "$toolchain" && sha256sum -c --strict --quiet "$manifest") || return 1
+    drivers=$(find "$toolchain" -type f -iname '*mysql*connector*.jar' -printf '%P\n') || return 1
+    [[ $drivers == "$driver_path" ]] || return 1
+    verify_hash "$toolchain/flyway" "$launcher_sha" && verify_hash "$toolchain/$cli_path" "$cli_sha" &&
+        verify_hash "$toolchain/$driver_path" "$driver_sha" || return 1
+    work=$(mktemp -d /tmp/ape-lite-audit.XXXXXXXX) || return 1
+    trap 'rm -r -- "$work"' EXIT
+    cd -- "$work" || return 1
+    version=$(timeout -k 1 10 env -i PATH="$PATH" LC_ALL=C HOME="$work" JAVA_TOOL_OPTIONS="-Duser.home=$work" \
+        "$toolchain/flyway" -v 2>/dev/null) || return 1
+    pattern="^Flyway([[:space:]][A-Za-z]+)*[[:space:]]${flyway_version//./\\.}([[:space:]]|$)"
+    [[ ${version%%$'\n'*} =~ $pattern ]]
+)
+
+flyway_options() {
+    printf 'flyway.user=%s\nflyway.password=%s\nflyway.locations=filesystem:%s/migrations/%s\n' \
+        "$db_user" "$db_password" "$conf" "$1"
+}
+
+checked_session() {
+    local mode=$1 identity_path=$2 output identity grants
+    output=$(mysql_query 'SELECT @@version, @@server_uuid, @@port, DATABASE(), CURRENT_USER(), (SELECT marker FROM lab_identity WHERE id = 1); SHOW GRANTS FOR CURRENT_USER()' raw) || return 1
+    [[ $output == *$'\n'* ]] || return 1
+    identity=${output%%$'\n'*}
+    grants=${output#*$'\n'}
+    [[ -n $identity && $identity == "$(< "$identity_path")" ]] || return 1
+    if [[ $mode == runtime ]]; then
+        [[ $(printf '%s\n' "$grants" | sort) == "$(< "$conf/mysql.grants.tsv")" ]] || return 1
+    fi
+    python3 -c 'import re, sys
+mode, user, identity, schema, port, table_list = sys.argv[1:]
+version, uuid, db_port, db, account, marker = identity.split("\t")
+if version != "5.7.42" or db != schema or db_port != port or not uuid or not marker:
+    sys.exit(1)
+if account not in (user+"@localhost", user+"@127.0.0.1"):
+    sys.exit(1)
+host = account.split("@")[1]
+owners = {"`{}`@`{}`".format(user, host), "\x27{}\x27@\x27{}\x27".format(user, host)}
+if mode == "runtime":
+    tables = table_list.splitlines()
+    control_tables = {"lab_identity", "flyway_schema_history"}
+    if (not tables or len(tables) != len(set(tables)) or control_tables.intersection(tables)
+            or any(not re.fullmatch(r"[a-z][a-z0-9_]{0,63}", t) for t in tables)):
+        sys.exit(1)
+    prefix = "`" + schema + "`."
+    allowed = {prefix + "`" + table + "`": {"SELECT", "INSERT", "UPDATE", "DELETE"} for table in tables}
+    allowed[prefix + "`lab_identity`"] = {"SELECT"}
+else:
+    allowed = {"`" + schema.replace("_", "\\_") + "`.*": {"SELECT"}}
+seen = {}
+for line in sys.stdin.read().splitlines():
+    match = re.fullmatch(r"GRANT (.+) ON (.+) TO (.+)", line)
+    if not match or match[3] not in owners:
+        sys.exit(1)
+    if match[1] == "USAGE" and match[2] == "*.*":
+        continue
+    scope = match[2]
+    privileges = set(match[1].split(", "))
+    if scope not in allowed or not privileges <= allowed[scope]:
+        sys.exit(1)
+    seen.setdefault(scope, set()).update(privileges)
+sys.exit(seen != allowed)' "$mode" "$db_user" "$identity" "$schema" "$port" "${runtime_tables:-}" <<< "$grants" 2>/dev/null
+}
+
+db_loopback() {
+    ss -H -ltn 'sport = :13309' | awk '$1 == "LISTEN" && $4 == "127.0.0.1:13309" { ok=1 } END { exit !(NR == 1 && ok) }'
+}
+
+runtime_session() { db_loopback && checked_session runtime "$conf/mysql.identity.tsv"; }
+audit_session() { db_loopback && checked_session audit "$conf/mysql.history.identity.tsv"; }
+
+flyway_command() (
+    local release=$1 command=$2 work
+    work=$(mktemp -d /tmp/ape-lite-audit.XXXXXXXX) || return 1
+    trap 'rm -r -- "$work"' EXIT
+    cd -- "$work" || return 1
+    timeout -k 2 60 env -i PATH="$PATH" LC_ALL=C HOME="$work" JAVA_TOOL_OPTIONS="-Duser.home=$work" \
+        "$toolchain/flyway" \
+        -configFiles=- "-user=$db_user" "-url=jdbc:mysql://127.0.0.1:$port/$schema" \
+        "-schemas=$schema" "-defaultSchema=$schema" -driver=com.mysql.cj.jdbc.Driver \
+        -table=flyway_schema_history '-ignoreMigrationPatterns=' \
+        -validateMigrationNaming=true -skipDefaultCallbacks=true '-callbacks=' \
+        -createSchemas=false -baselineOnMigrate=false -cleanDisabled=true -outputType=json "$command" \
+        <<< "$(flyway_options "$release")" 2>/dev/null
+)
+
+flyway_reports() {
+    local release report valid
+    for release in A B; do
+        report=$(flyway_command "$release" info) || return 1
+        python3 -c 'import json, sys
+data = json.load(sys.stdin)
+migrations = data.get("migrations")
+sys.exit(not (data.get("operation") == "info" and data.get("schemaName") == "ape_lite_lab13"
+              and isinstance(migrations, list) and migrations
+              and all(row.get("state") in ("Success", "Baseline") for row in migrations)))' <<< "$report" 2>/dev/null || return 1
+        valid=$(flyway_command "$release" validate) || return 1
+        python3 -c 'import json, sys
+data = json.load(sys.stdin)
+sys.exit(not (data.get("operation") == "validate" and data.get("validationSuccessful") is True))' \
+            <<< "$valid" 2>/dev/null || return 1
+    done
+}
+
+history_hash() {
+    local rows
+    rows=$(mysql_query 'SELECT installed_rank, version, description, type, script, checksum, installed_by, installed_on, execution_time, success FROM ape_lite_lab13.flyway_schema_history ORDER BY installed_rank') &&
+        [[ -n $rows ]] || return 1
+    printf '%s\n' "$rows" | sha256sum | awk '{ print $1 }'
+}
+
+case $1 in
+    ready)
+        [[ $# == 1 ]] || exit 2
+        load_runtime || { echo 'APE lab runtime configuration refused' >&2; exit 1; }
+        deadline=$((SECONDS + 25))
+        while (( SECONDS < deadline )); do
+            if runtime_session && (( SECONDS < deadline )); then
+                echo 'APE lab MySQL ready'
+                exit 0
+            fi
+            sleep 1
+        done
+        echo 'APE lab MySQL readiness refused' >&2
+        exit 1
+        ;;
+    preflight)
+        [[ $# == 1 ]] || exit 2
+        load_runtime && runtime_session
+        ;;
+    launch)
+        [[ $# == 1 && $EUID != 0 && $EUID == "$(id -u ape-lab13-svc)" ]] || exit 2
+        if ! load_runtime || ! runtime_session; then
+            echo 'APE lab Java database configuration refused' >&2
+            exit 1
+        fi
+        # The unit supplies a clean process environment. Secrets are never Java arguments.
+        export SPRING_DATASOURCE_URL="jdbc:mysql://127.0.0.1:$port/$schema"
+        export SPRING_DATASOURCE_USERNAME="$db_user" SPRING_DATASOURCE_PASSWORD="$db_password"
+        export SPRING_DATASOURCE_HIKARI_JDBC_URL="$SPRING_DATASOURCE_URL"
+        export SPRING_DATASOURCE_HIKARI_USERNAME="$db_user" SPRING_DATASOURCE_HIKARI_PASSWORD="$db_password"
+        export SERVER_ADDRESS=127.0.0.1 SERVER_PORT=18089
+        export SPRING_FLYWAY_ENABLED=false SPRING_LIQUIBASE_ENABLED=false SPRING_SQL_INIT_MODE=never SPRING_JPA_HIBERNATE_DDL_AUTO=none
+        exec /usr/bin/java -jar /opt/ape-lite-lab13/ape.jar
+        ;;
+    history)
+        [[ $# == 1 && $EUID != 0 ]] || exit 2
+        load_audit && audit_session && flyway_reports && audit_session && history_hash
+        ;;
+    compare-history)
+        [[ $# == 2 && $EUID != 0 && $2 =~ ^[a-f0-9]{64}$ ]] || exit 2
+        load_audit && audit_session && flyway_reports && audit_session && [[ $(history_hash) == "$2" ]]
+        ;;
+    sql-manifest)
+        [[ $# == 2 && $EUID != 0 && ( $2 == A || $2 == B ) ]] || exit 2
+        group=$(sql_audit_gid) && [[ $group =~ ^[1-9][0-9]*$ ]] && sql_manifest "$conf" "$2" 0 "$group" show
+        ;;
+    *) exit 2 ;;
+esac

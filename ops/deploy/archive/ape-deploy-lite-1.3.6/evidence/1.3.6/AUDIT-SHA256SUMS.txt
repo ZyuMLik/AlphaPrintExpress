@@ -1,0 +1,11 @@
+5981bd2f5bf9d32170f27f0abb3e4bba71a971d60daf5dfd0adfce6aaa2cb276  ape-deploy-lite-1.3.6-tests-src.tar.gz
+f4c5b5248e6b3032e5eb2f566ad67ea236007e15663facee3d580398310b822d  ape-deploy-lite-1.3.6-tests-src.tar.gz.sha256
+896ad4b55d75bca3bdcaef2320bf02da0f362f9f2105de786fbf7fdcb61836c9  ape-deploy-lite-lab13-1.3.6.tar.gz
+d5a7505a9ac2e21515ee9f6fcea86aced53f26221ba31234eec8739b8c46845b  ape-deploy-lite-lab13-1.3.6.tar.gz.sha256
+be43a0fbb27b454d046e485918b35e6c259eabae7c39d9fe3de7a26440fd7cca  SHA256SUMS-source.txt
+643add6dc04532b5b7d839ac4a2dc31832cc7fab1cb4df6c852b438c4eacf5b2  REPORT-1.3.6.md
+78ff682addd40a13cc01b6c654db524fc582de82b29bb96cfafb73e5fa1973cb  flyway-config.log
+f68956904eb8567987eb9f0a6ee1990851c813b84d2220f8237c7f6189f2af91  test-base.log
+d7bc82e9ebe4d9fbc8752f6958aaa7e6f611c25dda8c1722388e703a62162f65  test-baseline.log
+8de832d9f1b88d8b8d977554755b074a972f1bc8884fff0ee3f4e317936af3ed  test-previous.log
+5ae9c79171a9f51ff267cb4d640a84068306447c830306c7377de79ac23a4ec0  test-full.log

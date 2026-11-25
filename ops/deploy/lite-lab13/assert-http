@@ -1,0 +1,38 @@
+#!/bin/bash
+# shellcheck disable=SC1091,SC2154
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+[[ $EUID == 0 && $# == 1 && ($1 == stopped || $1 =~ ^[0-9]+\.[0-9]+\.[0-9]+$) ]] || exit 2
+source /usr/local/sbin/ape-deploy-lite-lab13-remote
+lab_settings
+port=$LITE_PORT
+check_dir=$(mktemp -d)
+trap 'rm -r -- "$check_dir"' EXIT
+if [[ $1 == stopped ]]; then
+    lite_down
+    rc=0
+    code=$(curl -q --silent --noproxy '*' --connect-timeout 1 --max-time 2 \
+        -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/papers") || rc=$?
+    [[ $rc == 7 && $code == 000 ]]
+    exit
+fi
+identity=$(lite_process)
+for accept in '*/*' application/json; do
+    for path in /papers /api/papers /api/paperLogs; do
+        if [[ $path == /api/papers ]]; then
+            lab_release_health "$1" "$accept"
+            continue
+        fi
+        code=$(curl -q --silent --noproxy '*' --connect-timeout 1 --max-time 2 -H "Accept: $accept" \
+            -o "$check_dir/body" -D "$check_dir/headers" -w '%{http_code}' "http://127.0.0.1:$port$path")
+        case $path in
+            /papers) [[ $code == 200 ]] ;;
+            /api/paperLogs)
+                [[ $code == 401 ]] || { [[ $code == 302 ]] && awk -v port="$port" '
+                    /^HTTP\// { count=0 }
+                    tolower($0) ~ /^location:/ { count++; value=substr($0,index($0,":")+1); gsub(/^[ \t]+|[ \t\r]+$/, "", value) }
+                    END { exit !(count == 1 && (value == "/login" || value == "http://127.0.0.1:" port "/login")) }' "$check_dir/headers"; } ;;
+        esac
+    done
+done
+[[ $(lite_process) == "$identity" ]]

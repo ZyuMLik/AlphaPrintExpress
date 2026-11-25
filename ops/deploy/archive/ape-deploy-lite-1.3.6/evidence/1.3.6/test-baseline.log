@@ -1,0 +1,21 @@
+Command: bash ops/deploy/lite-lab13/test-lab13.sh --baseline
+Archive SHA-256: 5981bd2f5bf9d32170f27f0abb3e4bba71a971d60daf5dfd0adfce6aaa2cb276
+PASS shared status overlaps systemctl start and guard
+PASS pending guard checks live lock descriptors and consumes permit once
+PASS rejects approval lock held by another process on same inode
+PASS rejects shared operation lock for pending permit
+PASS missing or unsafe /run refused; recreated directory has no pre-reboot permit
+PASS mysql-ready failure leaves pending and retry issues a fresh permit
+APE lab MySQL ready
+PASS readiness and Java launch use the same credentials and fixed database
+APE lab runtime configuration refused
+APE lab Java database configuration refused
+PASS refuses mismatched SQL account and extra datasource options
+APE lab Java database configuration refused
+APE lab MySQL readiness refused
+PASS rejects DDL and wildcard schema even when pinned grant output matches
+PASS Flyway validation accepts unchanged history across four checkpoints
+PASS refuses pending migration, failed validation or changes to history
+PASS wrong release or JDBC identity cannot be committed even with HTTP 200
+Exit code: 0
+PASS: 12/12

@@ -1,0 +1,49 @@
+Command: bash ops/deploy/lite-lab13/test-lab13.sh --previous
+Archive SHA-256: 5981bd2f5bf9d32170f27f0abb3e4bba71a971d60daf5dfd0adfce6aaa2cb276
+PASS shared status overlaps systemctl start and guard
+PASS pending guard checks live lock descriptors and consumes permit once
+PASS rejects approval lock held by another process on same inode
+PASS rejects shared operation lock for pending permit
+PASS missing or unsafe /run refused; recreated directory has no pre-reboot permit
+PASS mysql-ready failure leaves pending and retry issues a fresh permit
+APE lab MySQL ready
+PASS readiness and Java launch use the same credentials and fixed database
+APE lab runtime configuration refused
+APE lab Java database configuration refused
+PASS refuses mismatched SQL account and extra datasource options
+APE lab Java database configuration refused
+APE lab MySQL readiness refused
+PASS rejects DDL and wildcard schema even when pinned grant output matches
+PASS Flyway validation accepts unchanged history across four checkpoints
+PASS refuses pending migration, failed validation or changes to history
+PASS wrong release or JDBC identity cannot be committed even with HTTP 200
+PASS rejects global SELECT, writes and grant option for Flyway auditor
+PASS rejects different user or password in either Flyway profile
+PASS rejects group-writable and symlinked audit configuration files
+PASS both SQL sessions refuse a server version matching a wrong identity fixture
+PASS health rejects paperLogs 200 for Accept */* before commit and rollback confirmation
+PASS health rejects paperLogs 200 for Accept application/json before commit and rollback confirmation
+APE Lite: operation lock missing or unsafe
+APE Lite: operation lock missing or unsafe
+APE Lite: operation lock missing or unsafe
+PASS missing operation lock fails without new inode or other changes
+PASS release checks run as service account and reject noncanonical access
+APE lab MySQL readiness refused
+APE lab Java database configuration refused
+APE lab MySQL readiness refused
+APE lab Java database configuration refused
+APE lab Java database configuration refused
+PASS readiness and launch require a single listener at exact MySQL loopback
+APE lab: unsafe SQL tree or manifest metadata
+APE lab: unsafe SQL tree or manifest metadata
+APE lab: unsafe SQL tree or manifest metadata
+APE lab: unsafe SQL tree or manifest metadata
+PASS migration trees reject unsafe modes and linked SQL or directories
+flyway: FAILED
+sha256sum: WARNING: 1 computed checksum did NOT match
+PASS pinned CLI checksum and version and independent JDBC checksum block drift
+PASS SIGKILL between guard and MySQL readiness blocks Java (withdrawal=no)
+APE Lite: approval or previous release could not be verified; inspect status before recover
+PASS SIGKILL between guard and MySQL readiness blocks Java (withdrawal=yes)
+Exit code: 0
+PASS: 25/25

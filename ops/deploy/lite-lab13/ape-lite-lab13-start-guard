@@ -1,0 +1,13 @@
+#!/bin/bash
+# shellcheck disable=SC1091
+set -euo pipefail
+umask 077
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+[[ $EUID == 0 && $# == 1 && ( $1 == prepare || $1 == verify ) ]] || exit 1
+source /usr/local/sbin/ape-deploy-lite-lab13-remote
+lab_settings
+if ! lab_guard "$1"; then
+    printf '%s\n' 'APE lab guard refused start' >&2
+    exit 1
+fi
+printf 'APE lab guard %s authorized start\n' "$1"

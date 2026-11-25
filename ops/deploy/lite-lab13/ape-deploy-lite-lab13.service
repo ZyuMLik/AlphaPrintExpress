@@ -1,0 +1,17 @@
+[Unit]
+Description=APE Deploy Lite 1.3 laboratory
+After=systemd-tmpfiles-setup.service network.target ape-lite-lab13-mysql.service
+Requires=systemd-tmpfiles-setup.service ape-lite-lab13-mysql.service
+
+[Service]
+Type=simple
+User=ape-lab13-svc
+WorkingDirectory=/opt/ape-lite-lab13
+ExecStart=/usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C HOME=/nonexistent /usr/local/sbin/ape-lite-lab13-db launch
+KillMode=control-group
+Restart=no
+TimeoutStartSec=60s
+TimeoutStopSec=60s
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,82 @@
+Command: bash ops/deploy/test-ape-deploy-lite.sh
+Archive SHA-256: 5981bd2f5bf9d32170f27f0abb3e4bba71a971d60daf5dfd0adfce6aaa2cb276
+PASS success, verified status, retained releases
+PASS refused no-space before stopping APE
+PASS refused unapproved before stopping APE
+PASS refused bad-digest before stopping APE
+PASS refused bad-version before stopping APE
+PASS refused same-version-existing before stopping APE
+PASS refused short-upload before stopping APE
+PASS rollback after bad-start
+PASS rollback after bad-http
+PASS rollback after public-log
+PASS rollback after foreign-redirect
+PASS rollback after foreign-listener
+PASS rollback after wrong-jar-process
+PASS canonical absolute login redirect
+PASS stop error leaves pending state and blocks retry
+PASS unresolved systemd job prevents racing recovery
+ops/deploy/test-ape-deploy-lite.sh: line 193:  8937 Killed                  PATH="$fixture/bin:$PATH" bash -euo pipefail -c '
+        source "$1"
+        shift
+        LITE_OWNER=$EUID LITE_ROOT=$TEST_ROOT LITE_SERVICE_USER=ape-svc LITE_UNIT=ape.service LITE_PORT=8088
+        LITE_RELEASES=$LITE_ROOT/releases LITE_LINK=$LITE_ROOT/ape.jar LITE_STATE=$LITE_ROOT/state
+        LITE_RECORD=$LITE_STATE/operation LITE_LOCK=$LITE_STATE/lock LITE_APPROVALS=$LITE_ROOT/allowlist
+        LITE_APPROVAL_LOCK=$LITE_ROOT/allowlist.lock LITE_SERVICE_UID=1200 LITE_CGROUP_UNIFIED=0
+        LITE_BOOT_ID=$(< "$LITE_ROOT/boot-id")
+        LITE_GROUP=/system.slice/ape.service LITE_CGROUP_ROOT=$LITE_ROOT/cgroup LITE_HEALTH_SECONDS=2 LITE_POLL=.02
+        LITE_PROC_ROOT=$LITE_ROOT/proc
+        lite_run "$@"
+    ' lite-test "$here/ape-deploy-lite-remote.sh" "$@" > "$TEST_ROOT/output" 2>&1
+PASS SIGKILL after atomic link replacement, then recovery
+PASS concurrent commands refused
+PASS revoked compatibility approval blocks recovery mutations
+PASS failed rollback stays pending until recovery succeeds
+PASS corrupt state prevents deployment and recovery mutations
+PASS SSH upload, recovery commands and no automatic retry after SSH loss
+PASS approval withdrawal revoke-stop stops further starts
+PASS approval withdrawal revoke-after-switch stops further starts
+PASS approval withdrawal revoke-rollback stops further starts
+PASS withdrawal after candidate start blocks commit and automatic rollback
+PASS start holds approval lock and journal binds approval revision
+PASS a different approval revision does not authorize an in-progress operation
+PASS die-before-record results in verified rollback
+PASS die-after-record results in verified rollback
+PASS status reports late service loss and recover reopens a committed operation
+ops/deploy/test-ape-deploy-lite.sh: line 193: 15614 Killed                  PATH="$fixture/bin:$PATH" bash -euo pipefail -c '
+        source "$1"
+        shift
+        LITE_OWNER=$EUID LITE_ROOT=$TEST_ROOT LITE_SERVICE_USER=ape-svc LITE_UNIT=ape.service LITE_PORT=8088
+        LITE_RELEASES=$LITE_ROOT/releases LITE_LINK=$LITE_ROOT/ape.jar LITE_STATE=$LITE_ROOT/state
+        LITE_RECORD=$LITE_STATE/operation LITE_LOCK=$LITE_STATE/lock LITE_APPROVALS=$LITE_ROOT/allowlist
+        LITE_APPROVAL_LOCK=$LITE_ROOT/allowlist.lock LITE_SERVICE_UID=1200 LITE_CGROUP_UNIFIED=0
+        LITE_BOOT_ID=$(< "$LITE_ROOT/boot-id")
+        LITE_GROUP=/system.slice/ape.service LITE_CGROUP_ROOT=$LITE_ROOT/cgroup LITE_HEALTH_SECONDS=2 LITE_POLL=.02
+        LITE_PROC_ROOT=$LITE_ROOT/proc
+        lite_run "$@"
+    ' lite-test "$here/ape-deploy-lite-remote.sh" "$@" > "$TEST_ROOT/output" 2>&1
+PASS simulated reboot detects pending operation and restores previous release
+PASS repeated recovery leaves healthy previous release running
+ops/deploy/test-ape-deploy-lite.sh: line 193: 16384 Killed                  PATH="$fixture/bin:$PATH" bash -euo pipefail -c '
+        source "$1"
+        shift
+        LITE_OWNER=$EUID LITE_ROOT=$TEST_ROOT LITE_SERVICE_USER=ape-svc LITE_UNIT=ape.service LITE_PORT=8088
+        LITE_RELEASES=$LITE_ROOT/releases LITE_LINK=$LITE_ROOT/ape.jar LITE_STATE=$LITE_ROOT/state
+        LITE_RECORD=$LITE_STATE/operation LITE_LOCK=$LITE_STATE/lock LITE_APPROVALS=$LITE_ROOT/allowlist
+        LITE_APPROVAL_LOCK=$LITE_ROOT/allowlist.lock LITE_SERVICE_UID=1200 LITE_CGROUP_UNIFIED=0
+        LITE_BOOT_ID=$(< "$LITE_ROOT/boot-id")
+        LITE_GROUP=/system.slice/ape.service LITE_CGROUP_ROOT=$LITE_ROOT/cgroup LITE_HEALTH_SECONDS=2 LITE_POLL=.02
+        LITE_PROC_ROOT=$LITE_ROOT/proc
+        lite_run "$@"
+    ' lite-test "$here/ape-deploy-lite-remote.sh" "$@" > "$TEST_ROOT/output" 2>&1
+PASS pending candidate started by simulated boot remains unconfirmed and can be rolled back
+PASS missing journal blocks status success, deploy and recover
+PASS refuses MainPID with wrong-cgroup
+PASS refuses MainPID with wrong-uid
+PASS rejects writable approval lock before stopping service
+PASS authorized JAR with packaged migration rejected before stopping service
+PASS sends verified snapshot after original JAR changes
+PASS wrapper surfaces sudo and stream errors without retries
+PASS oversized binary stream rejected before stopping service
+Exit code: 0
+PASS: 42/42
