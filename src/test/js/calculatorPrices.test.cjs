@@ -26,7 +26,7 @@ class Element {
     }
 }
 
-async function calculate(form, response, selectedOptions = {}, statusCode = 200) {
+async function calculate(form, response, selectedOptions = {}, statusCode = 200, formIsValid = true) {
     const price = new Element("div");
     const summary = new Element("div");
     const message = new Element("p");
@@ -36,10 +36,17 @@ async function calculate(form, response, selectedOptions = {}, statusCode = 200)
         fields[name] = {checked: Object.hasOwn(selectedOptions, name), value: selectedOptions[name]};
     }
     let click;
-    fields.result = {form: {querySelectorAll: () => []}, addEventListener: (event, handler) => {
-        assert.equal(event, "click");
-        click = handler;
-    }};
+    fields.result = {
+        form: {
+            querySelectorAll: () => [],
+            checkValidity: () => formIsValid,
+            reportValidity: () => formIsValid
+        },
+        addEventListener: (event, handler) => {
+            assert.equal(event, "click");
+            click = handler;
+        }
+    };
     const errors = [];
     const requests = [];
     vm.runInContext(script, loadRequestFeedback({
@@ -133,4 +140,16 @@ test("403 preserves the price form, offers recovery and does not repeat the calc
     assert.deepEqual(price.children, []);
     assert.match(message.textContent, /недостаточно прав.*токен/);
     assert.equal(actions.children[0].target, '_blank');
+});
+
+test("price click sends out-of-range and fractional values despite an invalid form", async () => {
+    const invalidFields = {
+        widthProduct: "0", heightProduct: "", widthPaper: "325",
+        quantityOfProduct: "-2.5", bendingQuantity: "-1"
+    };
+    const {body} = await calculate({...standardForm, ...invalidFields}, standardResponse, {}, 200, false);
+
+    for (const [name, value] of Object.entries(invalidFields)) {
+        assert.equal(body[name], value);
+    }
 });
