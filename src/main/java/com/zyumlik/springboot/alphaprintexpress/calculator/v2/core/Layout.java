@@ -38,4 +38,20 @@ public record Layout(
     public long capacity() {
         return (long) columns * rows;
     }
+
+    /** Clean-finished group width, including the spaces between columns. */
+    public BigDecimal groupWidthMm() {
+        var width = productOrientation == LayoutInput.Orientation.AS_GIVEN ? product.widthMm() : product.heightMm();
+        return groupSpanMm(width, columnStepMm, columns);
+    }
+
+    /** Clean-finished group height, including the spaces between rows. */
+    public BigDecimal groupHeightMm() {
+        var height = productOrientation == LayoutInput.Orientation.AS_GIVEN ? product.heightMm() : product.widthMm();
+        return groupSpanMm(height, rowStepMm, rows);
+    }
+
+    static BigDecimal groupSpanMm(BigDecimal productMm, BigDecimal stepMm, int count) {
+        return productMm.add(stepMm.multiply(BigDecimal.valueOf(count - 1L)));
+    }
 }

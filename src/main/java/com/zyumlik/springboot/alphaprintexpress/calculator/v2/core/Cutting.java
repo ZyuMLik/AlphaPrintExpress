@@ -2,16 +2,22 @@ package com.zyumlik.springboot.alphaprintexpress.calculator.v2.core;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalInt;
 
 public interface Cutting {
     Result calculate(Request request);
 
-    /** An absent quantity requests a layout and capacity only. */
-    record Request(LayoutInput layout, OptionalInt quantity) {
+    /** An absent quantity requests capacity only. An absent orientation allows automatic selection. */
+    record Request(LayoutInput layout, OptionalInt quantity, Optional<LayoutInput.Orientation> productOrientation) {
         public Request {
             Objects.requireNonNull(layout, "layout");
             Objects.requireNonNull(quantity, "quantity");
+            Objects.requireNonNull(productOrientation, "productOrientation");
+        }
+
+        public Request(LayoutInput layout, OptionalInt quantity) {
+            this(layout, quantity, Optional.empty());
         }
     }
 

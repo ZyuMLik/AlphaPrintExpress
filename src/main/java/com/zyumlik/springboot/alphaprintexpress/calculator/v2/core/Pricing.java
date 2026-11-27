@@ -21,6 +21,9 @@ public interface Pricing {
             Optional<PriceBasis> requestedPriceBasis) {
         public Request {
             Objects.requireNonNull(layout, "layout");
+            if (quantity <= 0) {
+                throw new IllegalArgumentException("quantity must be positive");
+            }
             Objects.requireNonNull(paper, "paper");
             Objects.requireNonNull(chroma, "chroma");
             Objects.requireNonNull(lamination, "lamination");
