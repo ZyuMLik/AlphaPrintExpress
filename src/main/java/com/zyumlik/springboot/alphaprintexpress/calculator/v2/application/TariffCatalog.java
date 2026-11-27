@@ -1,0 +1,173 @@
+package com.zyumlik.springboot.alphaprintexpress.calculator.v2.application;
+
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.CalculationIssue;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.Pricing;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.TariffContext;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/** Detached price rows for one price list, including unresolved candidates. */
+public record TariffCatalog(
+        TariffContext.Type type,
+        List<PaperRate> paper,
+        List<PrintingRate> printing,
+        List<FilmRate> lamination,
+        List<FinishingRate> finishing,
+        boolean laminationLoaded,
+        boolean finishingLoaded) {
+    public TariffCatalog {
+        Objects.requireNonNull(type, "type");
+        paper = List.copyOf(paper);
+        printing = List.copyOf(printing);
+        lamination = List.copyOf(lamination);
+        finishing = List.copyOf(finishing);
+        if ((!laminationLoaded && !lamination.isEmpty()) || (!finishingLoaded && !finishing.isEmpty())) {
+            throw new IllegalArgumentException("Unread sources cannot contain tariff rows");
+        }
+    }
+
+    private record MatchKey(String field, String value) {}
+
+    public record PaperRate(
+            String rowKey, String name, int densityGramsPerSquareMetre, String formatLabel,
+            TariffContext.Rate perSheet) {}
+
+    public record PrintingRate(
+            String rowKey, String legacyChroma, Optional<TariffContext.PrintSide> side,
+            List<TariffContext.Tier> tiers, TariffContext.Rate agencyPerSheet) {
+        public PrintingRate {
+            tiers = List.copyOf(tiers);
+        }
+    }
+
+    public record FilmRate(String rowKey, String name, int thicknessMicrons, List<TariffContext.Tier> tiers) {
+        public FilmRate {
+            tiers = List.copyOf(tiers);
+        }
+    }
+
+    public record FinishingRate(
+            String rowKey, String name, String serviceType, Optional<Pricing.Operation> operation,
+            Optional<TariffContext.Rate> rate) {}
+
+    /** Matches exact choices only. The catalog remains available when a choice needs clarification. */
+    public TariffLookup lookup(TariffLookup.Query query) {
+        if (type != query.type()) {
+            throw new IllegalArgumentException("The query and catalog must use the same price list");
+        }
+
+        List<CalculationIssue> issues = new ArrayList<>();
+        var paperChoice = query.paper();
+        var paperRate = unique(paper.stream()
+                        .filter(row -> paperChoice.name().equals(row.name())
+                                && paperChoice.densityGramsPerSquareMetre() == row.densityGramsPerSquareMetre())
+                        .toList(), PaperRate::rowKey, new MatchKey("paper", paperChoice.name() + " / "
+                        + paperChoice.densityGramsPerSquareMetre()), issues);
+        paperRate.ifPresent(row -> validateRate(row.rowKey(), row.perSheet(), "paper", issues));
+
+        Map<TariffContext.PrintSide, List<TariffContext.Tier>> printingRates = new EnumMap<>(TariffContext.PrintSide.class);
+        for (var side : printSides(query.chroma())) {
+            var match = unique(printing.stream().filter(row -> row.side().orElse(null) == side).toList(),
+                    PrintingRate::rowKey, new MatchKey("chroma", side.name()), issues);
+            match.ifPresent(row -> {
+                var tiers = type == TariffContext.Type.AGENCY
+                        ? List.of(new TariffContext.Tier(1, row.agencyPerSheet()))
+                        : row.tiers();
+                tiers.forEach(tier -> validateRate(row.rowKey(), tier.perSheet(), "chroma", issues));
+                printingRates.put(side, tiers);
+            });
+        }
+
+        List<TariffContext.Tier> filmTiers = List.of();
+        if (query.film().isPresent()) {
+            if (laminationLoaded) {
+                var choice = query.film().orElseThrow();
+                filmTiers = unique(lamination.stream()
+                                .filter(row -> choice.name().equals(row.name())
+                                        && choice.thicknessMicrons() == row.thicknessMicrons())
+                                .toList(), FilmRate::rowKey, new MatchKey("lamination", choice.name() + " / "
+                                + choice.thicknessMicrons()), issues)
+                        .map(row -> {
+                            row.tiers().forEach(tier -> validateRate(row.rowKey(), tier.perSheet(), "lamination", issues));
+                            return row.tiers();
+                        }).orElseGet(List::of);
+            } else {
+                issues.add(sourceNotLoaded("lamination"));
+            }
+        }
+
+        Map<Pricing.Operation, TariffContext.Rate> finishingRates = new EnumMap<>(Pricing.Operation.class);
+        if (finishingLoaded) {
+            for (var operation : query.finishing()) {
+                String field = "operations." + operation.name();
+                var match = unique(finishing.stream().filter(row -> row.operation().orElse(null) == operation).toList(),
+                        FinishingRate::rowKey, new MatchKey(field, operation.name()), issues);
+                match.ifPresent(row -> {
+                    if (row.rate().isEmpty()) {
+                        issues.add(new CalculationIssue(CalculationIssue.Code.INVALID_RATE,
+                                Optional.of(field), Map.of("rowKey", row.rowKey())));
+                    } else {
+                        var rate = row.rate().orElseThrow();
+                        validateRate(row.rowKey(), rate, field, issues);
+                        finishingRates.put(operation, rate);
+                    }
+                });
+            }
+        } else if (!query.finishing().isEmpty()) {
+            issues.add(sourceNotLoaded("operations"));
+        }
+
+        if (!issues.isEmpty()) {
+            return new TariffLookup.Unavailable(
+                    new Pricing.DataUnavailable(issues, Optional.empty(), Optional.empty()), Optional.of(this));
+        }
+
+        var selectedPaper = paperRate.orElseThrow();
+        var context = new TariffContext(type, selectedPaper.perSheet(), printingRates, filmTiers, finishingRates);
+        return new TariffLookup.Found(this,
+                new Pricing.Paper(selectedPaper.rowKey(), selectedPaper.densityGramsPerSquareMetre()), context);
+    }
+
+    private static CalculationIssue sourceNotLoaded(String field) {
+        return new CalculationIssue(CalculationIssue.Code.RATE_SOURCE_NOT_LOADED, Optional.of(field), Map.of());
+    }
+
+    // Tiered rate keys include the original tariff column, including Agency's printing column 1000.
+    private static void validateRate(String rowKey, TariffContext.Rate rate, String field, List<CalculationIssue> issues) {
+        if (rate.rubles().signum() < 0) {
+            issues.add(new CalculationIssue(CalculationIssue.Code.INVALID_RATE, Optional.of(field),
+                    Map.of("rowKey", rowKey, "rateKey", rate.key(), "rubles", rate.rubles().toPlainString())));
+        }
+    }
+
+    private static List<TariffContext.PrintSide> printSides(Pricing.Chroma chroma) {
+        return switch (chroma) {
+            case COLOR_ONE_SIDE, COLOR_BOTH_SIDES -> List.of(TariffContext.PrintSide.COLOR);
+            case MONO_ONE_SIDE, MONO_BOTH_SIDES -> List.of(TariffContext.PrintSide.MONOCHROME);
+            case COLOR_AND_MONO -> List.of(TariffContext.PrintSide.COLOR, TariffContext.PrintSide.MONOCHROME);
+        };
+    }
+
+    private static <T> Optional<T> unique(
+            List<T> candidates, Function<T, String> rowKey, MatchKey key, List<CalculationIssue> issues) {
+        if (candidates.size() == 1) {
+            return Optional.of(candidates.get(0));
+        }
+        if (candidates.isEmpty()) {
+            issues.add(new CalculationIssue(CalculationIssue.Code.MISSING_RATE, Optional.of(key.field()),
+                    Map.of("requested", key.value())));
+        } else {
+            String keys = candidates.stream().map(rowKey).sorted().collect(Collectors.joining(","));
+            issues.add(new CalculationIssue(CalculationIssue.Code.AMBIGUOUS_RATE, Optional.of(key.field()),
+                    Map.of("requested", key.value(), "candidateKeys", keys)));
+        }
+        return Optional.empty();
+    }
+}
