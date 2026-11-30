@@ -3,9 +3,13 @@ package com.zyumlik.springboot.alphaprintexpress.calculator.v2.core;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -14,9 +18,14 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 
+import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.FinishedOrderMass.UnavailableReason.MISSING_AREAL_DENSITY;
+import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.FinishedOrderMass.UnavailableReason.MISSING_PAPER_DENSITY;
+import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.FinishedOrderMass.UnavailableReason.POUCH_MASS_UNSUPPORTED;
+import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.LaminateSpecification.DensityStatus.CONFIRMED;
 import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.LayoutInput.Orientation.AS_GIVEN;
 import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.LayoutInput.Orientation.ROTATED_90;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -27,12 +36,16 @@ class CalculatorContractsTest {
     private static final Layout PRODUCTION_LAYOUT = grid(5, 5);
     private static final Pricing.ProductionPlan PRODUCTION =
             new Pricing.ProductionPlan(PRODUCTION_LAYOUT, 3, Optional.of(decimal("305")));
-    private static final Pricing.PaperMass MASS = new Pricing.PaperMass(decimal("79.65"), decimal("142.0092"));
+    private static final FinishedOrderMass.Calculated MASS = assertInstanceOf(FinishedOrderMass.Calculated.class,
+            new FinishedOrderMass().calculate(new FinishedOrderMass.Request(GEOMETRY.product(), 59, decimal("300"),
+                    new FinishedOrderMass.RollLamination(Optional.empty()))));
     private static final Pricing.PriceTotals PRODUCTION_TOTALS =
             new Pricing.PriceTotals(decimal("100.93"), decimal("1.7"), decimal("100.3"));
     private static final Pricing.CommercialQuote COMMERCIAL = new Pricing.CommercialQuote(
             grid(6, 5), 2, decimal("330"),
             new Pricing.PriceTotals(decimal("81.00"), decimal("1.4"), decimal("82.6")));
+    private static final List<CalculationIssue> MISSING_PRICE = List.of(new CalculationIssue(
+            CalculationIssue.Code.MISSING_RATE, Optional.of("tariffs.printing"), Map.of("side", "COLOR")));
 
     @Test
     void cuttingAcceptsCapacityOnlyAndExplicitQuantityWithoutACommercialContext() {
@@ -146,26 +159,183 @@ class CalculatorContractsTest {
                 PRODUCTION_TOTALS, Optional.empty(), Pricing.PriceBasis.COMMERCIAL, List.of()));
     }
 
+    @ParameterizedTest
+    @ValueSource(classes = {Pricing.Quoted.class, Pricing.DataUnavailable.class})
+    void pricingResultsWithMassHaveOnlyTheirPublicCanonicalConstructorAndNoPublicFactory(Class<?> type) {
+        assertTrue(type.isRecord());
+        assertEquals(1, type.getConstructors().length);
+        assertFalse(Arrays.stream(type.getMethods()).anyMatch(method -> Modifier.isStatic(method.getModifiers())
+                && method.getReturnType().isAssignableFrom(type)));
+    }
+
+    @ParameterizedTest
+    @EnumSource(Pricing.PriceBasis.class)
+    void aQuoteRejectsNonApplicableLaminateMassForTheActualRollOnEitherPriceBasis(Pricing.PriceBasis basis) {
+        var paper = new FinishedOrderMass.Available(decimal("81"), CONFIRMED);
+        var mass = new FinishedOrderMass.Calculated(paper, new FinishedOrderMass.NotApplicable());
+
+        assertThrows(IllegalArgumentException.class, () -> new Pricing.Quoted(PRODUCTION, mass,
+                PRODUCTION_TOTALS, Optional.of(COMMERCIAL), basis, List.of()));
+    }
+
     @Test
-    void successfulSheetCountsAndBothMassesRejectNegativeValues() {
+    void aQuoteKeepsTheTotalMassUnavailableWhenTheFilmDensityIsMissing() {
+        var paper = new FinishedOrderMass.Available(decimal("81"), LaminateSpecification.DensityStatus.CONFIRMED);
+        var missingFilm = new FinishedOrderMass.DataUnavailable(FinishedOrderMass.UnavailableReason.MISSING_AREAL_DENSITY);
+        var mass = new FinishedOrderMass.Calculated(paper, missingFilm);
+        var quote = new Pricing.Quoted(PRODUCTION, mass, PRODUCTION_TOTALS, Optional.empty(),
+                Pricing.PriceBasis.PRODUCTION, List.of());
+
+        assertEquals(PRODUCTION_TOTALS, quote.selectedTotals());
+        assertEquals(paper, quote.mass().paper());
+        assertEquals(missingFilm, quote.mass().laminate());
+        assertEquals(missingFilm, quote.mass().total());
+    }
+
+    @Test
+    void aQuoteAcceptsCalculatedLaminateMassForTheActualRoll() {
+        var paper = new FinishedOrderMass.Available(decimal("81"), CONFIRMED);
+        var film = new FinishedOrderMass.Available(decimal("19.17"), CONFIRMED);
+        var mass = new FinishedOrderMass.Calculated(paper, film);
+        var quote = new Pricing.Quoted(PRODUCTION, mass, PRODUCTION_TOTALS, Optional.empty(),
+                Pricing.PriceBasis.PRODUCTION, List.of());
+
+        assertEquals(film, quote.mass().laminate());
+        assertEquals(new FinishedOrderMass.Available(decimal("100.17"), CONFIRMED), quote.mass().total());
+    }
+
+    @Test
+    void aQuoteAcceptsPaperOnlyMassForAnOrderWithoutLamination() {
+        var plan = new Pricing.ProductionPlan(PRODUCTION_LAYOUT, 3, Optional.empty());
+        var paper = new FinishedOrderMass.Available(decimal("81"), CONFIRMED);
+        var mass = new FinishedOrderMass.Calculated(paper, new FinishedOrderMass.NotApplicable());
+        var quote = new Pricing.Quoted(plan, mass, PRODUCTION_TOTALS, Optional.empty(),
+                Pricing.PriceBasis.PRODUCTION, List.of());
+
+        assertInstanceOf(FinishedOrderMass.NotApplicable.class, quote.mass().laminate());
+        assertSame(paper, quote.mass().total());
+    }
+
+    @Test
+    void unavailablePriceRejectsNonApplicableLaminateMassForTheActualRoll() {
+        var paper = new FinishedOrderMass.Available(decimal("81"), CONFIRMED);
+        var mass = new FinishedOrderMass.Calculated(paper, new FinishedOrderMass.NotApplicable());
+
+        assertThrows(IllegalArgumentException.class, () -> new Pricing.DataUnavailable(
+                MISSING_PRICE, Optional.of(PRODUCTION), Optional.of(mass)));
+    }
+
+    @Test
+    void unavailablePriceKeepsCalculatedMassForTheActualRoll() {
+        var paper = new FinishedOrderMass.Available(decimal("81"), CONFIRMED);
+        var film = new FinishedOrderMass.Available(decimal("19.17"), CONFIRMED);
+        var mass = new FinishedOrderMass.Calculated(paper, film);
+        var result = new Pricing.DataUnavailable(MISSING_PRICE, Optional.of(PRODUCTION), Optional.of(mass));
+
+        assertSame(PRODUCTION, result.production().orElseThrow());
+        assertSame(mass, result.mass().orElseThrow());
+        assertEquals(new FinishedOrderMass.Available(decimal("100.17"), CONFIRMED),
+                result.mass().orElseThrow().total());
+    }
+
+    @Test
+    void unavailablePriceKeepsTheMissingRollDensityDiagnostic() {
+        var paper = new FinishedOrderMass.Available(decimal("81"), CONFIRMED);
+        var missingFilm = new FinishedOrderMass.DataUnavailable(MISSING_AREAL_DENSITY);
+        var mass = new FinishedOrderMass.Calculated(paper, missingFilm);
+        var result = new Pricing.DataUnavailable(MISSING_PRICE, Optional.of(PRODUCTION), Optional.of(mass));
+
+        assertSame(missingFilm, result.mass().orElseThrow().laminate());
+        assertSame(missingFilm, result.mass().orElseThrow().total());
+    }
+
+    @Test
+    void unavailablePriceKeepsPaperOnlyMassWithoutLamination() {
+        var plan = new Pricing.ProductionPlan(PRODUCTION_LAYOUT, 3, Optional.empty());
+        var paper = new FinishedOrderMass.Available(decimal("81"), CONFIRMED);
+        var mass = new FinishedOrderMass.Calculated(paper, new FinishedOrderMass.NotApplicable());
+        var result = new Pricing.DataUnavailable(MISSING_PRICE, Optional.of(plan), Optional.of(mass));
+
+        assertInstanceOf(FinishedOrderMass.NotApplicable.class, result.mass().orElseThrow().laminate());
+        assertSame(paper, result.mass().orElseThrow().total());
+    }
+
+    @Test
+    void unavailablePriceKeepsEitherComponentIndependently() {
+        var planOnly = new Pricing.DataUnavailable(MISSING_PRICE, Optional.of(PRODUCTION), Optional.empty());
+        assertSame(PRODUCTION, planOnly.production().orElseThrow());
+        assertTrue(planOnly.mass().isEmpty());
+
+        var massOnly = new Pricing.DataUnavailable(MISSING_PRICE, Optional.empty(), Optional.of(MASS));
+        assertTrue(massOnly.production().isEmpty());
+        assertSame(MASS, massOnly.mass().orElseThrow());
+    }
+
+    @ParameterizedTest
+    @EnumSource(Pricing.PriceBasis.class)
+    void pricingResultsRejectPouchDiagnosticsWhenTheProductionPlanUsesARoll(Pricing.PriceBasis basis) {
+        var paper = new FinishedOrderMass.Available(decimal("81"), CONFIRMED);
+        for (var reasons : List.of(List.of(POUCH_MASS_UNSUPPORTED), List.of(MISSING_AREAL_DENSITY,
+                POUCH_MASS_UNSUPPORTED))) {
+            var mass = new FinishedOrderMass.Calculated(paper, new FinishedOrderMass.DataUnavailable(reasons));
+
+            assertThrows(IllegalArgumentException.class, () -> new Pricing.Quoted(PRODUCTION, mass, PRODUCTION_TOTALS,
+                    Optional.of(COMMERCIAL), basis, List.of()));
+            assertThrows(IllegalArgumentException.class, () -> new Pricing.DataUnavailable(
+                    MISSING_PRICE, Optional.of(PRODUCTION), Optional.of(mass)));
+        }
+    }
+
+    @Test
+    void pricingResultsKeepPouchMassDiagnosticsWhenNoRollIsSpecified() {
+        var plan = new Pricing.ProductionPlan(PRODUCTION_LAYOUT, 3, Optional.empty());
+        var request = new FinishedOrderMass.Request(GEOMETRY.product(), 60, decimal("300"),
+                new FinishedOrderMass.PouchLamination());
+        var mass = assertInstanceOf(FinishedOrderMass.Calculated.class, new FinishedOrderMass().calculate(request));
+        var expected = new FinishedOrderMass.DataUnavailable(POUCH_MASS_UNSUPPORTED);
+        var quote = new Pricing.Quoted(plan, mass, PRODUCTION_TOTALS, Optional.empty(),
+                Pricing.PriceBasis.PRODUCTION, List.of());
+        var unavailable = new Pricing.DataUnavailable(MISSING_PRICE, Optional.of(plan), Optional.of(mass));
+
+        assertEquals(expected, quote.mass().total());
+        assertEquals(expected, unavailable.mass().orElseThrow().laminate());
+        assertEquals(expected, unavailable.mass().orElseThrow().total());
+    }
+
+    @Test
+    void pricingResultsKeepAllIndependentMassDiagnosticsForTheActualRoll() {
+        var paper = new FinishedOrderMass.DataUnavailable(MISSING_PAPER_DENSITY);
+        var film = new FinishedOrderMass.DataUnavailable(MISSING_AREAL_DENSITY);
+        var mass = new FinishedOrderMass.Calculated(paper, film);
+        var expected = new FinishedOrderMass.DataUnavailable(List.of(MISSING_PAPER_DENSITY, MISSING_AREAL_DENSITY));
+        var quote = new Pricing.Quoted(PRODUCTION, mass, PRODUCTION_TOTALS, Optional.empty(),
+                Pricing.PriceBasis.PRODUCTION, List.of());
+        var unavailable = new Pricing.DataUnavailable(MISSING_PRICE, Optional.of(PRODUCTION), Optional.of(mass));
+
+        assertEquals(expected, quote.mass().total());
+        assertEquals(expected, unavailable.mass().orElseThrow().total());
+        assertEquals(MISSING_PRICE, unavailable.issues());
+    }
+
+    @Test
+    void successfulSheetCountsAndMassMeasurementsRejectNegativeValues() {
         assertThrows(IllegalArgumentException.class,
                 () -> new Cutting.Success(PRODUCTION_LAYOUT, OptionalInt.of(-1), List.of()));
         assertThrows(IllegalArgumentException.class,
                 () -> new Pricing.ProductionPlan(PRODUCTION_LAYOUT, -1, Optional.empty()));
         assertThrows(IllegalArgumentException.class,
                 () -> new Pricing.CommercialQuote(COMMERCIAL.layout(), -1, decimal("330"), COMMERCIAL.totals()));
-        assertThrows(IllegalArgumentException.class, () -> new Pricing.PaperMass(decimal("-0.1"), BigDecimal.ZERO));
-        assertThrows(IllegalArgumentException.class, () -> new Pricing.PaperMass(BigDecimal.ZERO, decimal("-0.1")));
+        assertThrows(IllegalArgumentException.class,
+                () -> new FinishedOrderMass.Available(decimal("-0.1"), LaminateSpecification.DensityStatus.CONFIRMED));
     }
 
     @Test
-    void zeroSheetsAndMassRemainRepresentableInResultModels() {
+    void zeroSheetsRemainRepresentableInResultModels() {
         assertEquals(OptionalInt.of(0),
                 new Cutting.Success(PRODUCTION_LAYOUT, OptionalInt.of(0), List.of()).requiredSheets());
         assertEquals(0, new Pricing.ProductionPlan(PRODUCTION_LAYOUT, 0, Optional.empty()).requiredSheets());
         assertEquals(0,
                 new Pricing.CommercialQuote(COMMERCIAL.layout(), 0, decimal("330"), COMMERCIAL.totals()).requiredSheets());
-        assertEquals(BigDecimal.ZERO, new Pricing.PaperMass(BigDecimal.ZERO, BigDecimal.ZERO).finishedRunGrams());
     }
 
     @ParameterizedTest
@@ -215,8 +385,9 @@ class CalculatorContractsTest {
         }
         assertEquals(Optional.of(PRODUCTION), unavailable.production());
         assertEquals(Optional.of(MASS), unavailable.mass());
-        assertThrows(IllegalArgumentException.class,
-                () -> new Pricing.DataUnavailable(List.of(missing), Optional.empty(), Optional.of(MASS)));
+        var unavailableWithoutPlan = new Pricing.DataUnavailable(List.of(missing), Optional.empty(), Optional.of(MASS));
+        assertTrue(unavailableWithoutPlan.production().isEmpty());
+        assertEquals(Optional.of(MASS), unavailableWithoutPlan.mass());
     }
 
     @Test

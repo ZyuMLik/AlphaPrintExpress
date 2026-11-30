@@ -6,6 +6,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.FinishedOrderMass.UnavailableReason.POUCH_MASS_UNSUPPORTED;
+
 public interface Pricing {
     Result calculate(Request request);
 
@@ -84,23 +86,17 @@ public interface Pricing {
 
     sealed interface Result permits Quoted, InvalidInput, DataUnavailable, Infeasible {}
 
-    /** The planner checks requiredSheets against the order quantity and layout capacity. */
+    /**
+     * The planner checks requiredSheets against the order quantity and layout capacity.
+     * A present rollWidthMm is the width of the actual roll selected for production lamination.
+     * An empty value means the plan specifies no production roll and does not identify the lamination method.
+     */
     record ProductionPlan(Layout layout, int requiredSheets, Optional<BigDecimal> rollWidthMm) {
         public ProductionPlan {
             Objects.requireNonNull(layout, "layout");
             Objects.requireNonNull(rollWidthMm, "rollWidthMm");
             if (requiredSheets < 0) {
                 throw new IllegalArgumentException("requiredSheets must be non-negative");
-            }
-        }
-    }
-
-    record PaperMass(BigDecimal finishedRunGrams, BigDecimal printingSheetsGrams) {
-        public PaperMass {
-            Objects.requireNonNull(finishedRunGrams, "finishedRunGrams");
-            Objects.requireNonNull(printingSheetsGrams, "printingSheetsGrams");
-            if (finishedRunGrams.signum() < 0 || printingSheetsGrams.signum() < 0) {
-                throw new IllegalArgumentException("Paper mass must be non-negative");
             }
         }
     }
@@ -126,7 +122,7 @@ public interface Pricing {
 
     record Quoted(
             ProductionPlan production,
-            PaperMass mass,
+            FinishedOrderMass.Calculated mass,
             PriceTotals productionTotals,
             Optional<CommercialQuote> commercial,
             PriceBasis selectedBasis,
@@ -138,6 +134,7 @@ public interface Pricing {
             Objects.requireNonNull(commercial, "commercial");
             Objects.requireNonNull(selectedBasis, "selectedBasis");
             warnings = List.copyOf(warnings);
+            requireCompatibleMass(production, mass);
             if (selectedBasis == PriceBasis.COMMERCIAL && commercial.isEmpty()) {
                 throw new IllegalArgumentException("Selecting commercial pricing requires a commercial quote");
             }
@@ -154,18 +151,32 @@ public interface Pricing {
         }
     }
 
-    /** The application service preserves any completed physical plan and mass when required pricing data is unavailable. */
+    /** Known plan and finished-order mass remain independently available when pricing data is missing. */
     record DataUnavailable(
             List<CalculationIssue> issues,
             Optional<ProductionPlan> production,
-            Optional<PaperMass> mass) implements Result {
+            Optional<FinishedOrderMass.Calculated> mass) implements Result {
         public DataUnavailable {
             issues = CalculationIssue.requiredIssues(issues);
             Objects.requireNonNull(production, "production");
             Objects.requireNonNull(mass, "mass");
-            if (mass.isPresent() && production.isEmpty()) {
-                throw new IllegalArgumentException("Paper mass requires a production plan");
+            if (production.isPresent() && mass.isPresent()) {
+                requireCompatibleMass(production.orElseThrow(), mass.orElseThrow());
             }
+        }
+    }
+
+    private static void requireCompatibleMass(ProductionPlan production, FinishedOrderMass.Calculated mass) {
+        if (production.rollWidthMm().isEmpty()) {
+            return;
+        }
+        var laminate = mass.laminate();
+        if (laminate instanceof FinishedOrderMass.NotApplicable) {
+            throw new IllegalArgumentException("Laminate mass is applicable when the production plan uses a roll");
+        }
+        if (laminate instanceof FinishedOrderMass.DataUnavailable unavailable
+                && unavailable.reasons().contains(POUCH_MASS_UNSUPPORTED)) {
+            throw new IllegalArgumentException("Pouch mass diagnostics are incompatible with roll lamination");
         }
     }
 

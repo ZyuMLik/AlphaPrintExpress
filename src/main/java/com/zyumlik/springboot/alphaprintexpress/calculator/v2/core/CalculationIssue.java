@@ -28,6 +28,7 @@ public record CalculationIssue(Code code, Optional<String> field, Map<String, St
         INCOMPLETE_LAMINATION_COVERAGE,
         LAMINATION_COVERAGE_REVIEW_REQUIRED,
         LAMINATION_LIMIT_EXCEEDED,
+        MASS_LIMIT_EXCEEDED,
         MANUAL_CUT,
         COMMERCIAL_ASSUMPTION
     }
