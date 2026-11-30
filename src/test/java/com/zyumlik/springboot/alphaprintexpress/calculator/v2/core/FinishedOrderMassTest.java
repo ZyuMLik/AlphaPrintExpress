@@ -258,6 +258,29 @@ class FinishedOrderMassTest {
                 ENGINE.calculate(new FinishedOrderMass.Request(PRODUCT, 60, decimal("300"), roll(density, ESTIMATED))));
         assertEquals(CalculationIssue.Code.INVALID_VALUE, invalid.issues().get(0).code());
         assertEquals(Optional.of("laminateDensity"), invalid.issues().get(0).field());
+        assertAvailable("81", CONFIRMED, invalid.paper().orElseThrow());
+    }
+
+    @Test
+    void preservesBothInvalidDensityDiagnosticsWithoutInventingPaperMass() {
+        var invalid = assertInstanceOf(FinishedOrderMass.InvalidInput.class,
+                ENGINE.calculate(new FinishedOrderMass.Request(PRODUCT, 60, decimal("0"), roll("-1", ESTIMATED))));
+
+        assertEquals(List.of("paperGramsPerSquareMetre", "laminateDensity"),
+                invalid.issues().stream().map(issue -> issue.field().orElseThrow()).toList());
+        assertTrue(invalid.paper().isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> new FinishedOrderMass.InvalidInput(invalid.issues(),
+                Optional.of(new FinishedOrderMass.Available(decimal("81"), CONFIRMED))));
+    }
+
+    @Test
+    void invalidRollDensityKeepsAnEstimatedPaperMassWithItsOwnStatus() {
+        var paperDensity = new FinishedOrderMass.PaperDensity(decimal("300"), ESTIMATED);
+        var invalid = assertInstanceOf(FinishedOrderMass.InvalidInput.class, ENGINE.calculate(
+                new FinishedOrderMass.Request(PRODUCT.widthMm(), PRODUCT.heightMm(), 60, Optional.of(paperDensity),
+                        roll("0", CONFIRMED))));
+
+        assertAvailable("81", ESTIMATED, invalid.paper().orElseThrow());
     }
 
     @Test
