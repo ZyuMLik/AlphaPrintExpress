@@ -1,6 +1,7 @@
 package com.zyumlik.springboot.alphaprintexpress.calculator.v2.core;
 
 import java.math.BigDecimal;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -29,7 +30,7 @@ public interface Pricing {
             Objects.requireNonNull(paper, "paper");
             Objects.requireNonNull(chroma, "chroma");
             Objects.requireNonNull(lamination, "lamination");
-            operationsPerProduct = Map.copyOf(operationsPerProduct);
+            operationsPerProduct = copyOperations(operationsPerProduct);
             Objects.requireNonNull(tariffs, "tariffs");
             Objects.requireNonNull(longSheetRule, "longSheetRule");
             Objects.requireNonNull(requestedPriceBasis, "requestedPriceBasis");
@@ -51,6 +52,25 @@ public interface Pricing {
 
     enum Operation {
         CUTTING, ROUND_CORNERS, BADGE_HOLE, CREASING, FOLDING, PERFORATION, DRILLING
+    }
+
+    static Map<Operation, Integer> copyOperations(Map<?, ?> operations) {
+        if (operations == null) {
+            throw new IllegalArgumentException("The finishing operation map must be present");
+        }
+        Map<Operation, Integer> validated = new EnumMap<>(Operation.class);
+        for (var entry : operations.entrySet()) {
+            if (!(entry.getKey() instanceof Operation operation)) {
+                throw new IllegalArgumentException("Finishing keys must be Pricing.Operation values");
+            }
+            if (!(entry.getValue() instanceof Integer count)) {
+                throw new IllegalArgumentException("Finishing quantities must be integers");
+            }
+            if (validated.put(operation, count) != null) {
+                throw new IllegalArgumentException("Each finishing operation may be supplied once");
+            }
+        }
+        return Map.copyOf(validated);
     }
 
     sealed interface Lamination permits NoLamination, WithLamination {}

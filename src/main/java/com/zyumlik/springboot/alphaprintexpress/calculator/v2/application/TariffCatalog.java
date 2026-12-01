@@ -59,6 +59,15 @@ public record TariffCatalog(
 
     /** Matches exact choices only. The catalog remains available when a choice needs clarification. */
     public TariffLookup lookup(TariffLookup.Query query) {
+        return lookup(query, false);
+    }
+
+    /** Resolves exact rows for both plans; quantity-tier validation belongs to the price calculation. */
+    public TariffLookup lookupForPricing(TariffLookup.Query query) {
+        return lookup(query, true);
+    }
+
+    private TariffLookup lookup(TariffLookup.Query query, boolean forPricing) {
         if (type != query.type()) {
             throw new IllegalArgumentException("The query and catalog must use the same price list");
         }
@@ -78,9 +87,11 @@ public record TariffCatalog(
                     PrintingRate::rowKey, new MatchKey("chroma", side.name()), issues);
             match.ifPresent(row -> {
                 var tiers = type == TariffContext.Type.AGENCY
-                        ? List.of(new TariffContext.Tier(1, row.agencyPerSheet()))
+                        ? List.of(new TariffContext.Tier(forPricing ? 1000 : 1, row.agencyPerSheet()))
                         : row.tiers();
-                tiers.forEach(tier -> validateRate(row.rowKey(), tier.perSheet(), "chroma", issues));
+                if (!forPricing) {
+                    tiers.forEach(tier -> validateRate(row.rowKey(), tier.perSheet(), "chroma", issues));
+                }
                 printingRates.put(side, tiers);
             });
         }
@@ -95,7 +106,9 @@ public record TariffCatalog(
                                 .toList(), FilmRate::rowKey, new MatchKey("lamination", choice.name() + " / "
                                 + choice.thicknessMicrons()), issues)
                         .map(row -> {
-                            row.tiers().forEach(tier -> validateRate(row.rowKey(), tier.perSheet(), "lamination", issues));
+                            if (!forPricing) {
+                                row.tiers().forEach(tier -> validateRate(row.rowKey(), tier.perSheet(), "lamination", issues));
+                            }
                             return row.tiers();
                         }).orElseGet(List::of);
             } else {
@@ -130,9 +143,12 @@ public record TariffCatalog(
         }
 
         var selectedPaper = paperRate.orElseThrow();
-        var context = new TariffContext(type, selectedPaper.perSheet(), printingRates, filmTiers, finishingRates);
-        return new TariffLookup.Found(this,
-                new Pricing.Paper(selectedPaper.rowKey(), selectedPaper.densityGramsPerSquareMetre()), context);
+        var selectedPosition = new Pricing.Paper(selectedPaper.rowKey(), selectedPaper.densityGramsPerSquareMetre());
+        var selection = forPricing ? Optional.of(new TariffContext.Selection(selectedPosition,
+                query.film().map(value -> new TariffContext.FilmSelection(value.name(), value.thicknessMicrons()))))
+                : Optional.<TariffContext.Selection>empty();
+        var context = new TariffContext(type, selectedPaper.perSheet(), printingRates, filmTiers, finishingRates, selection);
+        return new TariffLookup.Found(this, selectedPosition, context);
     }
 
     private static CalculationIssue sourceNotLoaded(String field) {

@@ -51,6 +51,14 @@ public class LegacyTariffSource {
     }
 
     public TariffLookup lookup(TariffLookup.Query query) {
+        return lookup(query, false);
+    }
+
+    public TariffLookup lookupForPricing(TariffLookup.Query query) {
+        return lookup(query, true);
+    }
+
+    private TariffLookup lookup(TariffLookup.Query query, boolean forPricing) {
         Objects.requireNonNull(query, "query");
         TariffCatalog catalog;
         try {
@@ -61,7 +69,8 @@ public class LegacyTariffSource {
             var outcome = new Pricing.DataUnavailable(List.of(issue), Optional.empty(), Optional.empty());
             return new TariffLookup.Unavailable(outcome, Optional.empty());
         }
-        return Objects.requireNonNull(catalog, "catalog").lookup(query);
+        Objects.requireNonNull(catalog, "catalog");
+        return forPricing ? catalog.lookupForPricing(query) : catalog.lookup(query);
     }
 
     private TariffCatalog readCatalog(TariffLookup.Query query) {

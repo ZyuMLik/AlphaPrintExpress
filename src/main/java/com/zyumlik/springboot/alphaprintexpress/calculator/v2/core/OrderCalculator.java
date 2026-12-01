@@ -31,7 +31,7 @@ public interface OrderCalculator {
             Objects.requireNonNull(paperDensity, "paperDensity");
             Objects.requireNonNull(chroma, "chroma");
             Objects.requireNonNull(lamination, "lamination");
-            operationsPerProduct = Map.copyOf(operationsPerProduct);
+            operationsPerProduct = Pricing.copyOperations(operationsPerProduct);
             Objects.requireNonNull(tariffs, "tariffs");
             Objects.requireNonNull(longSheetRule, "longSheetRule");
             Objects.requireNonNull(requestedPriceBasis, "requestedPriceBasis");
@@ -43,6 +43,15 @@ public interface OrderCalculator {
 
         public Optional<BigDecimal> commercialRollWidthMm() {
             return lamination instanceof RollLamination roll ? roll.commercialRollWidthMm() : Optional.empty();
+        }
+
+        /** The basis is a selection of an existing result, not a change to the order being calculated. */
+        boolean matchesCalculation(Request other) {
+            return this == other || (tariffs == other.tariffs() && layout.equals(other.layout()) && quantity == other.quantity()
+                    && paperTariffPositionKey.equals(other.paperTariffPositionKey())
+                    && paperDensity.equals(other.paperDensity()) && chroma == other.chroma()
+                    && lamination.equals(other.lamination()) && operationsPerProduct.equals(other.operationsPerProduct())
+                    && longSheetRule.equals(other.longSheetRule()));
         }
 
         /** Order-wide validation. Laminate density is validated only when calculating mass. */
@@ -196,6 +205,7 @@ public interface OrderCalculator {
         private final Optional<LaminateSpecification.Surface> surface;
         private final Optional<RollLaminationEngine.Plan> lamination;
         private final Optional<LaminateSpecification> productionMaterial;
+        private final ProductionPlanner.PlanApproval approval;
 
         public Plan(Layout layout, int quantity, int requiredSheets, Optional<RollPass> rollPass) {
             this(layout, quantity, requiredSheets, rollPass, Optional.empty());
@@ -206,6 +216,7 @@ public interface OrderCalculator {
             this.layout = Objects.requireNonNull(layout, "layout");
             Objects.requireNonNull(rollPass, "rollPass");
             this.productionMaterial = Objects.requireNonNull(productionMaterial, "productionMaterial");
+            approval = null;
             productionMaterial.ifPresent(material -> {
                 if (rollPass.filter(pass -> material.matches(pass.roll(), pass.surface())).isEmpty()) {
                     throw new IllegalArgumentException("The production material must match the plan's roll and surface");
@@ -229,6 +240,31 @@ public interface OrderCalculator {
                 }
                 throw new CoverageRejected(result);
             });
+        }
+
+        Plan(ProductionPlanner.PlanApproval approval) {
+            var checked = approval.plan();
+            layout = checked.layout;
+            quantity = checked.quantity;
+            requiredSheets = checked.requiredSheets;
+            surface = checked.surface;
+            lamination = checked.lamination;
+            productionMaterial = checked.productionMaterial;
+            this.approval = approval;
+        }
+
+        boolean canPriceProduction(Request request) {
+            return lamination.isEmpty() || approvedFor(request, Pricing.PriceBasis.PRODUCTION);
+        }
+
+        private boolean approvedFor(Request request, Pricing.PriceBasis basis) {
+            return approval != null && approval.appliesTo(request, basis);
+        }
+
+        void requireSamePlanningContext(Plan other) {
+            if (approval != null && other.approval != null && !approval.matchesContext(other.approval)) {
+                throw new IllegalArgumentException("Both approved plans must use the same order and technology snapshot");
+            }
         }
 
         static final class CoverageRejected extends IllegalArgumentException {
@@ -285,11 +321,49 @@ public interface OrderCalculator {
 
     sealed interface Price permits Priced, Unpriced {}
 
-    record Priced(Plan plan, AvailableTariffs tariffs, Pricing.PriceTotals totals) implements Price {
-        public Priced {
-            Objects.requireNonNull(plan, "plan");
-            Objects.requireNonNull(tariffs, "tariffs");
-            Objects.requireNonNull(totals, "totals");
+    final class Priced implements Price {
+        private final Plan plan;
+        private final AvailableTariffs tariffs;
+        private final Pricing.PriceTotals totals;
+        private final PricingEngine.Calculated calculation;
+
+        /** Historical monetary representation for unbound contexts. It has no authority to select an order total. */
+        public Priced(Plan plan, AvailableTariffs tariffs, Pricing.PriceTotals totals) {
+            this.plan = Objects.requireNonNull(plan, "plan");
+            this.tariffs = Objects.requireNonNull(tariffs, "tariffs");
+            this.totals = Objects.requireNonNull(totals, "totals");
+            calculation = null;
+            if (tariffs.rates().selection().isPresent()) {
+                throw new IllegalArgumentException("A bound tariff snapshot requires a calculated price");
+            }
+        }
+
+        Priced(PricingEngine.Calculated calculation) {
+            this.calculation = Objects.requireNonNull(calculation, "calculation");
+            plan = calculation.plan();
+            tariffs = calculation.tariffs();
+            totals = calculation.totals();
+        }
+
+        public Plan plan() {
+            return plan;
+        }
+
+        public AvailableTariffs tariffs() {
+            return tariffs;
+        }
+
+        public Pricing.PriceTotals totals() {
+            return totals;
+        }
+
+        private boolean matchesOrder(Request request) {
+            return tariffs == request.tariffs() && (calculation == null || calculation.order().matchesCalculation(request));
+        }
+
+        private boolean usesSameSettings(Priced other) {
+            return calculation == null || other.calculation == null
+                    || calculation.settings().samePolicy(other.calculation.settings());
         }
     }
 
@@ -305,25 +379,18 @@ public interface OrderCalculator {
             Objects.requireNonNull(request, "request");
             Objects.requireNonNull(production, "production");
             Objects.requireNonNull(commercial, "commercial");
-            var roll = request.lamination() instanceof RollLamination selection ? Optional.of(selection)
-                    : Optional.<RollLamination>empty();
-            var commercialWidth = request.commercialRollWidthMm();
-            if (commercial.isPresent() != commercialWidth.isPresent()) {
+            if (commercial.isPresent() != request.commercialRollWidthMm().isPresent()) {
                 throw new IllegalArgumentException("The commercial outcome must match the applicable roll policy");
             }
-            requireCompatibleVariant(request, production, roll.map(value -> value.widths().productionMm()));
-            commercial.ifPresent(value -> {
-                requireCompatibleVariant(request, value, commercialWidth);
-                if (value instanceof Planned planned && planned.plan().productionMaterial().isPresent()) {
-                    throw new IllegalArgumentException("A commercial plan cannot carry a production specification");
-                }
-            });
-            if (production instanceof Planned planned && roll.isPresent()) {
-                var selection = roll.orElseThrow();
-                var actualRoll = planned.plan().lamination().orElseThrow().roll();
-                var selectedKey = selection.requestedMaterialKey();
-                if (selectedKey.filter(key -> !key.equals(actualRoll.materialKey())).isPresent()) {
-                    throw new IllegalArgumentException("The selected production material must match the actual roll");
+            requireCompatibleVariant(request, production, Pricing.PriceBasis.PRODUCTION);
+            commercial.ifPresent(value -> requireCompatibleVariant(request, value, Pricing.PriceBasis.COMMERCIAL));
+            if (production instanceof Planned actual && commercial.orElse(null) instanceof Planned estimate) {
+                actual.plan().requireSamePlanningContext(estimate.plan());
+                if (actual.plan().approvedFor(request, Pricing.PriceBasis.PRODUCTION)
+                        && estimate.plan().approvedFor(request, Pricing.PriceBasis.COMMERCIAL)
+                        && actual.price() instanceof Priced actualPrice && estimate.price() instanceof Priced estimatePrice
+                        && !actualPrice.usesSameSettings(estimatePrice)) {
+                    throw new IllegalArgumentException("Both prices must use the same order pricing settings");
                 }
             }
             var invalid = request.invalidInput();
@@ -334,14 +401,16 @@ public interface OrderCalculator {
             }
         }
 
-        /** A commercial price is indicative when the production variant has no plan. */
+        /** The selected total requires a calculable production plan and a price issued by the engine. */
         public Optional<Pricing.PriceTotals> selectedTotals() {
-            if (!(production instanceof Planned)) {
+            if (!(production instanceof Planned actual) || !actual.plan().canPriceProduction(request)) {
                 return Optional.empty();
             }
             return switch (request.requestedPriceBasis()) {
                 case PRODUCTION -> totalsOf(production);
-                case COMMERCIAL -> commercial.flatMap(OrderCalculator::totalsOf);
+                case COMMERCIAL -> commercial.filter(variant -> variant instanceof Planned estimate
+                        && estimate.plan().approvedFor(request, Pricing.PriceBasis.COMMERCIAL))
+                        .flatMap(OrderCalculator::totalsOf);
             };
         }
 
@@ -367,7 +436,7 @@ public interface OrderCalculator {
     }
 
     private static Optional<Pricing.PriceTotals> totalsOf(Variant variant) {
-        if (variant instanceof Planned planned && planned.price() instanceof Priced priced) {
+        if (variant instanceof Planned planned && planned.price() instanceof Priced priced && priced.calculation != null) {
             return Optional.of(priced.totals());
         }
         return Optional.empty();
@@ -380,14 +449,35 @@ public interface OrderCalculator {
         return variant;
     }
 
-    private static void requireCompatibleVariant(Request request, Variant variant, Optional<BigDecimal> rollWidth) {
+    private static void requireCompatibleVariant(Request request, Variant variant, Pricing.PriceBasis basis) {
         if (!(variant instanceof Planned planned)) {
             return;
         }
-        if (planned.price() instanceof Priced priced && priced.tariffs() != request.tariffs()) {
-            throw new IllegalArgumentException("Each price must use the order's shared tariff snapshot");
+        if (planned.price() instanceof Priced priced && !priced.matchesOrder(request)) {
+            throw new IllegalArgumentException("Each price must use this order and its shared tariff snapshot");
         }
-        var plan = planned.plan();
+        requireCompatiblePlan(request, planned.plan(), basis);
+    }
+
+    static void requireCompatiblePlan(Request request, Plan plan, Pricing.PriceBasis basis) {
+        if (basis == Pricing.PriceBasis.COMMERCIAL && request.commercialRollWidthMm().isEmpty()) {
+            throw new IllegalArgumentException("The order does not have a commercial plan");
+        }
+        var width = basis == Pricing.PriceBasis.COMMERCIAL ? request.commercialRollWidthMm()
+                : request.lamination() instanceof RollLamination roll ? Optional.of(roll.widths().productionMm())
+                : Optional.<BigDecimal>empty();
+        requireCompatiblePlan(request, plan, width);
+        if (basis == Pricing.PriceBasis.COMMERCIAL && plan.productionMaterial().isPresent()) {
+            throw new IllegalArgumentException("A commercial plan cannot carry a production specification");
+        }
+        if (basis == Pricing.PriceBasis.PRODUCTION && request.lamination() instanceof RollLamination roll
+                && roll.requestedMaterialKey().filter(key -> !key.equals(
+                        plan.lamination().orElseThrow().roll().materialKey())).isPresent()) {
+            throw new IllegalArgumentException("The selected production material must match the actual roll");
+        }
+    }
+
+    private static void requireCompatiblePlan(Request request, Plan plan, Optional<BigDecimal> rollWidth) {
         var grid = plan.layout();
         var input = request.layout();
         if (plan.quantity() != request.quantity() || !same(grid.sheet().widthMm(), input.sheet().widthMm())

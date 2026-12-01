@@ -28,9 +28,11 @@ public final class ProductionPlanner {
             .thenComparingInt(row -> row.material().arealDensity().map(density -> density.gramsPerSquareMetre().scale())
                     .orElse(0));
 
+    private final CompatibilityProfile profile;
     private final LayoutEngine cutting;
 
     public ProductionPlanner(CompatibilityProfile profile) {
+        this.profile = profile;
         cutting = new LayoutEngine(profile);
     }
 
@@ -106,6 +108,9 @@ public final class ProductionPlanner {
                 if (outcome instanceof Planned planned && planned.productionMaterial().isPresent()) {
                     throw new IllegalArgumentException("A commercial outcome cannot carry a production specification");
                 }
+                if (production instanceof Planned actual && outcome instanceof Planned estimate) {
+                    actual.plan().requireSamePlanningContext(estimate.plan());
+                }
             });
         }
     }
@@ -133,7 +138,9 @@ public final class ProductionPlanner {
         var approvedWidth = approvedWidths.map(OrderCalculator.RollWidths::productionMm);
         var allowedFeeds = technology.laminationFeeds();
         var feedFailure = feedFailure(allowedFeeds);
-        var production = planProduction(request, lamination, technology, approvedWidth, feedFailure);
+        var context = new PlanningContext(order, technology, profile);
+        var production = approve(planProduction(request, lamination, technology, approvedWidth, feedFailure),
+                context, Pricing.PriceBasis.PRODUCTION);
         var commercial = lamination.commercialRollWidthMm().map(width -> {
             if (approvedWidths.isEmpty() || feedFailure.isPresent()) {
                 var issues = new ArrayList<CalculationIssue>();
@@ -146,11 +153,52 @@ public final class ProductionPlanner {
                 return diagnoseWithoutCandidate(request, commercialWidth, allowedFeeds.orElse(List.of()), fallback, issues);
             }
             var roll = new RollLaminationEngine.Roll("commercial-assumption", width, lamination.film().thicknessMicrons());
-            return search(request, lamination.film().surface(), allowedFeeds.orElseThrow(),
-                    List.of(new Target(roll, Optional.empty(), 0)));
+            return approve(search(request, lamination.film().surface(), allowedFeeds.orElseThrow(),
+                    List.of(new Target(roll, Optional.empty(), 0))), context, Pricing.PriceBasis.COMMERCIAL);
         });
         return new Result(production, commercial,
                 approvedWidths.isPresent() ? lamination.rollWidthWarning() : Optional.empty());
+    }
+
+    private static Outcome approve(Outcome outcome, PlanningContext context, Pricing.PriceBasis basis) {
+        if (outcome instanceof Planned planned) {
+            var approved = new OrderCalculator.Plan(new PlanApproval(context, basis, planned.plan()));
+            return new Planned(approved, planned.productionMaterial(), planned.warnings());
+        }
+        return outcome;
+    }
+
+    private record PlanningContext(OrderCalculator.Request order, Technology technology, CompatibilityProfile profile) {
+        boolean matches(PlanningContext other) {
+            return technology == other.technology && order.matchesCalculation(other.order)
+                    && profile.widthDeductionMm().compareTo(other.profile.widthDeductionMm()) == 0
+                    && profile.heightDeductionMm().compareTo(other.profile.heightDeductionMm()) == 0;
+        }
+    }
+
+    /** Issued by the planner only for a successful, fully covered layout of the specified variant. */
+    static final class PlanApproval {
+        private final PlanningContext context;
+        private final Pricing.PriceBasis basis;
+        private final OrderCalculator.Plan plan;
+
+        private PlanApproval(PlanningContext context, Pricing.PriceBasis basis, OrderCalculator.Plan plan) {
+            this.context = context;
+            this.basis = basis;
+            this.plan = plan;
+        }
+
+        OrderCalculator.Plan plan() {
+            return plan;
+        }
+
+        boolean appliesTo(OrderCalculator.Request request, Pricing.PriceBasis requestedBasis) {
+            return basis == requestedBasis && context.order().matchesCalculation(request);
+        }
+
+        boolean matchesContext(PlanApproval other) {
+            return context.matches(other.context);
+        }
     }
 
     private Outcome planProduction(Cutting.Request request, OrderCalculator.RollLamination lamination,

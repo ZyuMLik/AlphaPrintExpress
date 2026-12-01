@@ -57,7 +57,7 @@ class OrderCalculatorContractsTest {
         assertEquals(decimal("330"), productionPlan.lamination().orElseThrow().roll().widthMm());
         assertTrue(result.commercial().isEmpty());
         assertTrue(result.rollWidthWarning().isEmpty());
-        assertEquals(Optional.of(PRODUCTION_TOTALS), result.selectedTotals());
+        assertHistoricalPrice(result, result.production(), PRODUCTION_TOTALS);
         assertSame(snapshot, result.request().tariffs());
         assertEquals(Optional.of(film), snapshot.film());
         assertEquals(decimal(expectedRate), snapshot.rates().lamination().get(0).perSheet().rubles());
@@ -82,7 +82,7 @@ class OrderCalculatorContractsTest {
         assertSame(snapshot, assertInstanceOf(OrderCalculator.Priced.class, commercial.price()).tariffs());
         assertEquals(List.of(1, 10, 25, 50, 100, 250, 500), snapshot.rates().lamination().stream()
                 .map(TariffContext.Tier::minimumSheets).toList());
-        assertEquals(Optional.of(COMMERCIAL_TOTALS), result.selectedTotals());
+        assertHistoricalPrice(result, result.commercial().orElseThrow(), COMMERCIAL_TOTALS);
         assertSame(production, result.production());
         assertSame(commercial, result.commercial().orElseThrow());
         assertEquals(27L, productionPlan.layout().capacity());
@@ -110,7 +110,7 @@ class OrderCalculatorContractsTest {
         assertEquals(decimal("305"), selection.film().productionRollWidthMm());
         assertEquals(dual, result.commercial().isPresent());
         assertEquals(dual, result.rollWidthWarning().isPresent());
-        assertEquals(Optional.of(PRODUCTION_TOTALS), result.selectedTotals());
+        assertHistoricalPrice(result, result.production(), PRODUCTION_TOTALS);
         var wrongShape = dual ? Optional.<OrderCalculator.Variant>empty() : Optional.<OrderCalculator.Variant>of(production);
         assertThrows(IllegalArgumentException.class, () -> new OrderCalculator.Result(request, production, wrongShape));
     }
@@ -150,7 +150,7 @@ class OrderCalculatorContractsTest {
         var result = new OrderCalculator.Result(request, production, Optional.of(commercial));
 
         assertSame(commercial, result.commercial().orElseThrow());
-        assertEquals(Optional.of(PRODUCTION_TOTALS), result.selectedTotals());
+        assertHistoricalPrice(result, result.production(), PRODUCTION_TOTALS);
         assertTrue(result.rollWidthWarning().isPresent());
     }
 
@@ -194,7 +194,7 @@ class OrderCalculatorContractsTest {
         assertEquals(knownFilm, mass.laminate() instanceof FinishedOrderMass.Available);
         var reasons = assertInstanceOf(FinishedOrderMass.DataUnavailable.class, mass.total()).reasons();
         assertEquals(List.of(reasonNames.split(";")), reasons.stream().map(Enum::name).toList());
-        assertEquals(Optional.of(PRODUCTION_TOTALS), result.selectedTotals());
+        assertHistoricalPrice(result, result.production(), PRODUCTION_TOTALS);
     }
 
     @Test
@@ -221,11 +221,12 @@ class OrderCalculatorContractsTest {
                 Optional.of(decimal("305")))) {
             var production = thickFilmResult(requestedWidth, PRODUCTION, arealDensity, Optional.empty());
             var commercial = thickFilmResult(requestedWidth, COMMERCIAL, arealDensity, Optional.empty());
-            var expectedCommercial = requestedWidth.equals(Optional.of(decimal("305")))
-                    ? Optional.empty() : Optional.of(COMMERCIAL_TOTALS);
-
-            assertEquals(Optional.of(PRODUCTION_TOTALS), production.selectedTotals());
-            assertEquals(expectedCommercial, commercial.selectedTotals());
+            assertHistoricalPrice(production, production.production(), PRODUCTION_TOTALS);
+            if (commercial.commercial().isPresent()) {
+                assertHistoricalPrice(commercial, commercial.commercial().orElseThrow(), COMMERCIAL_TOTALS);
+            } else {
+                assertTrue(commercial.selectedTotals().isEmpty());
+            }
             assertTrue(production.request().invalidInput().isEmpty());
             var invalid = assertInstanceOf(FinishedOrderMass.InvalidInput.class, production.mass());
             assertEquals(List.of(new CalculationIssue(CalculationIssue.Code.INVALID_VALUE,
@@ -243,7 +244,7 @@ class OrderCalculatorContractsTest {
         var mass = assertInstanceOf(FinishedOrderMass.Calculated.class, result.mass());
         var missing = new FinishedOrderMass.DataUnavailable(FinishedOrderMass.UnavailableReason.MISSING_AREAL_DENSITY);
 
-        assertEquals(Optional.of(COMMERCIAL_TOTALS), result.selectedTotals());
+        assertHistoricalPrice(result, result.commercial().orElseThrow(), COMMERCIAL_TOTALS);
         assertEquals(PRODUCTION_TOTALS, priceOf(result.production()).totals());
         assertEquals(0, decimal("81").compareTo(assertInstanceOf(FinishedOrderMass.Available.class, mass.paper()).grams()));
         assertEquals(missing, mass.laminate());
@@ -259,7 +260,7 @@ class OrderCalculatorContractsTest {
         var film = assertInstanceOf(FinishedOrderMass.Available.class, mass.laminate());
         var total = assertInstanceOf(FinishedOrderMass.Available.class, mass.total());
 
-        assertEquals(Optional.of(COMMERCIAL_TOTALS), result.selectedTotals());
+        assertHistoricalPrice(result, result.commercial().orElseThrow(), COMMERCIAL_TOTALS);
         assertEquals(PRODUCTION_TOTALS, priceOf(result.production()).totals());
         assertEquals(status, film.densityStatus());
         assertEquals(status, total.densityStatus());
@@ -277,8 +278,8 @@ class OrderCalculatorContractsTest {
         var reselected = thickFilmResult(requestedWidth, available, arealDensity, Optional.of(unavailable));
 
         assertTrue(result.selectedTotals().isEmpty());
-        assertEquals(Optional.of(available == PRODUCTION ? PRODUCTION_TOTALS : COMMERCIAL_TOTALS),
-                reselected.selectedTotals());
+        assertHistoricalPrice(reselected, available == PRODUCTION ? reselected.production()
+                : reselected.commercial().orElseThrow(), available == PRODUCTION ? PRODUCTION_TOTALS : COMMERCIAL_TOTALS);
         var variant = unavailable == PRODUCTION ? result.production() : result.commercial().orElseThrow();
         var planned = assertInstanceOf(OrderCalculator.Planned.class, variant);
         assertEquals(NO_RATE, assertInstanceOf(OrderCalculator.Unpriced.class, planned.price()).issues());
@@ -294,7 +295,7 @@ class OrderCalculatorContractsTest {
 
         assertInstanceOf(FinishedOrderMass.NotApplicable.class, mass.laminate());
         assertSame(mass.paper(), mass.total());
-        assertEquals(Optional.of(PRODUCTION_TOTALS), result.selectedTotals());
+        assertHistoricalPrice(result, result.production(), PRODUCTION_TOTALS);
         assertThrows(IllegalArgumentException.class,
                 () -> new OrderCalculator.Result(request, priced(request, plan(new OrderCalculator.Film(MATTE, 32), "330",
                         WIDE_GRID, 2), PRODUCTION_TOTALS), Optional.empty()));
@@ -412,7 +413,7 @@ class OrderCalculatorContractsTest {
         var result = new OrderCalculator.Result(request, production, Optional.of(commercial));
         assertEquals(27, production.plan().lamination().orElseThrow().products().orElseThrow().fullyCoveredPositionsPerSheet());
         assertEquals(3, production.plan().requiredSheets());
-        assertEquals(Optional.of(PRODUCTION_TOTALS), result.selectedTotals());
+        assertHistoricalPrice(result, result.production(), PRODUCTION_TOTALS);
     }
 
     @ParameterizedTest
@@ -461,7 +462,7 @@ class OrderCalculatorContractsTest {
         assertEquals(new FinishedOrderMass.DataUnavailable(FinishedOrderMass.UnavailableReason.MISSING_PAPER_DENSITY),
                 mass.paper());
         assertTrue(request.invalidInput().isEmpty());
-        assertEquals(Optional.of(PRODUCTION_TOTALS), result.selectedTotals());
+        assertHistoricalPrice(result, result.production(), PRODUCTION_TOTALS);
     }
 
     @Test
@@ -478,10 +479,10 @@ class OrderCalculatorContractsTest {
 
         assertEquals(3, productionPlan.requiredSheets());
         assertEquals(2, commercialPlan.requiredSheets());
-        assertEquals(Optional.of(PRODUCTION_TOTALS),
-                new OrderCalculator.Result(productionRequest, production, Optional.of(commercial)).selectedTotals());
-        assertEquals(Optional.of(COMMERCIAL_TOTALS),
-                new OrderCalculator.Result(commercialRequest, production, Optional.of(commercial)).selectedTotals());
+        assertHistoricalPrice(new OrderCalculator.Result(productionRequest, production, Optional.of(commercial)),
+                production, PRODUCTION_TOTALS);
+        assertHistoricalPrice(new OrderCalculator.Result(commercialRequest, production, Optional.of(commercial)),
+                commercial, COMMERCIAL_TOTALS);
 
         assertThrows(IllegalArgumentException.class, () -> new OrderCalculator.Planned(productionPlan, commercial.price()));
         assertThrows(IllegalArgumentException.class, () -> new OrderCalculator.Planned(commercialPlan, production.price()));
@@ -541,6 +542,12 @@ class OrderCalculatorContractsTest {
                     : priced(request, commercialPlan, COMMERCIAL_TOTALS);
         });
         return new OrderCalculator.Result(request, production, commercial);
+    }
+
+    private static void assertHistoricalPrice(OrderCalculator.Result result, OrderCalculator.Variant variant,
+                                              Pricing.PriceTotals totals) {
+        assertEquals(totals, priceOf(variant).totals());
+        assertTrue(result.selectedTotals().isEmpty());
     }
 
     private static OrderCalculator.Priced priceOf(OrderCalculator.Variant variant) {
