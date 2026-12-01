@@ -76,22 +76,52 @@ public interface OrderCalculator {
 
     record NoLamination() implements Lamination {}
 
-    record Film(LaminateSpecification.Surface surface, int thicknessMicrons) {
+    record RollWidths(BigDecimal baseMm, BigDecimal productionMm) {
+        public RollWidths {
+            if (Objects.requireNonNull(baseMm, "baseMm").signum() <= 0
+                    || Objects.requireNonNull(productionMm, "productionMm").signum() <= 0) {
+                throw new IllegalArgumentException("Roll widths must be positive");
+            }
+        }
+
+        boolean matches(RollWidths other) {
+            return same(baseMm, other.baseMm) && same(productionMm, other.productionMm);
+        }
+    }
+
+    record Film(LaminateSpecification.Surface surface, int thicknessMicrons, Optional<String> specialMaterialKey) {
         private static final BigDecimal BASE_WIDTH_MM = BigDecimal.valueOf(330);
         private static final BigDecimal NARROW_WIDTH_MM = BigDecimal.valueOf(305);
 
         public Film {
             Objects.requireNonNull(surface, "surface");
-            if (thicknessMicrons != 32 && thicknessMicrons != 75 && thicknessMicrons != 125 && thicknessMicrons != 250) {
-                throw new IllegalArgumentException("Unsupported roll lamination thickness");
+            Objects.requireNonNull(specialMaterialKey, "specialMaterialKey");
+            if (thicknessMicrons <= 0) {
+                throw new IllegalArgumentException("Roll lamination thickness must be positive");
+            }
+            if (specialMaterialKey.filter(String::isBlank).isPresent()) {
+                throw new IllegalArgumentException("A special material key must not be blank");
             }
         }
 
+        public Film(LaminateSpecification.Surface surface, int thicknessMicrons) {
+            this(surface, thicknessMicrons, Optional.empty());
+        }
+
+        /** The built-in production width for standard film. Configured selections use RollLamination. */
         public BigDecimal productionRollWidthMm() {
+            if (specialMaterialKey.isPresent()) {
+                throw new IllegalArgumentException("A special material requires its configured width policy");
+            }
             return switch (thicknessMicrons) {
                 case 32, 75 -> BASE_WIDTH_MM;
-                default -> NARROW_WIDTH_MM;
+                case 125, 250 -> NARROW_WIDTH_MM;
+                default -> throw new IllegalArgumentException("A width policy is required for this film thickness");
             };
+        }
+
+        private RollWidths standardWidths() {
+            return new RollWidths(BASE_WIDTH_MM, productionRollWidthMm());
         }
     }
 
@@ -99,32 +129,53 @@ public interface OrderCalculator {
     record RollLamination(
             Film film,
             Optional<BigDecimal> requestedRollWidthMm,
-            Optional<LaminateSpecification> productionMaterial) implements Lamination {
+            Optional<LaminateSpecification> productionMaterial,
+            RollWidths widths) implements Lamination {
         public RollLamination {
             Objects.requireNonNull(film, "film");
             Objects.requireNonNull(requestedRollWidthMm, "requestedRollWidthMm");
             Objects.requireNonNull(productionMaterial, "productionMaterial");
+            Objects.requireNonNull(widths, "widths");
+            if (film.specialMaterialKey().isEmpty() && !film.standardWidths().matches(widths)) {
+                throw new IllegalArgumentException("Ordinary film must use the approved width policy");
+            }
             if (requestedRollWidthMm.isPresent()) {
                 var width = requestedRollWidthMm.orElseThrow();
-                if (!same(width, Film.BASE_WIDTH_MM) && !same(width, film.productionRollWidthMm())) {
+                if (!same(width, widths.baseMm()) && !same(width, widths.productionMm())) {
                     throw new IllegalArgumentException("The requested roll width is unavailable for this thickness");
                 }
             }
             if (productionMaterial.isPresent()) {
                 var spec = productionMaterial.orElseThrow();
                 if (spec.surface() != film.surface() || spec.roll().thicknessMicrons() != film.thicknessMicrons()
-                        || !same(spec.roll().widthMm(), film.productionRollWidthMm())) {
+                        || !same(spec.roll().widthMm(), widths.productionMm())
+                        || film.specialMaterialKey().filter(key -> !key.equals(spec.roll().materialKey())).isPresent()) {
                     throw new IllegalArgumentException("The production material must match the selected film and actual roll width");
                 }
             }
         }
 
+        public RollLamination(Film film, Optional<BigDecimal> requestedRollWidthMm,
+                              Optional<LaminateSpecification> productionMaterial) {
+            this(film, requestedRollWidthMm, productionMaterial, film.standardWidths());
+        }
+
         public Optional<BigDecimal> commercialRollWidthMm() {
-            if (same(film.productionRollWidthMm(), Film.BASE_WIDTH_MM)) {
+            var baseWidth = widths.baseMm();
+            if (same(widths.productionMm(), baseWidth)) {
                 return Optional.empty();
             }
-            return requestedRollWidthMm.or(() -> Optional.of(Film.BASE_WIDTH_MM))
-                    .filter(width -> same(width, Film.BASE_WIDTH_MM));
+            return requestedRollWidthMm.or(() -> Optional.of(baseWidth)).filter(width -> same(width, baseWidth));
+        }
+
+        public Optional<CalculationIssue> rollWidthWarning() {
+            return commercialRollWidthMm().map(width -> new CalculationIssue(CalculationIssue.Code.COMMERCIAL_ASSUMPTION,
+                    Optional.of("lamination"), Map.of("assumedWidthMm", width.toPlainString(),
+                            "actualWidthMm", widths.productionMm().toPlainString())));
+        }
+
+        Optional<String> requestedMaterialKey() {
+            return film.specialMaterialKey().or(() -> productionMaterial.map(spec -> spec.roll().materialKey()));
         }
     }
 
@@ -144,10 +195,22 @@ public interface OrderCalculator {
         private final int requiredSheets;
         private final Optional<LaminateSpecification.Surface> surface;
         private final Optional<RollLaminationEngine.Plan> lamination;
+        private final Optional<LaminateSpecification> productionMaterial;
 
         public Plan(Layout layout, int quantity, int requiredSheets, Optional<RollPass> rollPass) {
+            this(layout, quantity, requiredSheets, rollPass, Optional.empty());
+        }
+
+        public Plan(Layout layout, int quantity, int requiredSheets, Optional<RollPass> rollPass,
+                    Optional<LaminateSpecification> productionMaterial) {
             this.layout = Objects.requireNonNull(layout, "layout");
             Objects.requireNonNull(rollPass, "rollPass");
+            this.productionMaterial = Objects.requireNonNull(productionMaterial, "productionMaterial");
+            productionMaterial.ifPresent(material -> {
+                if (rollPass.filter(pass -> material.matches(pass.roll(), pass.surface())).isEmpty()) {
+                    throw new IllegalArgumentException("The production material must match the plan's roll and surface");
+                }
+            });
             this.quantity = quantity;
             this.requiredSheets = requiredSheets;
             if (quantity <= 0 || requiredSheets != (quantity - 1L) / layout.capacity() + 1) {
@@ -158,11 +221,27 @@ public interface OrderCalculator {
             lamination = rollPass.map(pass -> {
                 var request = new RollLaminationEngine.Request(layout.sheet(), pass.feedOrientation(), pass.roll(),
                         requiredSheets, OptionalInt.of(quantity), Optional.of(layout));
-                if (new RollLaminationEngine().calculate(request) instanceof RollLaminationEngine.Success success) {
+                var result = new RollLaminationEngine().calculate(request);
+                if (result instanceof RollLaminationEngine.Success success && success.plan().products()
+                        .filter(coverage -> coverage.positionsPerSheet() == layout.capacity()
+                                && coverage.fullyCoveredPositionsPerSheet() == layout.capacity()).isPresent()) {
                     return success.plan();
                 }
-                throw new IllegalArgumentException("The roll must fully cover the layout");
+                throw new CoverageRejected(result);
             });
+        }
+
+        static final class CoverageRejected extends IllegalArgumentException {
+            private final RollLaminationEngine.Result result;
+
+            private CoverageRejected(RollLaminationEngine.Result result) {
+                super("The roll must fully cover the layout");
+                this.result = result;
+            }
+
+            RollLaminationEngine.Result result() {
+                return result;
+            }
         }
 
         public Layout layout() {
@@ -179,6 +258,10 @@ public interface OrderCalculator {
 
         public Optional<RollLaminationEngine.Plan> lamination() {
             return lamination;
+        }
+
+        public Optional<LaminateSpecification> productionMaterial() {
+            return productionMaterial;
         }
     }
 
@@ -228,15 +311,20 @@ public interface OrderCalculator {
             if (commercial.isPresent() != commercialWidth.isPresent()) {
                 throw new IllegalArgumentException("The commercial outcome must match the applicable roll policy");
             }
-            requireCompatibleVariant(request, production, roll.map(value -> value.film().productionRollWidthMm()));
-            commercial.ifPresent(value -> requireCompatibleVariant(request, value, commercialWidth));
+            requireCompatibleVariant(request, production, roll.map(value -> value.widths().productionMm()));
+            commercial.ifPresent(value -> {
+                requireCompatibleVariant(request, value, commercialWidth);
+                if (value instanceof Planned planned && planned.plan().productionMaterial().isPresent()) {
+                    throw new IllegalArgumentException("A commercial plan cannot carry a production specification");
+                }
+            });
             if (production instanceof Planned planned && roll.isPresent()) {
-                roll.orElseThrow().productionMaterial().ifPresent(spec -> {
-                    var actualRoll = planned.plan().lamination().orElseThrow().roll();
-                    if (!spec.roll().materialKey().equals(actualRoll.materialKey())) {
-                        throw new IllegalArgumentException("The selected production material must match the actual roll");
-                    }
-                });
+                var selection = roll.orElseThrow();
+                var actualRoll = planned.plan().lamination().orElseThrow().roll();
+                var selectedKey = selection.requestedMaterialKey();
+                if (selectedKey.filter(key -> !key.equals(actualRoll.materialKey())).isPresent()) {
+                    throw new IllegalArgumentException("The selected production material must match the actual roll");
+                }
             }
             var invalid = request.invalidInput();
             if (invalid.isPresent()) {
@@ -258,19 +346,19 @@ public interface OrderCalculator {
         }
 
         public Optional<CalculationIssue> rollWidthWarning() {
-            return request.commercialRollWidthMm().map(width -> {
-                var roll = (RollLamination) request.lamination();
-                return new CalculationIssue(CalculationIssue.Code.COMMERCIAL_ASSUMPTION, Optional.of("lamination"),
-                        Map.of("assumedWidthMm", width.toPlainString(),
-                                "actualWidthMm", roll.film().productionRollWidthMm().toPlainString()));
-            });
+            return request.lamination() instanceof RollLamination roll ? roll.rollWidthWarning() : Optional.empty();
         }
 
         /** Price availability has no effect on mass. Roll mass requires a covered production grid. */
         public FinishedOrderMass.Result mass() {
             FinishedOrderMass.Lamination lamination = new FinishedOrderMass.NoLamination();
             if (request.lamination() instanceof RollLamination roll) {
-                lamination = new FinishedOrderMass.RollLamination(roll.productionMaterial(), production instanceof Planned);
+                if (production instanceof Planned planned) {
+                    var material = planned.plan().productionMaterial().or(roll::productionMaterial);
+                    lamination = new FinishedOrderMass.RollLamination(material);
+                } else {
+                    lamination = new FinishedOrderMass.RollLamination(roll.productionMaterial(), false);
+                }
             }
             var product = request.layout().product();
             return new FinishedOrderMass().calculate(new FinishedOrderMass.Request(product.widthMm(),

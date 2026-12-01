@@ -30,6 +30,20 @@ public record LaminateSpecification(
         }
     }
 
+    boolean matches(RollLaminationEngine.Roll candidate, Surface candidateSurface) {
+        return surface == candidateSurface && roll.materialKey().equals(candidate.materialKey())
+                && roll.widthMm().compareTo(candidate.widthMm()) == 0
+                && roll.thicknessMicrons() == candidate.thicknessMicrons();
+    }
+
+    boolean sameCharacteristics(LaminateSpecification other) {
+        return matches(other.roll, other.surface) && manufacturer.equals(other.manufacturer)
+                && supplier.equals(other.supplier) && nameOrArticle.equals(other.nameOrArticle)
+                && lengthMetres.compareTo(other.lengthMetres) == 0
+                && arealDensity.map(density -> other.arealDensity.filter(density::sameCharacteristics).isPresent())
+                        .orElseGet(other.arealDensity::isEmpty);
+    }
+
     public enum Surface {
         MATTE, GLOSSY;
 
@@ -50,6 +64,11 @@ public record LaminateSpecification(
             if (source.isBlank()) {
                 throw new IllegalArgumentException("Areal density source must be present");
             }
+        }
+
+        private boolean sameCharacteristics(ArealDensity other) {
+            return gramsPerSquareMetre.compareTo(other.gramsPerSquareMetre) == 0 && source.equals(other.source)
+                    && status == other.status;
         }
     }
 }
