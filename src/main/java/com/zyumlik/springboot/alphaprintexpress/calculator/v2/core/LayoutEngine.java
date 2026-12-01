@@ -26,6 +26,20 @@ public final class LayoutEngine implements Cutting {
 
     @Override
     public Result calculate(Request request) {
+        return calculate(request, Optional.empty());
+    }
+
+    /** Restricts the grid to the centered roll band. The lamination feed is relative to the physical sheet. */
+    public Result calculateInLaminationBand(Request request, BigDecimal rollWidthMm,
+                                            LayoutInput.Orientation laminationFeed) {
+        Objects.requireNonNull(laminationFeed, "laminationFeed");
+        if (Objects.requireNonNull(rollWidthMm, "rollWidthMm").signum() <= 0) {
+            return new InvalidInput(List.of(issue(CalculationIssue.Code.INVALID_VALUE, "rollWidthMm")));
+        }
+        return calculate(request, Optional.of(new LaminationBand(rollWidthMm, laminationFeed)));
+    }
+
+    private Result calculate(Request request, Optional<LaminationBand> band) {
         if (request.quantity().isPresent() && request.quantity().getAsInt() <= 0) {
             return new InvalidInput(List.of(issue(CalculationIssue.Code.INVALID_VALUE, "quantity")));
         }
@@ -42,7 +56,7 @@ public final class LayoutEngine implements Cutting {
 
         var allowed = requestedOrientation.map(Set::of).orElse(settings.allowedProductOrientations());
         try {
-            var layout = findBestLayout(request.layout(), allowed);
+            var layout = findBestLayout(request.layout(), allowed, band);
             if (layout.isEmpty()) {
                 return new Infeasible(List.of(issue(CalculationIssue.Code.DOES_NOT_FIT, "layout")));
             }
@@ -57,9 +71,20 @@ public final class LayoutEngine implements Cutting {
         }
     }
 
-    private Optional<Layout> findBestLayout(LayoutInput input, Set<LayoutInput.Orientation> allowed) {
+    private Optional<Layout> findBestLayout(LayoutInput input, Set<LayoutInput.Orientation> allowed,
+                                            Optional<LaminationBand> band) {
         var availableWidth = input.sheet().widthMm().subtract(profile.widthDeductionMm());
         var availableHeight = input.sheet().heightMm().subtract(profile.heightDeductionMm());
+        var interval = input.settings().cutMarkIntervalMm();
+        if (band.isPresent()) {
+            var limit = band.orElseThrow();
+            // The band's trim span is n * step - interval, so its pitch limit is band width + interval.
+            if (limit.feedOrientation() == AS_GIVEN) {
+                availableWidth = availableWidth.min(limit.rollWidthMm().min(input.sheet().widthMm()).add(interval));
+            } else {
+                availableHeight = availableHeight.min(limit.rollWidthMm().min(input.sheet().heightMm()).add(interval));
+            }
+        }
         Grid best = null;
         // Visit the original orientation first and replace it only for a strict gain.
         for (var orientation : List.of(AS_GIVEN, ROTATED_90)) {
@@ -68,8 +93,8 @@ public final class LayoutEngine implements Cutting {
             }
             var width = orientation == AS_GIVEN ? input.product().widthMm() : input.product().heightMm();
             var height = orientation == AS_GIVEN ? input.product().heightMm() : input.product().widthMm();
-            var columnStep = width.add(input.settings().cutMarkIntervalMm());
-            var rowStep = height.add(input.settings().cutMarkIntervalMm());
+            var columnStep = width.add(interval);
+            var rowStep = height.add(interval);
             if (availableWidth.compareTo(columnStep) < 0 || availableHeight.compareTo(rowStep) < 0) {
                 continue;
             }
@@ -87,7 +112,7 @@ public final class LayoutEngine implements Cutting {
         int rows = Math.toIntExact(best.rows());
         var groupWidth = Layout.groupSpanMm(best.productWidth(), best.columnStep(), columns);
         var groupHeight = Layout.groupSpanMm(best.productHeight(), best.rowStep(), rows);
-        // These centered trim coordinates are intended for the compatibility preview.
+        // The band and the sheet have the same center, so both layouts use physical sheet coordinates.
         var x = input.sheet().widthMm().subtract(groupWidth).divide(TWO);
         var y = input.sheet().heightMm().subtract(groupHeight).divide(TWO);
         return Optional.of(new Layout(input.sheet(), input.product(), AS_GIVEN, best.orientation(), x, y,
@@ -104,6 +129,8 @@ public final class LayoutEngine implements Cutting {
     private static CalculationIssue issue(CalculationIssue.Code code, String field) {
         return new CalculationIssue(code, Optional.of(field), Map.of());
     }
+
+    private record LaminationBand(BigDecimal rollWidthMm, LayoutInput.Orientation feedOrientation) {}
 
     private record Grid(LayoutInput.Orientation orientation, BigDecimal productWidth, BigDecimal productHeight,
                         BigDecimal columnStep, BigDecimal rowStep, long columns, long rows, long capacity) {}
