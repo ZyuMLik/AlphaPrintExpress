@@ -1,6 +1,12 @@
 package com.zyumlik.springboot.alphaprintexpress.calculator.v2.data;
 
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.CalculateOrderCommand;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.CalculateOrderResult;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.CalculatorOrderService;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.CalculatorTechnologySnapshot;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.CalculatorTechnologySource;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.TariffCatalog;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.config.CalculatorTechnologyConfiguration;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.TariffLookup;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.TariffSource;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.CalculationIssue;
@@ -29,18 +35,21 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionSystemException;
 import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.TariffContext.PrintSide.COLOR;
@@ -77,6 +86,67 @@ class LegacyTariffSourceTest {
         when(transactions.getTransaction(any())).thenReturn(transaction);
         when(paper.findAll()).thenReturn(List.of(paper(7, 250, "A4"), paper(8, 300, "SRA3")));
         when(printing.findAll()).thenReturn(List.of(printing(21, "1+0", 10), printing(20, " 4 + 0 ", 0)));
+    }
+
+    @Test
+    void applicationUsesOnlyTheDetachedSnapshotAfterCommit() {
+        var row = paper(8, 300, "SRA3");
+        row.setPrice(2);
+        when(paper.findAll()).thenReturn(List.of(row));
+        when(transactions.getTransaction(any())).thenAnswer(invocation -> {
+            TransactionSynchronizationManager.setActualTransactionActive(true);
+            return transaction;
+        });
+        doAnswer(invocation -> {
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            row.setPrice(-1);
+            row.setDensity(0);
+            TransactionSynchronizationManager.setActualTransactionActive(false);
+            return null;
+        }).when(transactions).commit(transaction);
+
+        try {
+            var result = calculateThroughApplication();
+            assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
+            assertEquals(300, result.request().paperDensity().orElseThrow().gramsPerSquareMetre().intValueExact());
+            assertEquals(0, new BigDecimal("2.10").compareTo(result.selectedTotals().orElseThrow().totalRubles()));
+            verify(transactions).commit(transaction);
+            verify(paper).findAll();
+            verify(printing).findAll();
+        } finally {
+            TransactionSynchronizationManager.setActualTransactionActive(false);
+        }
+    }
+
+    @Test
+    void applicationPreservesGeometryButDiscardsPaperFromFailedCommit() {
+        doThrow(new TransactionSystemException("Synthetic failure")).when(transactions).commit(transaction);
+        var result = calculateThroughApplication();
+        var production = assertInstanceOf(OrderCalculator.Planned.class, result.production());
+        assertEquals(1, production.plan().requiredSheets());
+        var unpriced = assertInstanceOf(OrderCalculator.Unpriced.class, production.price());
+        assertEquals(CalculationIssue.Code.RATE_READ_FAILED, unpriced.issues().get(0).code());
+        assertTrue(result.request().paperDensity().isEmpty());
+        assertTrue(result.selectedTotals().isEmpty());
+        verify(transactions).commit(transaction);
+        verify(paper).findAll();
+        verify(printing).findAll();
+    }
+
+    private OrderCalculator.Result calculateThroughApplication() {
+        var command = new CalculateOrderCommand(
+                new CalculateOrderCommand.Dimensions(new BigDecimal("324"), new BigDecimal("487")),
+                new CalculateOrderCommand.Dimensions(new BigDecimal("50"), new BigDecimal("90")),
+                new BigDecimal("3"), new BigDecimal("2.5"), new CalculateOrderCommand.PaperSelection("paper_prices:8",
+                        Optional.of("Paper"), Optional.of(new BigDecimal("300"))),
+                Pricing.Chroma.COLOR_ONE_SIDE, new CalculateOrderCommand.NoLamination(), Map.of(), STANDARD,
+                PricingEngine.Mode.STANDARD, Pricing.PriceBasis.PRODUCTION,
+                Optional.empty(), Optional.empty(), Optional.empty());
+        var snapshot = new AtomicReference<CalculatorTechnologySnapshot>();
+        new ApplicationContextRunner().withUserConfiguration(CalculatorTechnologyConfiguration.class).run(context ->
+                snapshot.set(context.getBean(CalculatorTechnologySource.class).snapshot()));
+        var service = new CalculatorOrderService(snapshot::get, source, (principal, action) -> true);
+        return assertInstanceOf(CalculateOrderResult.Calculated.class, service.calculate(command, Optional.empty())).result();
     }
 
     @Test

@@ -132,13 +132,15 @@ public record TariffCatalog(
             issues.add(sourceNotLoaded("operations"));
         }
 
+        var resolvedPaper = paperRate.map(row -> new Pricing.Paper(row.rowKey(), row.densityGramsPerSquareMetre()));
         if (!issues.isEmpty()) {
             return new TariffLookup.Unavailable(
-                    new Pricing.DataUnavailable(issues, Optional.empty(), Optional.empty()), Optional.of(this));
+                    new Pricing.DataUnavailable(issues, Optional.empty(), Optional.empty()), Optional.of(this),
+                    resolvedPaper);
         }
 
         var selectedPaper = paperRate.orElseThrow();
-        var selectedPosition = new Pricing.Paper(selectedPaper.rowKey(), selectedPaper.densityGramsPerSquareMetre());
+        var selectedPosition = resolvedPaper.orElseThrow();
         var selection = forPricing ? Optional.of(new TariffContext.Selection(selectedPosition,
                 query.film().map(value -> new TariffContext.FilmSelection(value.name(), value.thicknessMicrons()))))
                 : Optional.<TariffContext.Selection>empty();

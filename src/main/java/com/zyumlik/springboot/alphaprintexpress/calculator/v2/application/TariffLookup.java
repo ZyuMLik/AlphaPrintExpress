@@ -105,6 +105,20 @@ public sealed interface TariffLookup permits TariffLookup.Found, TariffLookup.Un
 
     record Found(TariffCatalog catalog, Pricing.Paper paper, TariffContext context) implements TariffLookup {}
 
-    record Unavailable(Pricing.DataUnavailable outcome, Optional<TariffCatalog> catalog)
-            implements TariffLookup, PreparedQuery {}
+    /** Paper can be resolved even when a rate is unavailable, but only from a successfully read snapshot. */
+    record Unavailable(Pricing.DataUnavailable outcome, Optional<TariffCatalog> catalog, Optional<Pricing.Paper> paper)
+            implements TariffLookup, PreparedQuery {
+        public Unavailable {
+            Objects.requireNonNull(outcome, "outcome");
+            Objects.requireNonNull(catalog, "catalog");
+            Objects.requireNonNull(paper, "paper");
+            if (catalog.isEmpty() && paper.isPresent()) {
+                throw new IllegalArgumentException("Resolved paper requires a read tariff catalog");
+            }
+        }
+
+        public Unavailable(Pricing.DataUnavailable outcome, Optional<TariffCatalog> catalog) {
+            this(outcome, catalog, Optional.empty());
+        }
+    }
 }
