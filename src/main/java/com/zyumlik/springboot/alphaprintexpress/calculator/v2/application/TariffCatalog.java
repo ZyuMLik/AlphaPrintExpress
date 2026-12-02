@@ -73,12 +73,7 @@ public record TariffCatalog(
         }
 
         List<CalculationIssue> issues = new ArrayList<>();
-        var paperChoice = query.paper();
-        var paperRate = unique(paper.stream()
-                        .filter(row -> paperChoice.name().equals(row.name())
-                                && paperChoice.densityGramsPerSquareMetre() == row.densityGramsPerSquareMetre())
-                        .toList(), PaperRate::rowKey, new MatchKey("paper", paperChoice.name() + " / "
-                        + paperChoice.densityGramsPerSquareMetre()), issues);
+        var paperRate = selectPaper(query.paper(), issues);
         paperRate.ifPresent(row -> validateRate(row.rowKey(), row.perSheet(), "paper", issues));
 
         Map<TariffContext.PrintSide, List<TariffContext.Tier>> printingRates = new EnumMap<>(TariffContext.PrintSide.class);
@@ -149,6 +144,38 @@ public record TariffCatalog(
                 : Optional.<TariffContext.Selection>empty();
         var context = new TariffContext(type, selectedPaper.perSheet(), printingRates, filmTiers, finishingRates, selection);
         return new TariffLookup.Found(this, selectedPosition, context);
+    }
+
+    private Optional<PaperRate> selectPaper(TariffLookup.PaperSelection selection, List<CalculationIssue> issues) {
+        if (selection instanceof TariffLookup.PaperPosition position) {
+            var candidate = unique(paper.stream().filter(row -> position.key().equals(row.rowKey())).toList(),
+                    PaperRate::rowKey, new MatchKey("paper", position.key()), issues);
+            if (candidate.isPresent()) {
+                var row = candidate.orElseThrow();
+                if (row.densityGramsPerSquareMetre() <= 0) {
+                    issues.add(new CalculationIssue(CalculationIssue.Code.INVALID_VALUE, Optional.of("paper"),
+                            Map.of("rowKey", row.rowKey(), "densityGramsPerSquareMetre",
+                                    Integer.toString(row.densityGramsPerSquareMetre()))));
+                    return Optional.empty();
+                }
+                boolean nameMismatch = position.name().filter(name -> !name.equals(row.name())).isPresent();
+                boolean densityMismatch = position.densityGramsPerSquareMetre().isPresent()
+                        && position.densityGramsPerSquareMetre().getAsInt() != row.densityGramsPerSquareMetre();
+                if (nameMismatch || densityMismatch) {
+                    issues.add(new CalculationIssue(CalculationIssue.Code.INVALID_VALUE, Optional.of("paper"),
+                            Map.of("rowKey", row.rowKey(), "nameMismatch", Boolean.toString(nameMismatch),
+                                    "densityMismatch", Boolean.toString(densityMismatch))));
+                    return Optional.empty();
+                }
+            }
+            return candidate;
+        }
+        var choice = (TariffLookup.PaperChoice) selection;
+        return unique(paper.stream()
+                        .filter(row -> choice.name().equals(row.name())
+                                && choice.densityGramsPerSquareMetre() == row.densityGramsPerSquareMetre())
+                        .toList(), PaperRate::rowKey, new MatchKey("paper", choice.name() + " / "
+                        + choice.densityGramsPerSquareMetre()), issues);
     }
 
     private static CalculationIssue sourceNotLoaded(String field) {

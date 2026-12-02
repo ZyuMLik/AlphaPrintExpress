@@ -6,15 +6,19 @@ import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.CalculationIs
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.Pricing;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.TariffContext;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class TariffCatalogPricingTest {
     private static final String FILM = "Матовая рулонная";
@@ -69,6 +73,60 @@ class TariffCatalogPricingTest {
     }
 
     @Test
+    void exactIdDistinguishesRowsWithTheSameNameAndDensity() {
+        var other = new TariffCatalog.PaperRate("paper_prices:8", "cards", 300, "SRA3",
+                new TariffContext.Rate("price:8", BigDecimal.TEN));
+        var catalog = catalog(TariffContext.Type.STANDARD, List.of(other, PAPER), List.of(), false);
+        var byName = assertCode(catalog, query(TariffContext.Type.STANDARD, 300, Optional.empty(), Set.of()),
+                CalculationIssue.Code.AMBIGUOUS_RATE);
+        assertEquals("paper_prices:7,paper_prices:8", byName.get(0).parameters().get("candidateKeys"));
+
+        var position = new TariffLookup.PaperPosition("paper_prices:8", Optional.of("cards"), OptionalInt.of(300));
+        var found = assertInstanceOf(TariffLookup.Found.class, catalog.lookupForPricing(query(position)));
+        assertEquals(new Pricing.Paper("paper_prices:8", 300), found.paper());
+        assertEquals(found.paper(), found.context().selection().orElseThrow().paper());
+        assertEquals(other.perSheet(), found.context().paperPerSheet());
+        assertCode(catalog, query(new TariffLookup.PaperPosition("paper_prices:9")), CalculationIssue.Code.MISSING_RATE);
+    }
+
+    @Test
+    void idDoesNotFallBackToAnotherRowWhenTheProvidedCharacteristicsDisagree() {
+        var other = new TariffCatalog.PaperRate("paper_prices:8", "other cards", 301, "SRA3", ZERO);
+        var catalog = catalog(TariffContext.Type.STANDARD, List.of(PAPER, other), List.of(), false);
+        var wrongName = query(new TariffLookup.PaperPosition("paper_prices:7", Optional.of("other cards"),
+                OptionalInt.empty()));
+        var wrongDensity = query(new TariffLookup.PaperPosition("paper_prices:7", Optional.empty(),
+                OptionalInt.of(301)));
+        assertEquals("true", assertCode(catalog, wrongName, CalculationIssue.Code.INVALID_VALUE)
+                .get(0).parameters().get("nameMismatch"));
+        assertEquals("true", assertCode(catalog, wrongDensity, CalculationIssue.Code.INVALID_VALUE)
+                .get(0).parameters().get("densityMismatch"));
+        assertCode(catalog, query(TariffContext.Type.STANDARD, 299, Optional.empty(), Set.of()),
+                CalculationIssue.Code.MISSING_RATE);
+    }
+
+    @Test
+    void repeatedIdIsAmbiguousEvenIfOneOfTheRowsMatchesAdditionalChecks() {
+        var duplicate = new TariffCatalog.PaperRate(PAPER.rowKey(), "Other", 301, "A3", ZERO);
+        var catalog = catalog(TariffContext.Type.STANDARD, List.of(duplicate, PAPER), List.of(), false);
+        var query = query(new TariffLookup.PaperPosition(PAPER.rowKey(), Optional.of("cards"), OptionalInt.of(300)));
+        assertEquals("paper_prices:7,paper_prices:7", assertCode(catalog, query, CalculationIssue.Code.AMBIGUOUS_RATE)
+                .get(0).parameters().get("candidateKeys"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"papers:7", "paper_prices:", "paper_prices:not-an-id", "paper_prices:7.0", "paper_prices:0",
+            "paper_prices:-7", "paper_prices:+7", "paper_prices:07", "paper_prices:2147483648", "paper_prices:7 "})
+    void rejectsMalformedOrUnrepresentablePositionKeys(String key) {
+        assertThrows(IllegalArgumentException.class, () -> new TariffLookup.PaperPosition(key));
+    }
+
+    @Test
+    void acceptsTheLargestRepresentablePositionKey() {
+        assertEquals("paper_prices:2147483647", new TariffLookup.PaperPosition("paper_prices:2147483647").key());
+    }
+
+    @Test
     void ignoresUnreadOptionalSourcesUntilTheOrderRequiresThem() {
         var catalog = catalog(TariffContext.Type.STANDARD, List.of(PAPER), List.of(), false);
         assertInstanceOf(TariffLookup.Found.class,
@@ -95,6 +153,11 @@ class TariffCatalogPricingTest {
                                             Set<Pricing.Operation> operations) {
         return new TariffLookup.Query(type, new TariffLookup.PaperChoice("cards", density), Pricing.Chroma.COLOR_ONE_SIDE,
                 thickness.map(value -> new TariffLookup.FilmChoice(FILM, value)), operations);
+    }
+
+    private static TariffLookup.Query query(TariffLookup.PaperPosition position) {
+        return new TariffLookup.Query(TariffContext.Type.STANDARD, position, Pricing.Chroma.COLOR_ONE_SIDE,
+                Optional.empty(), Set.of());
     }
 
     private static TariffContext.Tier tier(int step, String rate) {

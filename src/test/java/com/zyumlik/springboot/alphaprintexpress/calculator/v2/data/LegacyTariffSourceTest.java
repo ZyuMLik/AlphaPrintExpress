@@ -1,8 +1,18 @@
 package com.zyumlik.springboot.alphaprintexpress.calculator.v2.data;
 
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.TariffCatalog;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.TariffLookup;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.TariffSource;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.CalculationIssue;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.CompatibilityProfile;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.FinishedOrderMass;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.LaminateSpecification;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.LayoutInput;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.OrderCalculator;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.Pricing;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.PricingEngine;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.ProductionPlanner;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.RollLaminationEngine;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.TariffContext;
 import com.zyumlik.springboot.alphaprintexpress.model.PaperPrices;
 import com.zyumlik.springboot.alphaprintexpress.model.PostPrintingProcessing;
@@ -40,12 +50,15 @@ import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.Tariff
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 class LegacyTariffSourceTest {
@@ -350,6 +363,169 @@ class LegacyTariffSourceTest {
                 source.lookup(query(STANDARD, 300, null, Set.of())));
         assertEquals(CalculationIssue.Code.RATE_READ_FAILED, byField(unavailable).get("tariffs").code());
         verifyNoInteractions(paper, printing, standardFilm, agencyFilm, finishing);
+    }
+
+    @Test
+    void applicationPortReadsAndDetachesTheExactPositionInOneTransaction() {
+        TariffSource port = source;
+        var row = paper(8, 300, "SRA3");
+        when(paper.findAll()).thenReturn(List.of(paper(7, 300, "A4"), row));
+        doAnswer(invocation -> {
+            row.setId(99);
+            row.setDensity(999);
+            row.setFormat("changed at commit");
+            return null;
+        }).when(transactions).commit(transaction);
+
+        var found = assertInstanceOf(TariffLookup.Found.class, port.lookupForPricing(positionQuery()));
+        assertEquals(new Pricing.Paper("paper_prices:8", 300), found.paper());
+        assertEquals("SRA3", found.catalog().paper().get(1).formatLabel());
+        assertEquals(BigDecimal.ZERO, found.context().paperPerSheet().rubles());
+        var definition = ArgumentCaptor.forClass(TransactionDefinition.class);
+        verify(transactions).getTransaction(definition.capture());
+        assertTrue(definition.getValue().isReadOnly());
+        assertEquals(TransactionDefinition.ISOLATION_REPEATABLE_READ, definition.getValue().getIsolationLevel());
+        assertEquals(TransactionDefinition.PROPAGATION_REQUIRES_NEW, definition.getValue().getPropagationBehavior());
+        verify(paper).findAll();
+        verify(printing).findAll();
+        verify(transactions).commit(transaction);
+        verifyNoMoreInteractions(paper, printing, transactions);
+        verifyNoInteractions(standardFilm, agencyFilm, finishing);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"300", "0", "-1"})
+    void idOnlyLookupValidatesTheSelectedDensityAndKeepsTheDetachedCatalog(int density) {
+        TariffSource port = source;
+        when(paper.findAll()).thenReturn(List.of(paper(7, 250, "A4"), paper(8, density, "SRA3")));
+        var lookup = port.lookupForPricing(positionQuery());
+        TariffCatalog catalog;
+        if (density == 300) {
+            var found = assertInstanceOf(TariffLookup.Found.class, lookup);
+            assertEquals(new Pricing.Paper("paper_prices:8", 300), found.paper());
+            catalog = found.catalog();
+        } else {
+            var unavailable = assertInstanceOf(TariffLookup.Unavailable.class, lookup);
+            assertEquals(1, unavailable.outcome().issues().size());
+            var issue = unavailable.outcome().issues().get(0);
+            assertEquals(CalculationIssue.Code.INVALID_VALUE, issue.code());
+            assertEquals(Optional.of("paper"), issue.field());
+            assertEquals(Map.of("rowKey", "paper_prices:8", "densityGramsPerSquareMetre", Integer.toString(density)),
+                    issue.parameters());
+            catalog = unavailable.catalog().orElseThrow();
+
+            var settings = new PricingEngine.Settings(PricingEngine.Mode.STANDARD, PricingEngine.LongSheetProfile.DEFAULT,
+                    Optional.empty());
+            var edge = new LayoutInput.EdgesMm(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+            var layout = new LayoutInput(new LayoutInput.SheetSize(BigDecimal.valueOf(324), BigDecimal.valueOf(487)),
+                    new LayoutInput.ProductSize(BigDecimal.valueOf(50), BigDecimal.valueOf(90)),
+                    new LayoutInput.Settings(edge, edge, edge, new BigDecimal("2.5"), Set.of(LayoutInput.Orientation.AS_GIVEN),
+                            Set.of(LayoutInput.Orientation.AS_GIVEN)));
+            var knownDensity = new FinishedOrderMass.PaperDensity(BigDecimal.valueOf(300),
+                    LaminateSpecification.DensityStatus.CONFIRMED);
+            var request = new OrderCalculator.Request(layout, 60, "paper_prices:8", Optional.of(knownDensity),
+                    Pricing.Chroma.COLOR_ONE_SIDE, new OrderCalculator.NoLamination(), Map.of(),
+                    new OrderCalculator.UnavailableTariffs(unavailable.outcome().issues()), Optional.empty(), Pricing.PriceBasis.PRODUCTION);
+            var technology = new ProductionPlanner.Technology(Optional.empty(), Optional.empty());
+            var result = OrderCalculator.forContext(technology, CompatibilityProfile.CALCULATOR_1_0, settings).calculate(request);
+            var planned = assertInstanceOf(OrderCalculator.Planned.class, result.production());
+            assertEquals(List.of(issue), assertInstanceOf(OrderCalculator.Unpriced.class, planned.price()).issues());
+            assertTrue(result.selectedTotals().isEmpty());
+            var mass = assertInstanceOf(FinishedOrderMass.Calculated.class, result.mass());
+            assertEquals(0, BigDecimal.valueOf(81).compareTo(
+                    assertInstanceOf(FinishedOrderMass.Available.class, mass.total()).grams()));
+        }
+
+        var otherId = new TariffLookup.Query(STANDARD, new TariffLookup.PaperPosition("paper_prices:7"),
+                Pricing.Chroma.COLOR_ONE_SIDE, Optional.empty(), Set.of());
+        var byId = assertInstanceOf(TariffLookup.Found.class, catalog.lookupForPricing(otherId));
+        var byName = assertInstanceOf(TariffLookup.Found.class,
+                catalog.lookupForPricing(query(STANDARD, 250, null, Set.of())));
+        assertEquals(new Pricing.Paper("paper_prices:7", 250), byId.paper());
+        assertEquals(byId.paper(), byName.paper());
+        verify(paper).findAll();
+        verify(printing).findAll();
+        verify(transactions).getTransaction(any());
+        verify(transactions).commit(transaction);
+        verifyNoMoreInteractions(paper, printing, transactions);
+        verifyNoInteractions(standardFilm, agencyFilm, finishing);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    void pricingPortKeepsReadAndCommitFailuresDistinctFromMissingRows(boolean failCommit) {
+        TariffSource port = source;
+        if (failCommit) {
+            doThrow(new TransactionSystemException("synthetic commit failure")).when(transactions).commit(transaction);
+        } else {
+            when(printing.findAll()).thenThrow(new DataAccessResourceFailureException("synthetic read failure"));
+        }
+        var failure = assertInstanceOf(TariffLookup.Unavailable.class, port.lookupForPricing(positionQuery()));
+        assertEquals(CalculationIssue.Code.RATE_READ_FAILED, byField(failure).get("tariffs").code());
+        assertTrue(failure.catalog().isEmpty());
+        if (failCommit) {
+            verify(transactions).commit(transaction);
+        } else {
+            verify(transactions).rollback(transaction);
+        }
+    }
+
+    @Test
+    void onePricingSnapshotKeepsIndependentTiersAndDoesNotInterpretSra3AsSheetDimensions() {
+        TariffSource port = source;
+        var film = new OrderCalculator.Film(LaminateSpecification.Surface.MATTE, 125);
+        var lamination = new OrderCalculator.RollLamination(film, Optional.empty(), Optional.empty());
+        var sheetRate = standardFilm(32, 125);
+        sheetRate.setName("Матовая рулонная");
+        sheetRate.setCirculationUpTo25(-1);
+        when(standardFilm.findAll()).thenReturn(List.of(sheetRate));
+        var settings = new PricingEngine.Settings(PricingEngine.Mode.STANDARD, PricingEngine.LongSheetProfile.DEFAULT,
+                Optional.empty());
+        var query = assertInstanceOf(TariffLookup.Query.class, TariffLookup.Query.forPricing(STANDARD,
+                new TariffLookup.PaperPosition("paper_prices:8"), Pricing.Chroma.COLOR_ONE_SIDE, lamination, Set.of(), settings));
+        var found = assertInstanceOf(TariffLookup.Found.class, port.lookupForPricing(query));
+        var snapshot = new OrderCalculator.AvailableTariffs(found.context(), Optional.of(film));
+        var zero = BigDecimal.ZERO;
+        var edge = new LayoutInput.EdgesMm(zero, zero, zero, zero);
+        var layout = new LayoutInput(new LayoutInput.SheetSize(BigDecimal.valueOf(324), BigDecimal.valueOf(487)),
+                new LayoutInput.ProductSize(BigDecimal.valueOf(50), BigDecimal.valueOf(90)),
+                new LayoutInput.Settings(edge, edge, edge, new BigDecimal("2.5"), Set.of(LayoutInput.Orientation.AS_GIVEN),
+                        Set.of(LayoutInput.Orientation.AS_GIVEN, LayoutInput.Orientation.ROTATED_90)));
+        var roll = new RollLaminationEngine.Roll("synthetic", BigDecimal.valueOf(305), 125);
+        var material = new LaminateSpecification(roll, Optional.empty(), Optional.empty(), "synthetic",
+                BigDecimal.TEN, film.surface(), Optional.empty());
+        var technology = new ProductionPlanner.Technology(Optional.of(List.of(LayoutInput.Orientation.AS_GIVEN)),
+                Optional.of(List.of(new ProductionPlanner.AvailableRoll(material, 0))));
+        var request = new OrderCalculator.Request(layout, 700, found.paper().tariffPositionKey(), Optional.empty(),
+                Pricing.Chroma.COLOR_ONE_SIDE, lamination, Map.of(), snapshot, Optional.empty(), Pricing.PriceBasis.COMMERCIAL);
+        var result = OrderCalculator.forContext(technology, CompatibilityProfile.CALCULATOR_1_0, settings).calculate(request);
+        var actual = assertInstanceOf(OrderCalculator.Planned.class, result.production());
+        var commercial = assertInstanceOf(OrderCalculator.Planned.class, result.commercial().orElseThrow());
+        assertEquals(26, actual.plan().requiredSheets());
+        assertEquals(24, commercial.plan().requiredSheets());
+        assertEquals(layout.sheet(), actual.plan().layout().sheet());
+        assertEquals(layout.sheet(), commercial.plan().layout().sheet());
+        assertEquals("SRA3", found.catalog().paper().get(1).formatLabel());
+        var missing = assertInstanceOf(OrderCalculator.Unpriced.class, actual.price());
+        assertEquals(CalculationIssue.Code.INVALID_RATE, missing.issues().get(0).code());
+        assertEquals("25", missing.issues().get(0).parameters().get("tier"));
+        var price = assertInstanceOf(OrderCalculator.Priced.class, commercial.price());
+        assertSame(snapshot, price.tariffs());
+        assertEquals(10, price.breakdown().orElseThrow().laminationTier().orElseThrow().minimumSheets());
+        assertTrue(result.selectedTotals().isPresent());
+        assertTrue(result.withPriceBasis(Pricing.PriceBasis.PRODUCTION).selectedTotals().isEmpty());
+        verify(paper).findAll();
+        verify(printing).findAll();
+        verify(standardFilm).findAll();
+        verify(transactions).getTransaction(any());
+        verify(transactions).commit(transaction);
+        verifyNoMoreInteractions(paper, printing, standardFilm, transactions);
+        verifyNoInteractions(agencyFilm, finishing);
+    }
+
+    private static TariffLookup.Query positionQuery() {
+        return new TariffLookup.Query(STANDARD, new TariffLookup.PaperPosition("paper_prices:8"),
+                Pricing.Chroma.COLOR_ONE_SIDE, Optional.empty(), Set.of());
     }
 
     private static Map<String, CalculationIssue> byField(TariffLookup.Unavailable result) {

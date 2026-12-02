@@ -2,6 +2,7 @@ package com.zyumlik.springboot.alphaprintexpress.calculator.v2.data;
 
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.TariffCatalog;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.TariffLookup;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.TariffSource;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.CalculationIssue;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.Pricing;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.TariffContext;
@@ -24,7 +25,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 @Component
-public class LegacyTariffSource {
+public class LegacyTariffSource implements TariffSource {
     private final PaperPricesRepository paper;
     private final PriceOfPrintingRepository printing;
     private final PriceOfLaminationRepository standardLamination;
@@ -54,6 +55,7 @@ public class LegacyTariffSource {
         return lookup(query, false);
     }
 
+    @Override
     public TariffLookup lookupForPricing(TariffLookup.Query query) {
         return lookup(query, true);
     }

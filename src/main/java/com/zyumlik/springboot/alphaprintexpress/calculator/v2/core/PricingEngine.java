@@ -67,6 +67,17 @@ public final class PricingEngine {
             this(mode, longSheets, fixedMultiplier, Map.of());
         }
 
+        /** Resolves the exact tariff name and thickness without consulting the physical roll catalog. */
+        public Optional<TariffContext.FilmSelection> resolveFilmTariff(OrderCalculator.Film film) {
+            var name = film.specialMaterialKey().isPresent() ? specialFilmTariffNames.get(film)
+                    : switch (film.surface()) {
+                        case GLOSSY -> "Глянцевая рулонная";
+                        case MATTE -> "Матовая рулонная";
+                    };
+            return Optional.ofNullable(name).filter(value -> !value.isBlank())
+                    .map(value -> new TariffContext.FilmSelection(value, film.thicknessMicrons()));
+        }
+
         boolean samePolicy(Settings other) {
             return other != null && mode == other.mode && longSheets.samePolicy(other.longSheets)
                     && fixedMultiplier.map(BigDecimal::stripTrailingZeros)
@@ -238,17 +249,12 @@ public final class PricingEngine {
                     "candidateKey", paper.tariffPositionKey())));
         }
         if (order.lamination() instanceof OrderCalculator.RollLamination roll) {
-            var film = roll.film();
-            var name = film.specialMaterialKey().isPresent() ? settings.specialFilmTariffNames().get(film)
-                    : switch (film.surface()) {
-                        case GLOSSY -> "Глянцевая рулонная";
-                        case MATTE -> "Матовая рулонная";
-                    };
-            if (name == null || name.isBlank()) {
+            var expected = settings.resolveFilmTariff(roll.film());
+            if (expected.isEmpty()) {
                 issues.add(issue(MISSING_SETTING, "lamination.tariffName", Map.of()));
-            } else if (selection.film().filter(value -> name.equals(value.tariffName())
-                    && value.thicknessMicrons() == film.thicknessMicrons()).isEmpty()) {
-                issues.add(issue(MISSING_RATE, "lamination", Map.of("requested", name,
+            } else if (!expected.equals(selection.film())) {
+                var film = expected.orElseThrow();
+                issues.add(issue(MISSING_RATE, "lamination", Map.of("requested", film.tariffName(),
                         "thickness", Integer.toString(film.thicknessMicrons()))));
             }
         }
