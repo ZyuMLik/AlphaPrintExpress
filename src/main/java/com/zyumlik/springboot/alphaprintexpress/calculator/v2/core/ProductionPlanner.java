@@ -138,7 +138,8 @@ public final class ProductionPlanner {
         var approvedWidth = approvedWidths.map(OrderCalculator.RollWidths::productionMm);
         var allowedFeeds = technology.laminationFeeds();
         var feedFailure = feedFailure(allowedFeeds);
-        var context = new PlanningContext(order, technology, profile);
+        var warning = approvedWidths.isPresent() ? lamination.rollWidthWarning() : Optional.<CalculationIssue>empty();
+        var context = new PlanningContext(order, technology, profile, warning);
         var production = approve(planProduction(request, lamination, technology, approvedWidth, feedFailure),
                 context, Pricing.PriceBasis.PRODUCTION);
         var commercial = lamination.commercialRollWidthMm().map(width -> {
@@ -156,8 +157,7 @@ public final class ProductionPlanner {
             return approve(search(request, lamination.film().surface(), allowedFeeds.orElseThrow(),
                     List.of(new Target(roll, Optional.empty(), 0))), context, Pricing.PriceBasis.COMMERCIAL);
         });
-        return new Result(production, commercial,
-                approvedWidths.isPresent() ? lamination.rollWidthWarning() : Optional.empty());
+        return new Result(production, commercial, warning);
     }
 
     private static Outcome approve(Outcome outcome, PlanningContext context, Pricing.PriceBasis basis) {
@@ -168,7 +168,8 @@ public final class ProductionPlanner {
         return outcome;
     }
 
-    private record PlanningContext(OrderCalculator.Request order, Technology technology, CompatibilityProfile profile) {
+    private record PlanningContext(OrderCalculator.Request order, Technology technology, CompatibilityProfile profile,
+                                   Optional<CalculationIssue> rollWidthWarning) {
         boolean matches(PlanningContext other) {
             return technology == other.technology && order.matchesCalculation(other.order)
                     && profile.widthDeductionMm().compareTo(other.profile.widthDeductionMm()) == 0
@@ -198,6 +199,10 @@ public final class ProductionPlanner {
 
         boolean matchesContext(PlanApproval other) {
             return context.matches(other.context);
+        }
+
+        Optional<CalculationIssue> rollWidthWarning() {
+            return context.rollWidthWarning();
         }
     }
 

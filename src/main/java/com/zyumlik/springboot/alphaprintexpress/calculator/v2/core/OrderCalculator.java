@@ -11,6 +11,12 @@ import java.util.OptionalInt;
 public interface OrderCalculator {
     Result calculate(Request request);
 
+    /** Creates a coordinator for an already resolved, trusted calculation context. */
+    static OrderCalculator forContext(ProductionPlanner.Technology technology, CompatibilityProfile profile,
+                                      PricingEngine.Settings pricingSettings) {
+        return new DefaultOrderCalculator(technology, profile, pricingSettings);
+    }
+
     record Request(
             LayoutInput layout,
             int quantity,
@@ -303,19 +309,69 @@ public interface OrderCalculator {
 
     sealed interface Variant permits Planned, NoPlan {}
 
-    record Planned(Plan plan, Price price) implements Variant {
+    record Planned(Plan plan, Price price, List<CalculationIssue> warnings) implements Variant {
         public Planned {
             Objects.requireNonNull(plan, "plan");
             Objects.requireNonNull(price, "price");
+            warnings = List.copyOf(warnings);
             if (price instanceof Priced priced && priced.plan() != plan) {
                 throw new IllegalArgumentException("The price must belong to this plan");
             }
         }
+
+        public Planned(Plan plan, Price price) {
+            this(plan, price, List.of());
+        }
     }
 
-    record NoPlan(List<CalculationIssue> issues) implements Variant {
-        public NoPlan {
-            issues = CalculationIssue.requiredIssues(issues);
+    final class NoPlan implements Variant {
+        private record WarningSource(Request request, Optional<CalculationIssue> warning) {}
+
+        private final List<CalculationIssue> issues;
+        private final Optional<ProductionPlanner.FailureKind> failureKind;
+        private final Optional<WarningSource> warningSource;
+
+        private NoPlan(List<CalculationIssue> issues, Optional<ProductionPlanner.FailureKind> failureKind,
+                       Optional<WarningSource> warningSource) {
+            this.issues = CalculationIssue.requiredIssues(issues);
+            this.failureKind = Objects.requireNonNull(failureKind, "failureKind");
+            this.warningSource = warningSource;
+        }
+
+        public NoPlan(List<CalculationIssue> issues, Optional<ProductionPlanner.FailureKind> failureKind) {
+            this(issues, failureKind, Optional.empty());
+        }
+
+        public NoPlan(List<CalculationIssue> issues) {
+            this(issues, Optional.empty());
+        }
+
+        NoPlan(ProductionPlanner.Failed failure, Request request, Optional<CalculationIssue> warning) {
+            this(failure.issues(), Optional.of(failure.kind()), Optional.of(new WarningSource(request, warning)));
+        }
+
+        public List<CalculationIssue> issues() {
+            return issues;
+        }
+
+        public Optional<ProductionPlanner.FailureKind> failureKind() {
+            return failureKind;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof NoPlan failure && issues.equals(failure.issues)
+                    && failureKind.equals(failure.failureKind);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(issues, failureKind);
+        }
+
+        @Override
+        public String toString() {
+            return "NoPlan[issues=" + issues + ", failureKind=" + failureKind + "]";
         }
     }
 
@@ -357,6 +413,10 @@ public interface OrderCalculator {
             return totals;
         }
 
+        public Optional<PricingEngine.Breakdown> breakdown() {
+            return Optional.ofNullable(calculation).map(PricingEngine.Calculated::breakdown);
+        }
+
         private boolean matchesOrder(Request request) {
             return tariffs == request.tariffs() && (calculation == null || calculation.order().matchesCalculation(request));
         }
@@ -367,23 +427,35 @@ public interface OrderCalculator {
         }
     }
 
-    record Unpriced(List<CalculationIssue> issues) implements Price {
+    record Unpriced(List<CalculationIssue> issues, Optional<PricingEngine.Failure> failureKind) implements Price {
         public Unpriced {
             issues = CalculationIssue.requiredIssues(issues);
+            Objects.requireNonNull(failureKind, "failureKind");
+        }
+
+        public Unpriced(List<CalculationIssue> issues) {
+            this(issues, Optional.empty());
         }
     }
 
     /** Each variant shares the request's tariff snapshot and retains its own plan and price outcome. */
-    record Result(Request request, Variant production, Optional<Variant> commercial) {
+    record Result(Request request, Variant production, Optional<Variant> commercial,
+                  Optional<CalculationIssue> rollWidthWarning) {
         public Result {
             Objects.requireNonNull(request, "request");
             Objects.requireNonNull(production, "production");
             Objects.requireNonNull(commercial, "commercial");
+            Objects.requireNonNull(rollWidthWarning, "rollWidthWarning");
             if (commercial.isPresent() != request.commercialRollWidthMm().isPresent()) {
                 throw new IllegalArgumentException("The commercial outcome must match the applicable roll policy");
             }
             requireCompatibleVariant(request, production, Pricing.PriceBasis.PRODUCTION);
             commercial.ifPresent(value -> requireCompatibleVariant(request, value, Pricing.PriceBasis.COMMERCIAL));
+            var expectedWarning = expectedRollWidthWarning(request, production, commercial);
+            if (!expectedWarning.equals(rollWidthWarning)) {
+                throw new IllegalArgumentException("The roll width warning must match the planning outcome");
+            }
+            rollWidthWarning = expectedWarning;
             if (production instanceof Planned actual && commercial.orElse(null) instanceof Planned estimate) {
                 actual.plan().requireSamePlanningContext(estimate.plan());
                 if (actual.plan().approvedFor(request, Pricing.PriceBasis.PRODUCTION)
@@ -395,10 +467,26 @@ public interface OrderCalculator {
             }
             var invalid = request.invalidInput();
             if (invalid.isPresent()) {
-                var unpriced = new Unpriced(invalid.orElseThrow().issues());
+                var unpriced = new Unpriced(invalid.orElseThrow().issues(), Optional.of(PricingEngine.Failure.INVALID_INPUT));
                 production = withoutPrice(production, unpriced);
                 commercial = commercial.map(variant -> withoutPrice(variant, unpriced));
             }
+        }
+
+        /** Reassembles the warning from the planner's evidence when it is available. */
+        public Result(Request request, Variant production, Optional<Variant> commercial) {
+            this(request, production, commercial, expectedRollWidthWarning(request, production, commercial));
+        }
+
+        /** Selects a basis from the existing variants without planning or pricing again. */
+        public Result withPriceBasis(Pricing.PriceBasis basis) {
+            if (request.requestedPriceBasis() == basis) {
+                return this;
+            }
+            var selection = new Request(request.layout(), request.quantity(), request.paperTariffPositionKey(),
+                    request.paperDensity(), request.chroma(), request.lamination(), request.operationsPerProduct(),
+                    request.tariffs(), request.longSheetRule(), basis);
+            return new Result(selection, production, commercial, rollWidthWarning);
         }
 
         /** The selected total requires a calculable production plan and a price issued by the engine. */
@@ -412,10 +500,6 @@ public interface OrderCalculator {
                         && estimate.plan().approvedFor(request, Pricing.PriceBasis.COMMERCIAL))
                         .flatMap(OrderCalculator::totalsOf);
             };
-        }
-
-        public Optional<CalculationIssue> rollWidthWarning() {
-            return request.lamination() instanceof RollLamination roll ? roll.rollWidthWarning() : Optional.empty();
         }
 
         /** Price availability has no effect on mass. Roll mass requires a covered production grid. */
@@ -435,6 +519,36 @@ public interface OrderCalculator {
         }
     }
 
+    private static Optional<CalculationIssue> expectedRollWidthWarning(Request request, Variant production,
+                                                                        Optional<Variant> commercial) {
+        var actual = plannerWarning(request, production, Pricing.PriceBasis.PRODUCTION);
+        var estimate = commercial.flatMap(variant -> plannerWarning(request, variant, Pricing.PriceBasis.COMMERCIAL));
+        if (actual.isPresent() && estimate.isPresent() && !actual.equals(estimate)) {
+            throw new IllegalArgumentException("The planning outcomes disagree about the roll width warning");
+        }
+        return actual.or(() -> estimate).orElseGet(() -> {
+            // Legacy callers can reconstruct the built-in policy. Special widths always need planner evidence.
+            if (request.invalidInput().isEmpty() && request.lamination() instanceof RollLamination roll
+                    && roll.film().specialMaterialKey().isEmpty()) {
+                return roll.rollWidthWarning();
+            }
+            return Optional.empty();
+        });
+    }
+
+    /** A present outer value distinguishes a confirmed absence of a warning from missing planner evidence. */
+    private static Optional<Optional<CalculationIssue>> plannerWarning(Request request, Variant variant,
+                                                                       Pricing.PriceBasis basis) {
+        if (variant instanceof Planned planned && planned.plan().approvedFor(request, basis)) {
+            return Optional.of(planned.plan().approval.rollWidthWarning());
+        }
+        if (variant instanceof NoPlan failure) {
+            return failure.warningSource.filter(source -> source.request().matchesCalculation(request))
+                    .map(NoPlan.WarningSource::warning);
+        }
+        return Optional.empty();
+    }
+
     private static Optional<Pricing.PriceTotals> totalsOf(Variant variant) {
         if (variant instanceof Planned planned && planned.price() instanceof Priced priced && priced.calculation != null) {
             return Optional.of(priced.totals());
@@ -444,7 +558,7 @@ public interface OrderCalculator {
 
     private static Variant withoutPrice(Variant variant, Unpriced unpriced) {
         if (variant instanceof Planned planned && planned.price() instanceof Priced) {
-            return new Planned(planned.plan(), unpriced);
+            return new Planned(planned.plan(), unpriced, planned.warnings());
         }
         return variant;
     }

@@ -315,6 +315,6 @@ public final class PricingEngine {
     }
 
     private static Rejected rejected(Failure kind, List<CalculationIssue> issues) {
-        return new Rejected(kind, new OrderCalculator.Unpriced(issues));
+        return new Rejected(kind, new OrderCalculator.Unpriced(issues, Optional.of(kind)));
     }
 }
