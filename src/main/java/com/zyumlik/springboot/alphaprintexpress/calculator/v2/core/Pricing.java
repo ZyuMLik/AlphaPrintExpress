@@ -44,6 +44,12 @@ public interface Pricing {
                 throw new IllegalArgumentException("densityGramsPerSquareMetre must be positive");
             }
         }
+
+        /** The selected tariff row confirms the paper's nominal, rather than measured, grammage. */
+        public FinishedOrderMass.PaperDensity nominalDensity() {
+            return new FinishedOrderMass.PaperDensity(BigDecimal.valueOf(densityGramsPerSquareMetre),
+                    LaminateSpecification.DensityStatus.CONFIRMED);
+        }
     }
 
     enum Chroma {

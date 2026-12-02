@@ -73,6 +73,7 @@ public final class PricingEngine {
                     : switch (film.surface()) {
                         case GLOSSY -> "Глянцевая рулонная";
                         case MATTE -> "Матовая рулонная";
+                        case UNSPECIFIED -> null;
                     };
             return Optional.ofNullable(name).filter(value -> !value.isBlank())
                     .map(value -> new TariffContext.FilmSelection(value, film.thicknessMicrons()));

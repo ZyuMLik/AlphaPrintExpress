@@ -107,6 +107,8 @@ public interface OrderCalculator {
     record Film(LaminateSpecification.Surface surface, int thicknessMicrons, Optional<String> specialMaterialKey) {
         private static final BigDecimal BASE_WIDTH_MM = BigDecimal.valueOf(330);
         private static final BigDecimal NARROW_WIDTH_MM = BigDecimal.valueOf(305);
+        private static final Map<Integer, BigDecimal> ORDINARY_PREFERRED_WIDTHS =
+                Map.of(32, BASE_WIDTH_MM, 75, BASE_WIDTH_MM, 125, NARROW_WIDTH_MM, 250, NARROW_WIDTH_MM);
 
         public Film {
             Objects.requireNonNull(surface, "surface");
@@ -116,6 +118,9 @@ public interface OrderCalculator {
             }
             if (specialMaterialKey.filter(String::isBlank).isPresent()) {
                 throw new IllegalArgumentException("A special material key must not be blank");
+            }
+            if (specialMaterialKey.isEmpty() && surface == LaminateSpecification.Surface.UNSPECIFIED) {
+                throw new IllegalArgumentException("Ordinary film requires a matte or glossy surface");
             }
         }
 
@@ -128,15 +133,31 @@ public interface OrderCalculator {
             if (specialMaterialKey.isPresent()) {
                 throw new IllegalArgumentException("A special material requires its configured width policy");
             }
-            return switch (thicknessMicrons) {
-                case 32, 75 -> BASE_WIDTH_MM;
-                case 125, 250 -> NARROW_WIDTH_MM;
-                default -> throw new IllegalArgumentException("A width policy is required for this film thickness");
-            };
+            var width = ORDINARY_PREFERRED_WIDTHS.get(thicknessMicrons);
+            if (width == null) {
+                throw new IllegalArgumentException("A width policy is required for this film thickness");
+            }
+            return width;
         }
 
-        private RollWidths standardWidths() {
-            return new RollWidths(BASE_WIDTH_MM, productionRollWidthMm());
+        public static List<Integer> ordinaryThicknessesMicrons() {
+            return ORDINARY_PREFERRED_WIDTHS.keySet().stream().sorted().toList();
+        }
+
+        /** Approved physical widths in priority order for ordinary film. */
+        public List<BigDecimal> ordinaryProductionWidthsMm() {
+            var preferred = productionRollWidthMm();
+            return preferred.equals(BASE_WIDTH_MM) ? List.of(preferred, NARROW_WIDTH_MM) : List.of(preferred);
+        }
+
+        public RollWidths ordinaryWidths(Optional<BigDecimal> requested) {
+            var physical = ordinaryProductionWidthsMm();
+            var preferred = physical.get(0);
+            var selected = requested.filter(width -> !same(BASE_WIDTH_MM, width))
+                    .map(width -> physical.stream().filter(candidate -> same(candidate, width)).findFirst()
+                            .orElseThrow(() -> new IllegalArgumentException("The requested roll width is unavailable for this thickness")))
+                    .orElse(preferred);
+            return new RollWidths(BASE_WIDTH_MM, selected);
         }
     }
 
@@ -151,7 +172,7 @@ public interface OrderCalculator {
             Objects.requireNonNull(requestedRollWidthMm, "requestedRollWidthMm");
             Objects.requireNonNull(productionMaterial, "productionMaterial");
             Objects.requireNonNull(widths, "widths");
-            if (film.specialMaterialKey().isEmpty() && !film.standardWidths().matches(widths)) {
+            if (film.specialMaterialKey().isEmpty() && !film.ordinaryWidths(requestedRollWidthMm).matches(widths)) {
                 throw new IllegalArgumentException("Ordinary film must use the approved width policy");
             }
             if (requestedRollWidthMm.isPresent()) {
@@ -172,7 +193,7 @@ public interface OrderCalculator {
 
         public RollLamination(Film film, Optional<BigDecimal> requestedRollWidthMm,
                               Optional<LaminateSpecification> productionMaterial) {
-            this(film, requestedRollWidthMm, productionMaterial, film.standardWidths());
+            this(film, requestedRollWidthMm, productionMaterial, film.ordinaryWidths(Optional.empty()));
         }
 
         public Optional<BigDecimal> commercialRollWidthMm() {

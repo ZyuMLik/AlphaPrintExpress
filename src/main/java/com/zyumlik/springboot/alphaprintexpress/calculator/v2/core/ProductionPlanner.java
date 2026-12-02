@@ -24,7 +24,7 @@ public final class ProductionPlanner {
     // Break ties between numerically equivalent rows without using their catalog order.
     private static final Comparator<AvailableRoll> DECIMAL_REPRESENTATION = Comparator
             .comparingInt((AvailableRoll row) -> row.material().roll().widthMm().scale())
-            .thenComparingInt(row -> row.material().lengthMetres().scale())
+            .thenComparingInt(row -> row.material().lengthMetres().map(BigDecimal::scale).orElse(0))
             .thenComparingInt(row -> row.material().arealDensity().map(density -> density.gramsPerSquareMetre().scale())
                     .orElse(0));
 

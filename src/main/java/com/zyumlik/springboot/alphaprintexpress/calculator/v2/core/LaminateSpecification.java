@@ -11,7 +11,7 @@ public record LaminateSpecification(
         Optional<String> manufacturer,
         Optional<String> supplier,
         String nameOrArticle,
-        BigDecimal lengthMetres,
+        Optional<BigDecimal> lengthMetres,
         Surface surface,
         Optional<ArealDensity> arealDensity) {
     public LaminateSpecification {
@@ -25,9 +25,16 @@ public record LaminateSpecification(
         if (roll.materialKey().isBlank() || nameOrArticle.isBlank()) {
             throw new IllegalArgumentException("Material key and name or article must be present");
         }
-        if (roll.thicknessMicrons() <= 0 || roll.widthMm().signum() <= 0 || lengthMetres.signum() <= 0) {
+        if (roll.thicknessMicrons() <= 0 || roll.widthMm().signum() <= 0
+                || lengthMetres.filter(length -> length.signum() <= 0).isPresent()) {
             throw new IllegalArgumentException("Roll dimensions and thickness must be positive");
         }
+    }
+
+    public LaminateSpecification(RollLaminationEngine.Roll roll, Optional<String> manufacturer, Optional<String> supplier,
+                                 String nameOrArticle, BigDecimal lengthMetres, Surface surface,
+                                 Optional<ArealDensity> arealDensity) {
+        this(roll, manufacturer, supplier, nameOrArticle, Optional.of(lengthMetres), surface, arealDensity);
     }
 
     boolean matches(RollLaminationEngine.Roll candidate, Surface candidateSurface) {
@@ -39,13 +46,18 @@ public record LaminateSpecification(
     boolean sameCharacteristics(LaminateSpecification other) {
         return matches(other.roll, other.surface) && manufacturer.equals(other.manufacturer)
                 && supplier.equals(other.supplier) && nameOrArticle.equals(other.nameOrArticle)
-                && lengthMetres.compareTo(other.lengthMetres) == 0
+                && sameLength(other)
                 && arealDensity.map(density -> other.arealDensity.filter(density::sameCharacteristics).isPresent())
                         .orElseGet(other.arealDensity::isEmpty);
     }
 
+    private boolean sameLength(LaminateSpecification other) {
+        return lengthMetres.map(length -> other.lengthMetres.filter(value -> length.compareTo(value) == 0).isPresent())
+                .orElseGet(other.lengthMetres::isEmpty);
+    }
+
     public enum Surface {
-        MATTE, GLOSSY;
+        MATTE, GLOSSY, UNSPECIFIED;
 
         public static Surface fromBoxLabel(String label) {
             return Objects.requireNonNull(label, "label").toUpperCase(Locale.ROOT).contains("MATT") ? MATTE : GLOSSY;
