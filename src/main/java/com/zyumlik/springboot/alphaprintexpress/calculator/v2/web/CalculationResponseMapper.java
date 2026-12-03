@@ -1,5 +1,6 @@
 package com.zyumlik.springboot.alphaprintexpress.calculator.v2.web;
 
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.CalculateOrderResult;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.FinishedOrderMass;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.LayoutInput;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.OrderCalculator;
@@ -22,13 +23,16 @@ import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.web.Diagnos
 import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.web.DiagnosticDto.Stage.*;
 
 public final class CalculationResponseMapper {
-    public CalculationResponseDto map(OrderCalculator.Result result) {
+    public CalculationResponseDto map(CalculateOrderResult.Calculated calculated) {
+        var result = calculated.result();
         var request = result.request();
         var input = request.layout();
         var order = new Order(OrderStatus.CALCULATED,
                 dimensions(input.product().widthMm(), input.product().heightMm()),
                 dimensions(input.sheet().widthMm(), input.sheet().heightMm()), request.quantity(),
-                CalculationRequestDto.Chroma.valueOf(request.chroma().name()), Currency.RUB, LengthUnit.MM, MassUnit.G);
+                CalculationRequestDto.Chroma.valueOf(request.chroma().name()), decimal(input.settings().cutMarkIntervalMm()),
+                ParameterSource.valueOf(calculated.sheetSource().name()),
+                ParameterSource.valueOf(calculated.intervalSource().name()), Currency.RUB, LengthUnit.MM, MassUnit.G);
 
         var production = branch(result.production(), PriceBasis.PRODUCTION);
         var commercial = result.commercial().map(variant -> branch(variant, PriceBasis.COMMERCIAL))

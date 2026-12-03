@@ -19,6 +19,7 @@ import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.Layout
 public record CalculatorTechnologySnapshot(
         CompatibilityProfile compatibilityProfile,
         LayoutInput.SheetSize defaultSheet,
+        LayoutInput.SheetSize longSheet,
         BigDecimal standardCutIntervalMm,
         BigDecimal businessCardCutIntervalMm,
         BigDecimal nominalBleedMm,
@@ -32,6 +33,7 @@ public record CalculatorTechnologySnapshot(
     public CalculatorTechnologySnapshot {
         Objects.requireNonNull(compatibilityProfile, "compatibilityProfile");
         Objects.requireNonNull(defaultSheet, "defaultSheet");
+        Objects.requireNonNull(longSheet, "longSheet");
         Objects.requireNonNull(feedPolicy, "feedPolicy");
         Objects.requireNonNull(longSheetProfile, "longSheetProfile");
         requireNonNegative(standardCutIntervalMm, "standardCutIntervalMm");
@@ -52,15 +54,11 @@ public record CalculatorTechnologySnapshot(
         }
     }
 
-    public CalculatorTechnologySnapshot(CompatibilityProfile compatibilityProfile, LayoutInput.SheetSize defaultSheet,
-                                         BigDecimal standardCutIntervalMm, BigDecimal businessCardCutIntervalMm,
-                                         BigDecimal nominalBleedMm, FeedPolicy feedPolicy,
-                                         Optional<List<ProductionPlanner.AvailableRoll>> rollCatalog,
-                                         Map<OrderCalculator.Film, OrderCalculator.RollWidths> specialWidths,
-                                         PricingEngine.LongSheetProfile longSheetProfile,
-                                         Map<OrderCalculator.Film, String> specialFilmTariffNames) {
-        this(compatibilityProfile, defaultSheet, standardCutIntervalMm, businessCardCutIntervalMm, nominalBleedMm,
-                feedPolicy, rollCatalog, specialWidths, longSheetProfile, specialFilmTariffNames, Map.of());
+    public BigDecimal intervalFor(LayoutInput.ProductSize product) {
+        var shortSide = product.widthMm().min(product.heightMm());
+        var longSide = product.widthMm().max(product.heightMm());
+        return shortSide.compareTo(BigDecimal.valueOf(50)) == 0 && longSide.compareTo(BigDecimal.valueOf(90)) == 0
+                ? businessCardCutIntervalMm : standardCutIntervalMm;
     }
 
     /** Resolve once per physical sheet, then share this Technology instance between both variants. */

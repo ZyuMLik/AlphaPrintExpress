@@ -56,6 +56,7 @@ class CalculatorTechnologyConfigurationTest {
             assertSame(CompatibilityProfile.CALCULATOR_1_0, snapshot.compatibilityProfile());
             assertSame(PricingEngine.LongSheetProfile.DEFAULT, snapshot.longSheetProfile());
             assertEquals(sheet("324", "487"), snapshot.defaultSheet());
+            assertEquals(sheet("324", "650"), snapshot.longSheet());
             assertEquals(d("3"), snapshot.standardCutIntervalMm());
             assertEquals(d("2.5"), snapshot.businessCardCutIntervalMm());
             assertEquals(d("2"), snapshot.nominalBleedMm());
@@ -148,7 +149,7 @@ class CalculatorTechnologyConfigurationTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"film-density-grams-per-cubic-centimetre=0", "film-density-grams-per-cubic-centimetre=-1",
-            "default-sheet-width-mm=0", "nominal-bleed-mm=-1", "unknown-setting=1", "feed-policy=sideways",
+            "default-sheet-width-mm=0", "long-sheet-width-mm=0", "long-sheet-height-mm=-1", "nominal-bleed-mm=-1", "unknown-setting=1", "feed-policy=sideways",
             "material-details.matte-125-305.areal-density-gsm=112", "material-details.matte-125-305.length-metres=0",
             "material-details.unknown.length-metres=1", "special-film-tariff-names.unknown=synthetic",
             "special-film-tariff-names.silk-feel="})

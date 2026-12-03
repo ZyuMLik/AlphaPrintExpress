@@ -26,9 +26,10 @@ public record CapabilitiesDto(
     }
 
     public enum OverrideField {
-        rollWidthMm, productOrientation, longSheetMultiplier
+        rollWidthMm, productOrientation, longSheetMultiplier, sheetMm, intervalMm
     }
 
+    public enum SheetSelectionPolicy { PRIMARY_THEN_LONG_IF_DOES_NOT_FIT }
     public enum FeedPolicy { SHORT_EDGE_FIRST, LONG_EDGE_FIRST }
     public enum OverrideDefault { AUTOMATIC }
     public enum RollCatalogStatus { AVAILABLE, UNKNOWN, EMPTY, CONFLICTING }
@@ -41,7 +42,8 @@ public record CapabilitiesDto(
         }
     }
     public record ChromaOption(Chroma code, String label) {}
-    public record Defaults(CalculationResponseDto.Dimensions sheetMm, String standardCutIntervalMm,
+    public record Defaults(CalculationResponseDto.Dimensions sheetMm, CalculationResponseDto.Dimensions longSheetMm,
+                           SheetSelectionPolicy sheetSelectionPolicy, String standardCutIntervalMm,
                            String businessCardCutIntervalMm, String nominalBleedMm, FeedPolicy laminationFeedPolicy,
                            List<Orientation> productOrientations, OverrideDefault overrides,
                            @JsonInclude(JsonInclude.Include.ALWAYS) Chroma chroma) {

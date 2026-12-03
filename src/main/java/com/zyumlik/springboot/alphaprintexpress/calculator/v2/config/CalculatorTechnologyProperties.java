@@ -12,6 +12,8 @@ import java.util.Map;
 public record CalculatorTechnologyProperties(
         @DefaultValue("324") BigDecimal defaultSheetWidthMm,
         @DefaultValue("487") BigDecimal defaultSheetHeightMm,
+        @DefaultValue("324") BigDecimal longSheetWidthMm,
+        @DefaultValue("650") BigDecimal longSheetHeightMm,
         @DefaultValue("3") BigDecimal standardCutIntervalMm,
         @DefaultValue("2.5") BigDecimal businessCardCutIntervalMm,
         @DefaultValue("2") BigDecimal nominalBleedMm,

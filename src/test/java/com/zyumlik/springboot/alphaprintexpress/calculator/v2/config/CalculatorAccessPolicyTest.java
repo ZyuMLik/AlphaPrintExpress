@@ -75,6 +75,8 @@ class CalculatorAccessPolicyTest {
             case ROLL_WIDTH -> Action.MANUAL_ROLL_WIDTH;
             case PRODUCT_ORIENTATION -> Action.FORCED_PRODUCT_ORIENTATION;
             case LONG_SHEET_MULTIPLIER -> Action.MANUAL_LONG_SHEET_MULTIPLIER;
+            case SHEET_SIZE -> Action.MANUAL_SHEET_SIZE;
+            case CUT_INTERVAL -> Action.MANUAL_CUT_INTERVAL;
         };
         CalculatorAccessPolicy policy = (principal, requested) -> requested != action;
         for (var override : ManualOverride.values()) {

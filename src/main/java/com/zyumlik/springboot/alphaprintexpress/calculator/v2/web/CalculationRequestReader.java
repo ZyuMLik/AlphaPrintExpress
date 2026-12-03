@@ -124,8 +124,9 @@ public final class CalculationRequestReader {
         var paper = root.object("paper");
         paper.only("positionKey", "expectedName", "expectedDensityGsm");
         var overrides = root.has("overrides") ? overrides(root.object("overrides")) : null;
-        return new CalculationRequestDto(dimensions(root.object("sheetMm")), dimensions(root.object("productMm")),
-                root.integer("quantity"), root.string("intervalMm"),
+        var sheet = root.has("sheetMm") ? dimensions(root.object("sheetMm")) : null;
+        return new CalculationRequestDto(sheet, dimensions(root.object("productMm")),
+                root.integer("quantity"), root.optionalString("intervalMm"),
                 new CalculationRequestDto.Paper(paper.string("positionKey"), paper.optionalString("expectedName"),
                         paper.has("expectedDensityGsm") ? paper.integer("expectedDensityGsm") : null),
                 CalculationRequestDto.Chroma.fromWire(root.string("chroma")), lamination(root.object("lamination")),

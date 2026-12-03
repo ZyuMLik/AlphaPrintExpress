@@ -30,10 +30,12 @@ public record CalculationResponseDto(
     public enum PrintSide { COLOR, MONOCHROME }
     public enum MassStatus { CONFIRMED, ESTIMATED, DATA_UNAVAILABLE, NOT_APPLICABLE, INVALID_INPUT }
     public enum SheetAxis { X, Y }
+    public enum ParameterSource { AUTOMATIC, MANUAL }
     public enum CoordinateSystem { PHYSICAL_SHEET }
 
     public record Order(OrderStatus status, Dimensions productMm, Dimensions sheetMm, int quantity,
-                        CalculationRequestDto.Chroma chroma,
+                        CalculationRequestDto.Chroma chroma, String intervalMm, ParameterSource sheetSource,
+                        ParameterSource intervalSource,
                         Currency currency, LengthUnit lengthUnit, MassUnit massUnit) {}
     public record Dimensions(String width, String height) {}
 

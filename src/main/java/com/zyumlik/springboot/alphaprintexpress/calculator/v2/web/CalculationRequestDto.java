@@ -4,7 +4,10 @@ import com.fasterxml.jackson.annotation.JsonValue;
 
 import java.util.Map;
 
-/** External selections, decoded by CalculationRequestReader. Decimal strings retain their original lexemes. */
+/**
+ * External selections decoded by CalculationRequestReader. Decimal strings retain their original lexemes.
+ * Absent sheet and interval fields select automatic defaults.
+ */
 public record CalculationRequestDto(
         Dimensions sheetMm,
         Dimensions productMm,

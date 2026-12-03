@@ -183,13 +183,13 @@ class CalculatorOrderServiceTest {
         var input = unprintedCards();
         input.quantity = d("1440");
         input.sheet = dimensions("324", "488");
+        input.mode = PricingEngine.Mode.PRO;
         var result = fixtures.calculate(input);
         assertEquals(54, planned(result.production()).plan().requiredSheets());
         assertEquals(48, planned(result.commercial().orElseThrow()).plan().requiredSheets());
         decimal("1.5", breakdown(result.production()).longSheetMultiplier());
         decimal("2", breakdown(result.commercial().orElseThrow()).longSheetMultiplier());
 
-        input.mode = PricingEngine.Mode.PRO;
         input.multiplier = Optional.of(d("1.75"));
         var rejected = fixtures.service((principal, action) ->
                 action != CalculatorAccessPolicy.Action.MANUAL_LONG_SHEET_MULTIPLIER)
@@ -266,6 +266,7 @@ class CalculatorOrderServiceTest {
 
         input.quantity = d("1440");
         input.sheet = dimensions("324", "488");
+        input.mode = PricingEngine.Mode.PRO;
         order = fixtures.calculate(input);
         assertEquals(54, planned(order.production()).plan().requiredSheets());
         assertEquals(48, planned(order.commercial().orElseThrow()).plan().requiredSheets());
@@ -324,6 +325,7 @@ class CalculatorOrderServiceTest {
         input.mode = PricingEngine.Mode.PRO;
         input.type = TariffContext.Type.AGENCY;
         input.sheet = dimensions("324", "488");
+        input.interval = d("2.5");
         input.lamination = new CalculateOrderCommand.OrdinaryFilm(MATTE, d("32"));
         input.roll = Optional.of(d("305.00"));
         input.orientation = Optional.of(LayoutInput.Orientation.ROTATED_90);
@@ -346,6 +348,8 @@ class CalculatorOrderServiceTest {
             var input = cardCommand();
             input.mode = PricingEngine.Mode.PRO;
             input.type = TariffContext.Type.AGENCY;
+            input.sheet = dimensions("324", "487");
+            input.interval = d("2.5");
             input.roll = Optional.of(d("305"));
             input.orientation = Optional.of(LayoutInput.Orientation.AS_GIVEN);
             input.multiplier = Optional.of(d("2"));
@@ -360,7 +364,8 @@ class CalculatorOrderServiceTest {
     void standardCannotSendAnyManualOverrideEvenWhenPolicyIsPublic() {
         List<Consumer<Input>> overrides = List.of(input -> input.roll = Optional.of(d("330")),
                 input -> input.orientation = Optional.of(LayoutInput.Orientation.AS_GIVEN),
-                input -> input.multiplier = Optional.of(d("2")));
+                input -> input.multiplier = Optional.of(d("2")),
+                input -> input.sheet = dimensions("324", "487"), input -> input.interval = d("2.5"));
         for (var override : overrides) {
             var fixtures = new Fixtures();
             var input = cardCommand();
@@ -370,6 +375,50 @@ class CalculatorOrderServiceTest {
             assertEquals(0, fixtures.snapshots);
             assertTrue(fixtures.queries.isEmpty());
         }
+    }
+
+    @Test
+    void standardCannotBypassManualSheetAndIntervalRulesThroughAReplacementPolicy() {
+        var fixtures = new Fixtures();
+        CalculatorAccessPolicy permissive = new CalculatorAccessPolicy() {
+            @Override
+            public boolean permits(Optional<Principal> who, Action action) {
+                return true;
+            }
+
+            @Override
+            public boolean permitsCalculation(Optional<Principal> who, PricingEngine.Mode mode,
+                                             TariffContext.Type type, Set<ManualOverride> overrides) {
+                return true;
+            }
+        };
+        var service = fixtures.service(permissive);
+        var input = new Input();
+        input.sheet = dimensions("324", "487");
+        assertRejected(service.calculate(input.command(), Optional.empty()), CalculateOrderResult.Reason.ACCESS_DENIED, "access");
+        input.sheet = null;
+        input.interval = d("2.50");
+        assertRejected(service.calculate(input.command(), Optional.empty()), CalculateOrderResult.Reason.ACCESS_DENIED, "access");
+        assertEquals(0, fixtures.snapshots);
+        assertTrue(fixtures.queries.isEmpty());
+    }
+
+    @Test
+    void fittingPrimarySheetIsIndependentOfQuantityPriceListAndTariffAvailability() {
+        var fixtures = new Fixtures();
+        var input = unprintedCards();
+        var original = fixtures.calculate(input);
+        assertEquals(30, planned(original.commercial().orElseThrow()).plan().layout().capacity());
+        input.quantity = d("60000");
+        input.type = TariffContext.Type.AGENCY;
+        fixtures.readFailure = Optional.of(new CalculationIssue(RATE_READ_FAILED, Optional.of("tariffs"), Map.of()));
+        var unavailable = fixtures.calculate(input);
+        assertEquals(original.request().layout().sheet(), unavailable.request().layout().sheet());
+        assertEquals(30, planned(unavailable.commercial().orElseThrow()).plan().layout().capacity());
+        assertEquals(unavailable.request().layout().sheet(), planned(unavailable.production()).plan().layout().sheet());
+        assertTrue(unavailable.selectedTotals().isEmpty());
+        assertEquals(2, fixtures.snapshots);
+        assertEquals(2, fixtures.queries.size());
     }
 
     @ParameterizedTest
@@ -659,10 +708,10 @@ class CalculatorOrderServiceTest {
     }
 
     private static class Input {
-        CalculateOrderCommand.Dimensions sheet = dimensions("324", "487");
+        CalculateOrderCommand.Dimensions sheet;
         CalculateOrderCommand.Dimensions product = dimensions("50", "90");
         BigDecimal quantity = d("3");
-        BigDecimal interval = d("2.5");
+        BigDecimal interval;
         CalculateOrderCommand.PaperSelection paper = new CalculateOrderCommand.PaperSelection(PAPER_KEY,
                 Optional.empty(), Optional.empty());
         Pricing.Chroma chroma = Pricing.Chroma.COLOR_ONE_SIDE;
@@ -676,7 +725,7 @@ class CalculatorOrderServiceTest {
         Optional<BigDecimal> multiplier = Optional.empty();
 
         CalculateOrderCommand command() {
-            return new CalculateOrderCommand(sheet, product, quantity, interval, paper, chroma, lamination, operations,
+            return new CalculateOrderCommand(Optional.ofNullable(sheet), product, quantity, Optional.ofNullable(interval), paper, chroma, lamination, operations,
                     type, mode, basis, roll, orientation, multiplier);
         }
     }

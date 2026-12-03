@@ -23,8 +23,9 @@ public final class CalculationRequestMapper {
         var paper = request.paper();
         var overrides = request.overrides();
         return new CalculateOrderCommand(
-                dimensions(request.sheetMm(), "sheetMm"), dimensions(request.productMm(), "productMm"),
-                BigDecimal.valueOf(request.quantity()), decimal(request.intervalMm(), "intervalMm"),
+                Optional.ofNullable(request.sheetMm()).map(value -> dimensions(value, "sheetMm")),
+                dimensions(request.productMm(), "productMm"), BigDecimal.valueOf(request.quantity()),
+                Optional.ofNullable(request.intervalMm()).map(value -> decimal(value, "intervalMm")),
                 new CalculateOrderCommand.PaperSelection(paper.positionKey(), Optional.ofNullable(paper.expectedName()),
                         Optional.ofNullable(paper.expectedDensityGsm()).map(BigDecimal::valueOf)),
                 Pricing.Chroma.valueOf(request.chroma().name()), lamination(request.lamination()),

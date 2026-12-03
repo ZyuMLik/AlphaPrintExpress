@@ -205,9 +205,9 @@ class LegacyTariffSourceTest {
 
     private OrderCalculator.Result calculateThroughApplication() {
         var command = new CalculateOrderCommand(
-                new CalculateOrderCommand.Dimensions(new BigDecimal("324"), new BigDecimal("487")),
+                Optional.empty(),
                 new CalculateOrderCommand.Dimensions(new BigDecimal("50"), new BigDecimal("90")),
-                new BigDecimal("3"), new BigDecimal("2.5"), new CalculateOrderCommand.PaperSelection("paper_prices:8",
+                new BigDecimal("3"), Optional.empty(), new CalculateOrderCommand.PaperSelection("paper_prices:8",
                         Optional.of("Paper"), Optional.of(new BigDecimal("300"))),
                 Pricing.Chroma.COLOR_ONE_SIDE, new CalculateOrderCommand.NoLamination(), Map.of(), STANDARD,
                 PricingEngine.Mode.STANDARD, Pricing.PriceBasis.PRODUCTION,

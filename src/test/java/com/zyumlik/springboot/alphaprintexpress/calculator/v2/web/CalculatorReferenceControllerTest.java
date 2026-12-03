@@ -205,12 +205,14 @@ class CalculatorReferenceControllerTest {
         assertEquals(List.of("STANDARD", "PRO"), values(result.get("modes"), "mode"));
         assertEquals(List.of("STANDARD", "AGENCY"), strings(result.get("priceLists")));
         assertTrue(result.at("/modes/0/manualOverrides").isEmpty());
-        assertEquals(List.of("rollWidthMm", "productOrientation", "longSheetMultiplier"), strings(result.at("/modes/1/manualOverrides")));
+        assertEquals(List.of("rollWidthMm", "productOrientation", "longSheetMultiplier", "sheetMm", "intervalMm"), strings(result.at("/modes/1/manualOverrides")));
         assertEquals(List.of("4+0", "4+4", "4+1", "1+0", "1+1", "0+0"), values(result.get("chromaOptions"), "code"));
         assertEquals("Без печати", result.at("/chromaOptions/5/label").textValue());
         assertTrue(result.at("/defaults/chroma").isNull());
         assertEquals("324", result.at("/defaults/sheetMm/width").textValue());
         assertEquals("487", result.at("/defaults/sheetMm/height").textValue());
+        assertEquals("324", result.at("/defaults/longSheetMm/width").textValue());
+        assertEquals("650", result.at("/defaults/longSheetMm/height").textValue());
         assertEquals("2", result.at("/defaults/nominalBleedMm").textValue());
         assertEquals("3", result.at("/defaults/standardCutIntervalMm").textValue());
         assertEquals("2.5", result.at("/defaults/businessCardCutIntervalMm").textValue());
@@ -278,7 +280,7 @@ class CalculatorReferenceControllerTest {
                 PROPERTIES + "material-details.silk-feel.name-or-article=PRIVATE_ARTICLE");
         var subset = configured.rollCatalog().orElseThrow().stream()
                 .filter(row -> Set.of("glossy-32-305", "silk-feel").contains(row.material().roll().materialKey())).toList();
-        var changed = new CalculatorTechnologySnapshot(configured.compatibilityProfile(), configured.defaultSheet(),
+        var changed = new CalculatorTechnologySnapshot(configured.compatibilityProfile(), configured.defaultSheet(), configured.longSheet(),
                 configured.standardCutIntervalMm(), configured.businessCardCutIntervalMm(), configured.nominalBleedMm(),
                 configured.feedPolicy(), Optional.of(subset), configured.specialWidths(),
                 new PricingEngine.LongSheetProfile(new BigDecimal("500.0001"), 40, new BigDecimal("2.1"), new BigDecimal("1.2")),
@@ -340,8 +342,8 @@ class CalculatorReferenceControllerTest {
         var mvc = mvc(restriction);
         assertEquals(List.of("STANDARD", "AGENCY"), strings(catalog(mvc, CAPABILITIES).get("priceLists")));
         var command = """
-                {"sheetMm":{"width":"324","height":"487"},"productMm":{"width":"50","height":"90"},
-                 "quantity":60,"intervalMm":"2.5","paper":{"positionKey":"paper_prices:1"},
+                {"productMm":{"width":"50","height":"90"},
+                 "quantity":60,"paper":{"positionKey":"paper_prices:1"},
                  "chroma":"0+0","lamination":{"kind":"NONE"},"operations":{},"priceList":"AGENCY",
                  "mode":"PRO","priceBasis":"PRODUCTION"}
                 """;
@@ -435,8 +437,8 @@ class CalculatorReferenceControllerTest {
                 ? "{\"kind\":\"SPECIAL\",\"materialKey\":\"silk-feel\",\"thicknessMicrons\":" + thickness + "}"
                 : "{\"kind\":\"ORDINARY\",\"surface\":\"MATTE\",\"thicknessMicrons\":" + thickness + "}";
         var command = """
-                {"sheetMm":{"width":"324","height":"487"},"productMm":{"width":"50","height":"90"},
-                 "quantity":60,"intervalMm":"2.5","paper":{"positionKey":"paper_prices:1"},
+                {"productMm":{"width":"50","height":"90"},
+                 "quantity":60,"paper":{"positionKey":"paper_prices:1"},
                  "chroma":"0+0","lamination":%s,"operations":{},"priceList":"STANDARD",
                  "mode":"STANDARD","priceBasis":"PRODUCTION"}
                 """.formatted(film);
@@ -459,10 +461,53 @@ class CalculatorReferenceControllerTest {
     }
 
     private static CalculatorTechnologySnapshot withRolls(List<ProductionPlanner.AvailableRoll> rows) {
-        return new CalculatorTechnologySnapshot(approved.compatibilityProfile(), approved.defaultSheet(),
+        return new CalculatorTechnologySnapshot(approved.compatibilityProfile(), approved.defaultSheet(), approved.longSheet(),
                 approved.standardCutIntervalMm(), approved.businessCardCutIntervalMm(), approved.nominalBleedMm(),
                 approved.feedPolicy(), Optional.of(rows), approved.specialWidths(), approved.longSheetProfile(),
                 approved.specialFilmTariffNames(), approved.specialFilmDisplayNames());
+    }
+
+    @Test
+    void capabilitiesAndCalculateUseTheSameConfiguredAutomaticDefaults() throws Exception {
+        when(technology.snapshot()).thenReturn(snapshot(PROPERTIES + "default-sheet-height-mm=420",
+                PROPERTIES + "long-sheet-height-mm=720.125", PROPERTIES + "standard-cut-interval-mm=4"));
+        var mvc = mvc(publicPolicy);
+        var defaults = catalog(mvc, CAPABILITIES).get("defaults");
+        assertEquals("420", defaults.at("/sheetMm/height").textValue());
+        assertEquals("720.125", defaults.at("/longSheetMm/height").textValue());
+        assertEquals("PRIMARY_THEN_LONG_IF_DOES_NOT_FIT", defaults.get("sheetSelectionPolicy").textValue());
+        verifyNoInteractions(tariffs, repository);
+        corePriceUnavailable();
+        var body = """
+                {"productMm":{"width":"200","height":"500"},"quantity":1,"paper":{"positionKey":"paper_prices:1"},
+                 "chroma":"0+0","lamination":{"kind":"NONE"},"operations":{},"priceList":"STANDARD",
+                 "mode":"STANDARD","priceBasis":"PRODUCTION"}
+                """;
+        mvc.perform(post(API + "/calculate").contentType("application/json").content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.order.sheetMm.height").value("720.125"))
+                .andExpect(jsonPath("$.order.intervalMm").value("4"));
+        verify(technology, times(2)).snapshot();
+        verify(tariffs).lookupForPricing(any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"MANUAL_SHEET_SIZE,sheetMm", "MANUAL_CUT_INTERVAL,intervalMm"})
+    void capabilitiesHideAnIndependentlyDeniedProActionAndPostEnforcesIt(String denied, String field) throws Exception {
+        var mvc = mvc((principal, action) -> !action.name().equals(denied));
+        var modes = catalog(mvc, CAPABILITIES).get("modes");
+        var allowed = strings(modes.get(1).get("manualOverrides"));
+        assertFalse(allowed.contains(field));
+        assertTrue(allowed.contains(field.equals("sheetMm") ? "intervalMm" : "sheetMm"));
+        var override = field.equals("sheetMm") ? "\"sheetMm\":{\"width\":\"324\",\"height\":\"487\"}" : "\"intervalMm\":\"2.5\"";
+        var body = """
+                {"productMm":{"width":"50","height":"90"},"quantity":1,"paper":{"positionKey":"paper_prices:1"},
+                 "chroma":"0+0","lamination":{"kind":"NONE"},"operations":{},"priceList":"STANDARD",
+                 "mode":"PRO","priceBasis":"PRODUCTION",%s}
+                """.formatted(override);
+        mvc.perform(post(API + "/calculate").contentType("application/json").content(body))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+        verify(technology).snapshot();
+        verifyNoInteractions(tariffs, repository);
     }
 
     private MockMvc mvc(CalculatorAccessPolicy policy) {

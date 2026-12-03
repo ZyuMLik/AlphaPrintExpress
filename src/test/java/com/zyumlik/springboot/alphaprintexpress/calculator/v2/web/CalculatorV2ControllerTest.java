@@ -64,10 +64,8 @@ class CalculatorV2ControllerTest {
     private static final String PATH = "/api/calculator/v2/calculate";
     private static final String CARDS = """
             {
-              "sheetMm":{"width":"324","height":"487"},
               "productMm":{"width":"50","height":"90"},
               "quantity":60,
-              "intervalMm":"2.5",
               "paper":{"positionKey":"paper_prices:8","expectedName":"Мелованная","expectedDensityGsm":300},
               "chroma":"4+0",
               "lamination":{"kind":"ORDINARY","surface":"MATTE","thicknessMicrons":125},
@@ -129,6 +127,112 @@ class CalculatorV2ControllerTest {
         cut.setServiceType("за изделие");
         cut.setPrice(1);
         when(finishing.findAll()).thenReturn(List.of(cut));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"90,50,487,2.5", "50,90,487,2.5", "90.00,50.0,487,2.5",
+            "105,148,487,3", "148,210,487,3", "210,297,487,3", "297,420,487,3",
+            "200,500,650,3", "500,200,650,3", "300,630,650,3",
+            "313.5,476.5,487,3", "313.5,476.500001,650,3", "200,639.5,650,3"})
+    void standardSelectsEffectiveSheetAndIntervalAtGeometricBoundaries(String width, String height,
+                                                                      String sheetHeight, String interval) throws Exception {
+        var result = quote(unlaminated(width, height).replace("\"quantity\":60", "\"quantity\":100"));
+        assertText(result, "/order/sheetMm/width", "324");
+        assertText(result, "/order/sheetMm/height", sheetHeight);
+        assertText(result, "/order/intervalMm", interval);
+        assertText(result, "/order/sheetSource", "AUTOMATIC");
+        assertText(result, "/order/intervalSource", "AUTOMATIC");
+        assertText(result, "/production/status", "PLANNED");
+        assertSingleRead();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"400,500", "200,639.500001"})
+    void automaticNoFitHasItsOwn422AndNeverReadsTariffs(String width, String height) throws Exception {
+        var failure = problem(postJson(unlaminated(width, height)), 422, "INVALID_COMMAND");
+        assertCodes(failure.at("/diagnostics"), "NO_AUTOMATIC_SHEET_FITS");
+        assertText(failure, "/diagnostics/0/field", "product");
+        verify(technology).snapshot();
+        verifyNoInteractions(tariffs, transactions, paper, printing, standardFilm, agencyFilm, finishing);
+    }
+
+    @Test
+    void automaticOverflowIsNotTreatedAsNoFitOrAReasonToTryTheLongSheet() throws Exception {
+        var body = addField(pro(unlaminated("1e-10", "1e-10")), "\"intervalMm\":\"0\"");
+        var failure = problem(postJson(body), 422, "INVALID_COMMAND");
+        assertCodes(failure.at("/diagnostics"), "LAYOUT_LIMIT_EXCEEDED");
+        assertFalse(failure.toString().contains("NO_AUTOMATIC_SHEET_FITS"));
+        verify(technology).snapshot();
+        verifyNoInteractions(tariffs);
+    }
+
+    @Test
+    void automaticFitUsesThePermittedOrientationAndNeverSilentlyChangesAForcedOne() throws Exception {
+        var body = pro(unlaminated("500", "200"));
+        var rotated = quote(addField(body, "\"overrides\":{\"productOrientation\":\"ROTATED_90\"}"));
+        assertText(rotated, "/order/sheetMm/height", "650");
+        assertText(rotated, "/production/layout/productOrientation", "ROTATED_90");
+        var failed = problem(postJson(addField(body, "\"overrides\":{\"productOrientation\":\"AS_GIVEN\"}")),
+                422, "INVALID_COMMAND");
+        assertCodes(failed.at("/diagnostics"), "NO_AUTOMATIC_SHEET_FITS");
+        verify(technology, times(2)).snapshot();
+        verify(tariffs).lookupForPricing(any());
+    }
+
+    @Test
+    void proIndependentlyResolvesManualSheetAndManualInterval() throws Exception {
+        var body = unlaminated("300", "476.5");
+        var manualInterval = quote(addField(pro(body), "\"intervalMm\":\"3.000001\""));
+        assertText(manualInterval, "/order/sheetMm/height", "650");
+        assertText(manualInterval, "/order/sheetSource", "AUTOMATIC");
+        assertText(manualInterval, "/order/intervalMm", "3.000001");
+        assertText(manualInterval, "/order/intervalSource", "MANUAL");
+
+        var manualSheet = quote(manualSheet(unlaminated("90.00", "50.0"), "324", "701"));
+        assertText(manualSheet, "/order/sheetMm/height", "701");
+        assertText(manualSheet, "/order/sheetSource", "MANUAL");
+        assertText(manualSheet, "/order/intervalMm", "2.5");
+        assertText(manualSheet, "/order/intervalSource", "AUTOMATIC");
+
+        var cannotFit = quote(manualSheet(unlaminated("200", "500"), "324", "487"));
+        assertText(cannotFit, "/order/sheetMm/height", "487");
+        assertText(cannotFit, "/production/status", "NO_PLAN");
+        assertCodes(cannotFit.at("/production/diagnostics"), "DOES_NOT_FIT");
+        verify(technology, times(3)).snapshot();
+        verify(tariffs, times(3)).lookupForPricing(any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {50, 51})
+    void automaticLongSheetRetainsQuantityPriceAndChromaIndependentSelection(int quantity) throws Exception {
+        var body = unlaminated("200", "500").replace("\"quantity\":60", "\"quantity\":" + quantity)
+                .replace("4+0", "0+0").replace("\"priceList\":\"STANDARD\"", "\"priceList\":\"AGENCY\"");
+        when(paper.findAll()).thenReturn(List.of(paperRow(0)));
+        var result = quote(body);
+        assertText(result, "/order/sheetMm/height", "650");
+        assertEquals(quantity, result.at("/production/layout/requiredSheets").intValue());
+        assertText(result, "/production/price/details/longSheetMultiplier", quantity == 50 ? "2" : "1.5");
+        verifyNoInteractions(printing);
+        assertSingleRead();
+    }
+
+    @Test
+    void fittingPrimarySheetIsKeptEvenWhenRollCoveragePreventsProduction() throws Exception {
+        var body = CARDS.replace("\"50\"", "\"310\"").replace("\"90\"", "\"450\"");
+        var result = quote(body);
+        assertText(result, "/order/sheetMm/height", "487");
+        assertText(result, "/production/status", "NO_PLAN");
+        assertText(result, "/commercial/status", "PLANNED");
+        assertText(result, "/order/intervalMm", "3");
+        assertTrue(result.at("/selection/selectedTotalRubles").isNull());
+        assertSingleRead();
+    }
+
+    @Test
+    void standardRejectsEvenDefaultEquivalentPhysicalOverridesBeforeReadingSources() throws Exception {
+        problem(postJson(addField(CARDS, "\"sheetMm\":{\"width\":\"324\",\"height\":\"487\"}")), 403, "ACCESS_DENIED");
+        problem(postJson(addField(CARDS, "\"intervalMm\":\"2.5\"")), 403, "ACCESS_DENIED");
+        verifyNoInteractions(technology, tariffs);
     }
 
     @Test
@@ -194,7 +298,7 @@ class CalculatorV2ControllerTest {
 
     @Test
     void exposesIndependentLongSheetMultipliers() throws Exception {
-        var result = quote(CARDS.replace("\"487\"", "\"488\"").replace("\"quantity\":60", "\"quantity\":1440"));
+        var result = quote(manualSheet(CARDS.replace("\"quantity\":60", "\"quantity\":1440"), "324", "488"));
         assertEquals(48, result.at("/commercial/layout/requiredSheets").intValue());
         assertEquals(54, result.at("/production/layout/requiredSheets").intValue());
         assertText(result, "/commercial/price/details/longSheetMultiplier", "2");
@@ -206,8 +310,7 @@ class CalculatorV2ControllerTest {
     @CsvSource({"324,487,AS_GIVEN,X", "487,324,ROTATED_90,Y"})
     void projectsRollFeedAndCoverageAxisSeparatelyFromProductOrientation(String width, String height, String feed,
                                                                          String axis) throws Exception {
-        var result = quote(CARDS.replace("\"width\":\"324\",\"height\":\"487\"",
-                "\"width\":\"" + width + "\",\"height\":\"" + height + "\""));
+        var result = quote(manualSheet(CARDS, width, height));
         assertText(result, "/production/lamination/feedOrientation", feed);
         assertText(result, "/production/lamination/coverageBand/axis", axis);
         assertText(result, "/production/layout/feedOrientation", "AS_GIVEN");
@@ -304,8 +407,8 @@ class CalculatorV2ControllerTest {
                 Optional.empty(), Optional.empty()), Optional.empty())).when(tariffs).lookupForPricing(any());
         var result = quote(CARDS);
         assertCodes(result.at("/production/price/diagnostics"), "RATE_SOURCE_NOT_LOADED");
-        result = quote(CARDS.replace(FILM, NO_FILM).replace("\"50\"", "\"1e-10\"")
-                .replace("\"90\"", "\"1e-10\"").replace("\"2.5\"", "\"0\""));
+        result = quote(addField(manualSheet(CARDS.replace(FILM, NO_FILM).replace("\"50\"", "\"1e-10\"")
+                .replace("\"90\"", "\"1e-10\""), "324", "487"), "\"intervalMm\":\"0\""));
         assertCodes(result.at("/production/diagnostics"), "LAYOUT_LIMIT_EXCEEDED", "INVALID_INPUT");
         assertCodes(result.at("/diagnostics"), "RATE_SOURCE_NOT_LOADED");
         assertText(result, "/production/status", "NO_PLAN");
@@ -329,7 +432,7 @@ class CalculatorV2ControllerTest {
                 -1, "application/json", null);
         var command = new CalculationRequestMapper().map(request);
         var application = assertInstanceOf(CalculateOrderResult.Calculated.class, service.calculate(command, Optional.empty()));
-        var dto = new CalculationResponseMapper().map(application.result());
+        var dto = new CalculationResponseMapper().map(application);
         assertEquals(CalculationResponseDto.PriceStatus.AVAILABLE, dto.production().price().status());
         assertEquals(CalculationResponseDto.MassStatus.CONFIRMED, dto.mass().paper().status());
         assertEquals(0, new BigDecimal(dto.mass().paper().grams()).compareTo(new BigDecimal("81")));
@@ -341,10 +444,10 @@ class CalculatorV2ControllerTest {
 
     @Test
     void serializesTheExactCapacityOfAnExtremeCoreGridThroughActualHttp() throws Exception {
-        var body = CARDS.replace(FILM, NO_FILM).replace("4+0", "0+0").replace("\"324\"", "\"107.500001\"")
-                .replace("\"487\"", "\"107.500001\"").replace("\"50\"", "\"0.000001\"")
-                .replace("\"90\"", "\"0.000001\"").replace("\"quantity\":60", "\"quantity\":1")
-                .replace("\"2.5\"", "\"0\"").replace("\"CUTTING\":1", "");
+        var body = addField(manualSheet(CARDS.replace(FILM, NO_FILM).replace("4+0", "0+0")
+                .replace("\"50\"", "\"0.000001\"").replace("\"90\"", "\"0.000001\"")
+                .replace("\"quantity\":60", "\"quantity\":1").replace("\"CUTTING\":1", ""),
+                "107.500001", "107.500001"), "\"intervalMm\":\"0\"");
         var result = quote(body);
         assertText(result, "/production/layout/capacity", "10000000200000001");
         assertEquals(100_000_001, result.at("/production/layout/rows").intValue());
@@ -453,15 +556,15 @@ class CalculatorV2ControllerTest {
         problem(postJson(CARDS + "{}"), 400, "INVALID_JSON");
         problem(postJson(addField(CARDS, "\"principal\":{\"roles\":[\"ADMIN\"]}")), 400, "INVALID_REQUEST");
         problem(postJson(addField(CARDS, "\"tariffSnapshot\":{}")), 400, "INVALID_REQUEST");
-        problem(postJson(CARDS.replace("\"2.5\"", "\"1e65\"")), 400, "JSON_LIMIT_EXCEEDED");
+        problem(postJson(addField(CARDS, "\"intervalMm\":\"1e65\"")), 400, "JSON_LIMIT_EXCEEDED");
         verifyNoInteractions(service);
     }
 
     private static CalculatorTechnologySnapshot withPhysicalRolls(List<ProductionPlanner.AvailableRoll> rolls) {
-        return new CalculatorTechnologySnapshot(approved.compatibilityProfile(), approved.defaultSheet(),
+        return new CalculatorTechnologySnapshot(approved.compatibilityProfile(), approved.defaultSheet(), approved.longSheet(),
                 approved.standardCutIntervalMm(), approved.businessCardCutIntervalMm(), approved.nominalBleedMm(),
                 approved.feedPolicy(), Optional.of(rolls), approved.specialWidths(), approved.longSheetProfile(),
-                approved.specialFilmTariffNames());
+                approved.specialFilmTariffNames(), approved.specialFilmDisplayNames());
     }
 
     private void assertSingleRead() {
@@ -489,6 +592,21 @@ class CalculatorV2ControllerTest {
 
     private static MockHttpServletRequestBuilder postJson(String body) {
         return post(PATH).contentType("application/json; charset=UTF-8").content(body.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String unlaminated(String width, String height) {
+        return CARDS.replace(FILM, NO_FILM).replace(
+                "\"productMm\":{\"width\":\"50\",\"height\":\"90\"}",
+                "\"productMm\":{\"width\":\"%s\",\"height\":\"%s\"}".formatted(width, height));
+    }
+
+    private static String pro(String body) {
+        return body.replace("\"mode\":\"STANDARD\"", "\"mode\":\"PRO\"");
+    }
+
+    private static String manualSheet(String body, String width, String height) {
+        return addField(pro(body),
+                "\"sheetMm\":{\"width\":\"" + width + "\",\"height\":\"" + height + "\"}");
     }
 
     private static String addField(String json, String field) {

@@ -29,7 +29,8 @@ class CalculationResponseContractTest {
     @Test
     void exposesBothBranchesCompactGeometryAndPublicDiagnosticsOnly() throws Exception {
         var order = new Order(OrderStatus.CALCULATED, new Dimensions("50", "90"), new Dimensions("324", "487"),
-                60, CalculationRequestDto.Chroma.COLOR_ONE_SIDE, Currency.RUB, LengthUnit.MM, MassUnit.G);
+                60, CalculationRequestDto.Chroma.COLOR_ONE_SIDE, "2.5", ParameterSource.AUTOMATIC,
+                ParameterSource.AUTOMATIC, Currency.RUB, LengthUnit.MM, MassUnit.G);
         var layout = new Layout(CoordinateSystem.PHYSICAL_SHEET, "24.5", "8.5", "92.5", "52.5",
                 3, 9, "27", 3, CalculationRequestDto.Orientation.ROTATED_90, CalculationRequestDto.Orientation.AS_GIVEN);
         var lamination = new Lamination(CalculationRequestDto.Orientation.AS_GIVEN, "305",
@@ -93,7 +94,8 @@ class CalculationResponseContractTest {
         var invalid = new Measurement(MassStatus.INVALID_INPUT, null, List.of("INVALID_LAMINATE_DENSITY"));
         var response = new CalculationResponseDto(
                 new Order(OrderStatus.CALCULATED, new Dimensions("50", "90"), new Dimensions("324", "487"), 1,
-                        CalculationRequestDto.Chroma.COLOR_ONE_SIDE, Currency.RUB, LengthUnit.MM, MassUnit.G),
+                        CalculationRequestDto.Chroma.COLOR_ONE_SIDE, "2.5", ParameterSource.AUTOMATIC,
+                ParameterSource.AUTOMATIC, Currency.RUB, LengthUnit.MM, MassUnit.G),
                 new Branch(PRODUCTION, PlanStatus.NO_PLAN, null, null, noPrice, List.of()), commercial,
                 new PriceSelection(COMMERCIAL, false, false, null),
                 new Mass(unavailable, invalid, invalid, List.of()), List.of());
@@ -117,9 +119,11 @@ class CalculationResponseContractTest {
     void distinguishesNoPrintingFromAPrintedOrderWithZeroOrMissingRates() throws Exception {
         var dimensions = new Dimensions("50", "90");
         var unprinted = new Order(OrderStatus.CALCULATED, dimensions, dimensions, 1,
-                CalculationRequestDto.Chroma.NO_PRINTING, Currency.RUB, LengthUnit.MM, MassUnit.G);
+                CalculationRequestDto.Chroma.NO_PRINTING, "2.5", ParameterSource.AUTOMATIC,
+                ParameterSource.AUTOMATIC, Currency.RUB, LengthUnit.MM, MassUnit.G);
         var printed = new Order(OrderStatus.CALCULATED, dimensions, dimensions, 1,
-                CalculationRequestDto.Chroma.COLOR_ONE_SIDE, Currency.RUB, LengthUnit.MM, MassUnit.G);
+                CalculationRequestDto.Chroma.COLOR_ONE_SIDE, "2.5", ParameterSource.AUTOMATIC,
+                ParameterSource.AUTOMATIC, Currency.RUB, LengthUnit.MM, MassUnit.G);
         var unprintedDetails = new PriceDetails(Map.of(), null, "1", "10", "0", "0", Map.of(), "10", "10", "10");
         var freePrintDetails = new PriceDetails(Map.of(PrintSide.COLOR, 1), null, "1", "10", "0", "0",
                 Map.of(), "10", "10", "10");

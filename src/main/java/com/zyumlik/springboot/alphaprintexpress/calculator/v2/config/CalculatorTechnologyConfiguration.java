@@ -94,6 +94,7 @@ public class CalculatorTechnologyConfiguration {
 
         return new CalculatorTechnologySnapshot(CompatibilityProfile.CALCULATOR_1_0,
                 new LayoutInput.SheetSize(properties.defaultSheetWidthMm(), properties.defaultSheetHeightMm()),
+                new LayoutInput.SheetSize(properties.longSheetWidthMm(), properties.longSheetHeightMm()),
                 properties.standardCutIntervalMm(), properties.businessCardCutIntervalMm(), properties.nominalBleedMm(),
                 properties.feedPolicy(), selectedCatalog, specialWidths, PricingEngine.LongSheetProfile.DEFAULT, tariffNames, displayNames);
     }

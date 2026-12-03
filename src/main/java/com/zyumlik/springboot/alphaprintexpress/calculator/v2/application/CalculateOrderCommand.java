@@ -14,10 +14,10 @@ import java.util.Optional;
 
 /** Customer selections only. Values are validated by the application before reading a price list. */
 public record CalculateOrderCommand(
-        Dimensions sheet,
+        Optional<Dimensions> sheet,
         Dimensions product,
         BigDecimal quantity,
-        BigDecimal intervalMm,
+        Optional<BigDecimal> intervalMm,
         PaperSelection paper,
         Pricing.Chroma chroma,
         Lamination lamination,

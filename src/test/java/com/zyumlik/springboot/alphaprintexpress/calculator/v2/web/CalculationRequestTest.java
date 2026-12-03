@@ -42,7 +42,7 @@ class CalculationRequestTest {
               "lamination":{"kind":"ORDINARY","surface":"MATTE","thicknessMicrons":125},
               "operations":{"CUTTING":1},
               "priceList":"STANDARD",
-              "mode":"STANDARD",
+              "mode":"PRO",
               "priceBasis":"PRODUCTION"
             }
             """;
@@ -52,10 +52,10 @@ class CalculationRequestTest {
     @Test
     void controlOrderMapsExactlyToTheApplicationCommand() throws IOException {
         var command = calculate(CARDS);
-        assertEquals(new CalculateOrderCommand.Dimensions(d("324"), d("487")), command.sheet());
+        assertEquals(Optional.of(new CalculateOrderCommand.Dimensions(d("324"), d("487"))), command.sheet());
         assertEquals(new CalculateOrderCommand.Dimensions(d("50"), d("90")), command.product());
         assertEquals(d("60"), command.quantity());
-        assertEquals(d("2.5"), command.intervalMm());
+        assertEquals(Optional.of(d("2.5")), command.intervalMm());
         assertEquals(new CalculateOrderCommand.PaperSelection("paper_prices:8", Optional.of("Мелованная"),
                 Optional.of(d("300"))), command.paper());
         assertEquals(Pricing.Chroma.COLOR_ONE_SIDE, command.chroma());
@@ -63,7 +63,7 @@ class CalculationRequestTest {
                 command.lamination());
         assertEquals(Map.of(Pricing.Operation.CUTTING, d("1")), command.operationsPerProduct());
         assertEquals(TariffContext.Type.STANDARD, command.priceList());
-        assertEquals(PricingEngine.Mode.STANDARD, command.mode());
+        assertEquals(PricingEngine.Mode.PRO, command.mode());
         assertEquals(Pricing.PriceBasis.PRODUCTION, command.priceBasis());
         assertTrue(command.rollWidthMm().isEmpty());
         assertTrue(command.productOrientation().isEmpty());
@@ -95,7 +95,7 @@ class CalculationRequestTest {
     @ParameterizedTest
     @CsvSource({"STANDARD,STANDARD", "STANDARD,AGENCY", "PRO,STANDARD", "PRO,AGENCY"})
     void modeAndPriceListAreIndependent(String mode, String list) throws IOException {
-        var command = calculate(CARDS.replace("\"mode\":\"STANDARD\"", "\"mode\":\"" + mode + "\"")
+        var command = calculate(CARDS.replace("\"mode\":\"PRO\"", "\"mode\":\"" + mode + "\"")
                 .replace("\"priceList\":\"STANDARD\"", "\"priceList\":\"" + list + "\""));
         assertEquals(PricingEngine.Mode.valueOf(mode), command.mode());
         assertEquals(TariffContext.Type.valueOf(list), command.priceList());
@@ -111,8 +111,7 @@ class CalculationRequestTest {
 
     @Test
     void mapsGlossyProAndPreservesExplicitMultiplierOfOneAndZeroOperation() throws IOException {
-        var input = CARDS.replace("\"mode\":\"STANDARD\"", "\"mode\":\"PRO\"")
-                .replace("\"priceBasis\":\"PRODUCTION\"", "\"priceBasis\":\"COMMERCIAL\"")
+        var input = CARDS.replace("\"priceBasis\":\"PRODUCTION\"", "\"priceBasis\":\"COMMERCIAL\"")
                 .replace("\"MATTE\"", "\"GLOSSY\"")
                 .replace("\"CUTTING\":1", "\"CUTTING\":0,\"ROUND_CORNERS\":1,\"BADGE_HOLE\":1,"
                         + "\"CREASING\":2,\"FOLDING\":3,\"PERFORATION\":4,\"DRILLING\":2147483647");
@@ -135,19 +134,19 @@ class CalculationRequestTest {
     void validatesAuthorizationAndBusinessValuesIndependentlyInTheApplication() throws IOException {
         var service = new CalculatorOrderService(() -> fail("Нельзя читать настройки"),
                 query -> fail("Нельзя читать тарифы"), (principal, action) -> true);
-        var override = calculate(addField(CARDS, "\"overrides\":{\"longSheetMultiplier\":\"1\"}"));
+        var override = calculate(addField(CARDS.replace("\"mode\":\"PRO\"", "\"mode\":\"STANDARD\""), "\"overrides\":{\"longSheetMultiplier\":\"1\"}"));
         var denied = assertInstanceOf(CalculateOrderResult.Rejected.class, service.calculate(override, Optional.empty()));
         assertEquals(ACCESS_DENIED, ApiProblemDto.Code.forRejection(denied.reason()));
         var zero = calculate(CARDS.replace("\"quantity\":60", "\"quantity\":0"));
         var invalid = assertInstanceOf(CalculateOrderResult.Rejected.class, service.calculate(zero, Optional.empty()));
         assertEquals(INVALID_COMMAND, ApiProblemDto.Code.forRejection(invalid.reason()));
-        assertEquals(BigDecimal.ZERO, calculate(interval("0")).intervalMm());
+        assertEquals(BigDecimal.ZERO, calculate(interval("0")).intervalMm().orElseThrow());
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"2.500", "25e-1", "250E-2", "0.025E+2"})
     void keepsExactDecimalValueAndScale(String lexeme) throws IOException {
-        var value = calculate(interval(lexeme)).intervalMm();
+        var value = calculate(interval(lexeme)).intervalMm().orElseThrow();
         assertEquals(d(lexeme), value);
         assertEquals(0, d("2.5").compareTo(value));
     }
@@ -155,13 +154,13 @@ class CalculationRequestTest {
     @ParameterizedTest
     @ValueSource(strings = {"1E-64", "1E+64", "0e-64", "0e+64", "0.000", "-0.00"})
     void acceptsBoundedExponentAndZeroSpellings(String lexeme) throws IOException {
-        assertEquals(d(lexeme), calculate(interval(lexeme)).intervalMm());
+        assertEquals(d(lexeme), calculate(interval(lexeme)).intervalMm().orElseThrow());
     }
 
     @Test
     void accepts64SignificantDigitsAndChecksTrailingZerosAsPrecision() throws IOException {
         String exact = "1" + "0".repeat(63);
-        assertEquals(64, calculate(interval(exact)).intervalMm().precision());
+        assertEquals(64, calculate(interval(exact)).intervalMm().orElseThrow().precision());
         assertProblem(interval(exact + "0"), JSON_LIMIT_EXCEEDED);
         assertProblem(interval("1." + "0".repeat(64)), JSON_LIMIT_EXCEEDED);
     }
@@ -170,7 +169,7 @@ class CalculationRequestTest {
     void limitsExactDecimalLexemeBeforeBigDecimalConstruction() throws IOException {
         String allowed = "0." + "0".repeat(91) + "1".repeat(63) + "e100";
         assertEquals(160, allowed.length());
-        assertEquals(d(allowed), calculate(interval(allowed)).intervalMm());
+        assertEquals(d(allowed), calculate(interval(allowed)).intervalMm().orElseThrow());
         var problem = assertProblem(interval(allowed.replace("e100", "1e100")), JSON_LIMIT_EXCEEDED);
         assertEquals("160", problem.diagnostics().get(0).parameters().get(DiagnosticDto.Parameter.LIMIT));
         assertProblem(interval("1e" + "9".repeat(120)), JSON_LIMIT_EXCEEDED);
@@ -190,7 +189,7 @@ class CalculationRequestTest {
             var reference = d(lexeme);
             if (reference.precision() <= 64 && Math.abs(reference.scale()) <= 64
                     && Math.abs(reference.precision() - 1 - reference.scale()) <= 64) {
-                assertEquals(reference, calculate(interval(lexeme)).intervalMm(), lexeme);
+                assertEquals(reference, calculate(interval(lexeme)).intervalMm().orElseThrow(), lexeme);
             } else {
                 assertProblem(interval(lexeme), JSON_LIMIT_EXCEEDED);
             }
@@ -244,13 +243,23 @@ class CalculationRequestTest {
     }
 
     @Test
+    void omittedSheetAndIntervalAreAutomaticAndExplicitNullIsRejected() throws IOException {
+        var noSheet = CARDS.replace("\"sheetMm\":{\"width\":\"324\",\"height\":\"487\"},", "");
+        var command = calculate(noSheet.replace("\"intervalMm\":\"2.5\",", ""));
+        assertTrue(command.sheet().isEmpty());
+        assertTrue(command.intervalMm().isEmpty());
+        assertProblem(addField(noSheet, "\"sheetMm\":null"), INVALID_REQUEST);
+        assertProblem(CARDS.replace("\"intervalMm\":\"2.5\"", "\"intervalMm\":null"), INVALID_REQUEST);
+    }
+
+    @Test
     void rejectsUnknownEnumsAndNumericalOrdinals() {
         for (String invalid : List.of("0+4", "0+1", "1+4")) {
             assertProblem(CARDS.replace("4+0", invalid), INVALID_REQUEST);
         }
         assertProblem(CARDS.replace("\"4+0\"", "0"), INVALID_REQUEST);
-        assertProblem(CARDS.replace("\"mode\":\"STANDARD\"", "\"mode\":\"standard\""), INVALID_REQUEST);
-        assertProblem(CARDS.replace("\"mode\":\"STANDARD\"", "\"mode\":0"), INVALID_REQUEST);
+        assertProblem(CARDS.replace("\"mode\":\"PRO\"", "\"mode\":\"standard\""), INVALID_REQUEST);
+        assertProblem(CARDS.replace("\"mode\":\"PRO\"", "\"mode\":0"), INVALID_REQUEST);
         assertProblem(CARDS.replace("\"priceBasis\":\"PRODUCTION\"", "\"priceBasis\":\"AGENCY\""), INVALID_REQUEST);
         assertProblem(addField(CARDS, "\"overrides\":{\"productOrientation\":1}"), INVALID_REQUEST);
     }

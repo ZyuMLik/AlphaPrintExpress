@@ -34,7 +34,7 @@ public class CalculatorV2Controller {
         var command = requests.map(reader.read(request.getInputStream(), length, type, encoding));
         var result = service.calculate(command, Optional.ofNullable(request.getUserPrincipal()));
         if (result instanceof CalculateOrderResult.Calculated calculated) {
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(responses.map(calculated.result()));
+            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(responses.map(calculated));
         }
 
         return CalculatorV2ErrorHandler.response(DiagnosticMapper.rejection((CalculateOrderResult.Rejected) result));

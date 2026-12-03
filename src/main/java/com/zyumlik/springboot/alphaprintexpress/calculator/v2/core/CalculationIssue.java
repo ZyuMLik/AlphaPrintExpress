@@ -21,6 +21,7 @@ public record CalculationIssue(Code code, Optional<String> field, Map<String, St
         RATE_READ_FAILED,
         INVALID_RATE,
         DOES_NOT_FIT,
+        NO_AUTOMATIC_SHEET_FITS,
         FEED_ORIENTATION_UNSUPPORTED,
         LAYOUT_LIMIT_EXCEEDED,
         COMPATIBILITY_LAYOUT,

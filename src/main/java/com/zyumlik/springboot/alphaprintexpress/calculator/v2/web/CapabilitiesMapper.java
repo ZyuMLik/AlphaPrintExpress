@@ -44,9 +44,11 @@ final class CapabilitiesMapper {
         var chroma = Arrays.stream(Chroma.values())
                 .map(code -> new ChromaOption(code, code == Chroma.NO_PRINTING ? "Без печати" : code.wireValue())).toList();
         var sheet = snapshot.defaultSheet();
+        var longSheetSize = snapshot.longSheet();
         var orientations = snapshot.productOrientations(Optional.empty());
         var defaults = new Defaults(new CalculationResponseDto.Dimensions(decimal(sheet.widthMm()), decimal(sheet.heightMm())),
-                decimal(snapshot.standardCutIntervalMm()), decimal(snapshot.businessCardCutIntervalMm()),
+                new CalculationResponseDto.Dimensions(decimal(longSheetSize.widthMm()), decimal(longSheetSize.heightMm())),
+                SheetSelectionPolicy.PRIMARY_THEN_LONG_IF_DOES_NOT_FIT, decimal(snapshot.standardCutIntervalMm()), decimal(snapshot.businessCardCutIntervalMm()),
                 decimal(snapshot.nominalBleedMm()), FeedPolicy.valueOf(snapshot.feedPolicy().name()),
                 Arrays.stream(LayoutInput.Orientation.values()).filter(orientations::contains)
                         .map(value -> Orientation.valueOf(value.name())).toList(), OverrideDefault.AUTOMATIC, null);
@@ -120,6 +122,8 @@ final class CapabilitiesMapper {
             case ROLL_WIDTH -> OverrideField.rollWidthMm;
             case PRODUCT_ORIENTATION -> OverrideField.productOrientation;
             case LONG_SHEET_MULTIPLIER -> OverrideField.longSheetMultiplier;
+            case SHEET_SIZE -> OverrideField.sheetMm;
+            case CUT_INTERVAL -> OverrideField.intervalMm;
         };
     }
 

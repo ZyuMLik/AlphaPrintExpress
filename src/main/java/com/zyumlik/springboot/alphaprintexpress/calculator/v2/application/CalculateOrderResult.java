@@ -7,9 +7,11 @@ import java.util.List;
 import java.util.Objects;
 
 public sealed interface CalculateOrderResult permits CalculateOrderResult.Calculated, CalculateOrderResult.Rejected {
-    record Calculated(OrderCalculator.Result result) implements CalculateOrderResult {
+    record Calculated(OrderCalculator.Result result, ParameterSource sheetSource, ParameterSource intervalSource) implements CalculateOrderResult {
         public Calculated {
             Objects.requireNonNull(result, "result");
+            Objects.requireNonNull(sheetSource, "sheetSource");
+            Objects.requireNonNull(intervalSource, "intervalSource");
         }
     }
 
@@ -22,6 +24,8 @@ public sealed interface CalculateOrderResult permits CalculateOrderResult.Calcul
             }
         }
     }
+
+    enum ParameterSource { AUTOMATIC, MANUAL }
 
     enum Reason { INVALID_INPUT, ACCESS_DENIED, TECHNOLOGY_UNAVAILABLE, ACTIVE_TRANSACTION }
 }

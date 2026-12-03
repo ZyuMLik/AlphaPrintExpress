@@ -97,7 +97,7 @@ final class DiagnosticMapper {
             case "lamination.tariffName" -> "lamination";
             case "lamination.rollCatalog", "lamination.rollPriority", "lamination.widthPolicy", "lamination.roll" -> "lamination";
             case "lamination.feedOrientation", "feedOrientation" -> "lamination.feedOrientation";
-            case "command", "quantity", "intervalMm", "paper", "paper.expectedName", "paper.expectedDensityGsm",
+            case "command", "sheet", "product", "quantity", "intervalMm", "paper", "paper.expectedName", "paper.expectedDensityGsm",
                  "chroma", "chroma.COLOR", "chroma.MONOCHROME", "lamination", "lamination.thicknessMicrons",
                  "lamination.surface", "lamination.materialKey", "operations", "operations.CUTTING",
                  "operations.ROUND_CORNERS", "operations.BADGE_HOLE", "operations.CREASING", "operations.FOLDING",
@@ -150,6 +150,7 @@ final class DiagnosticMapper {
             case RATE_READ_FAILED -> "Не удалось получить согласованные тарифные данные.";
             case INVALID_RATE -> "Обязательная ставка содержит недопустимое значение.";
             case DOES_NOT_FIT -> "Изделие не помещается на листе при заданных условиях.";
+            case NO_AUTOMATIC_SHEET_FITS -> "Изделие не помещается ни на основном, ни на длинном листе. Проверьте чистовые размеры и ориентацию.";
             case FEED_ORIENTATION_UNSUPPORTED -> "Для этого варианта нет разрешённого направления подачи.";
             case LAYOUT_LIMIT_EXCEEDED -> "Размер сетки превышает технический предел расчёта.";
             case COMPATIBILITY_LAYOUT -> "Раскладка рассчитана по профилю совместимости.";

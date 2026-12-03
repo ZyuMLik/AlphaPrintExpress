@@ -3,6 +3,9 @@ package com.zyumlik.springboot.alphaprintexpress.calculator.v2.application;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.CalculationIssue;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.LaminateSpecification;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.LayoutInput;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.Cutting;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.LayoutEngine;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.PricingEngine;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.OrderCalculator;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.Pricing;
 import org.springframework.stereotype.Service;
@@ -21,7 +24,9 @@ import java.util.OptionalInt;
 import java.util.Set;
 
 import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.CalculateOrderResult.Reason.*;
+import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.CalculationIssue.Code.DOES_NOT_FIT;
 import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.CalculationIssue.Code.INVALID_VALUE;
+import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.CalculationIssue.Code.NO_AUTOMATIC_SHEET_FITS;
 import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.CalculationIssue.Code.MISSING_SETTING;
 
 @Service
@@ -51,10 +56,14 @@ public class CalculatorOrderService {
         }
 
         List<CalculationIssue> issues = new ArrayList<>();
-        validateDimensions(command.sheet(), "sheet", issues);
+        if (command.sheet() == null) {
+            invalid(issues, "sheet");
+        } else {
+            command.sheet().ifPresent(value -> validateDimensions(value, "sheet", issues));
+        }
         validateDimensions(command.product(), "product", issues);
         int quantity = integer(command.quantity(), "quantity", 1, issues);
-        decimal(command.intervalMm(), "intervalMm", BigDecimal.ZERO, false, issues);
+        optionalDecimal(command.intervalMm(), "intervalMm", BigDecimal.ZERO, false, issues);
         var validatedPaper = paperPosition(command.paper(), issues);
         var operations = operations(command.operationsPerProduct(), issues);
         int thickness = validateLamination(command.lamination(), issues);
@@ -69,7 +78,9 @@ public class CalculatorOrderService {
             return new CalculateOrderResult.Rejected(INVALID_INPUT, issues);
         }
 
-        if (!accessPolicy.permitsCalculation(principal, command.mode(), command.priceList(), overrides(command))) {
+        var requestedOverrides = overrides(command);
+        if ((command.mode() == PricingEngine.Mode.STANDARD && !requestedOverrides.isEmpty())
+                || !accessPolicy.permitsCalculation(principal, command.mode(), command.priceList(), requestedOverrides)) {
             return rejected(ACCESS_DENIED, INVALID_VALUE, "access");
         }
         if (command.lamination() instanceof CalculateOrderCommand.NoLamination && command.rollWidthMm().isPresent()) {
@@ -112,13 +123,35 @@ public class CalculatorOrderService {
         }
 
         var paper = validatedPaper.orElseThrow();
-        var sheet = new LayoutInput.SheetSize(command.sheet().widthMm(), command.sheet().heightMm());
+        var sheet = command.sheet().map(value -> new LayoutInput.SheetSize(value.widthMm(), value.heightMm()))
+                .orElse(technologySnapshot.defaultSheet());
         var product = new LayoutInput.ProductSize(command.product().widthMm(), command.product().heightMm());
+        var interval = command.intervalMm().orElseGet(() -> technologySnapshot.intervalFor(product));
         // The compatibility profile owns the empirical deduction. Lamination feed is resolved separately.
-        var layout = new LayoutInput(sheet, product, new LayoutInput.Settings(
+        var layoutSettings = new LayoutInput.Settings(
                 NO_SEPARATE_RESERVE, equalEdges(technologySnapshot.nominalBleedMm()), NO_SEPARATE_RESERVE,
-                command.intervalMm(), Set.of(LayoutInput.Orientation.AS_GIVEN),
-                technologySnapshot.productOrientations(command.productOrientation())));
+                interval, Set.of(LayoutInput.Orientation.AS_GIVEN),
+                technologySnapshot.productOrientations(command.productOrientation()));
+        var layout = new LayoutInput(sheet, product, layoutSettings);
+        if (command.sheet().isEmpty()) {
+            var cutting = new LayoutEngine(technologySnapshot.compatibilityProfile());
+            var preview = cutting.calculate(new Cutting.Request(layout, OptionalInt.empty()));
+            if (doesNotFit(preview)) {
+                sheet = technologySnapshot.longSheet();
+                layout = new LayoutInput(sheet, product, layoutSettings);
+                preview = cutting.calculate(new Cutting.Request(layout, OptionalInt.empty()));
+            }
+            if (preview instanceof Cutting.InvalidInput invalid) {
+                return new CalculateOrderResult.Rejected(INVALID_INPUT, invalid.issues());
+            }
+            if (preview instanceof Cutting.DataUnavailable missing) {
+                return new CalculateOrderResult.Rejected(TECHNOLOGY_UNAVAILABLE, missing.issues());
+            }
+            if (preview instanceof Cutting.Infeasible failed) {
+                return doesNotFit(failed) ? rejected(INVALID_INPUT, NO_AUTOMATIC_SHEET_FITS, "product")
+                        : new CalculateOrderResult.Rejected(INVALID_INPUT, failed.issues());
+            }
+        }
         var technology = technologySnapshot.technologyFor(sheet);
         var settings = technologySnapshot.pricingSettings(command.mode(), command.longSheetMultiplier());
         var prepared = TariffLookup.Query.forPricing(command.priceList(), paper, command.chroma(),
@@ -156,7 +189,18 @@ public class CalculatorOrderService {
                 resolvedPaper.map(Pricing.Paper::nominalDensity), command.chroma(), lamination,
                 operations, tariffSnapshot, Optional.empty(), command.priceBasis());
         return new CalculateOrderResult.Calculated(OrderCalculator.forContext(
-                technology, technologySnapshot.compatibilityProfile(), settings).calculate(request));
+                technology, technologySnapshot.compatibilityProfile(), settings).calculate(request),
+                source(command.sheet()), source(command.intervalMm()));
+    }
+
+    private static boolean doesNotFit(Cutting.Result result) {
+        return result instanceof Cutting.Infeasible failed
+                && failed.issues().stream().allMatch(issue -> issue.code() == DOES_NOT_FIT);
+    }
+
+    private static CalculateOrderResult.ParameterSource source(Optional<?> override) {
+        return override.isPresent() ? CalculateOrderResult.ParameterSource.MANUAL
+                : CalculateOrderResult.ParameterSource.AUTOMATIC;
     }
 
     private static Set<CalculatorAccessPolicy.ManualOverride> overrides(CalculateOrderCommand command) {
@@ -168,6 +212,8 @@ public class CalculatorOrderService {
         if (command.longSheetMultiplier().isPresent()) {
             overrides.add(CalculatorAccessPolicy.ManualOverride.LONG_SHEET_MULTIPLIER);
         }
+        if (command.sheet().isPresent()) overrides.add(CalculatorAccessPolicy.ManualOverride.SHEET_SIZE);
+        if (command.intervalMm().isPresent()) overrides.add(CalculatorAccessPolicy.ManualOverride.CUT_INTERVAL);
         return overrides;
     }
 
