@@ -61,15 +61,13 @@ public final class CalculationRequestMapper {
     private static Map<Pricing.Operation, BigDecimal> operations(Map<CalculationRequestDto.Operation, Integer> operations) {
         var counts = new EnumMap<Pricing.Operation, BigDecimal>(Pricing.Operation.class);
         operations.forEach((operation, count) -> {
-            boolean fixed = switch (operation) {
-                case CUTTING, ROUND_CORNERS, BADGE_HOLE -> true;
-                case CREASING, FOLDING, PERFORATION, DRILLING -> false;
-            };
+            var coreOperation = Pricing.Operation.valueOf(operation.name());
+            boolean fixed = coreOperation.fixedPerProduct();
             if (count < 0 || (fixed && count > 1)) {
                 throw CalculationRequestException.invalid("operations." + operation.name(),
                         fixed ? "Количество операции должно быть 0 или 1." : "Количество операции должно быть неотрицательным.");
             }
-            counts.put(Pricing.Operation.valueOf(operation.name()), BigDecimal.valueOf(count));
+            counts.put(coreOperation, BigDecimal.valueOf(count));
         });
         return counts;
     }

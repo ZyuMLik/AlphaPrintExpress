@@ -171,7 +171,7 @@ public final class PricingEngine {
         }
         for (var operation : Pricing.Operation.values()) {
             var count = order.operationsPerProduct().getOrDefault(operation, 0);
-            if (count < 0 || (isFixed(operation) && count > 1)) {
+            if (count < 0 || (operation.fixedPerProduct() && count > 1)) {
                 issues.add(issue(INVALID_VALUE, "operations." + operation.name(), Map.of("count", Integer.toString(count))));
             }
         }
@@ -298,13 +298,6 @@ public final class PricingEngine {
             tier = threshold;
         }
         return tier;
-    }
-
-    private static boolean isFixed(Pricing.Operation operation) {
-        return switch (operation) {
-            case CUTTING, ROUND_CORNERS, BADGE_HOLE -> true;
-            case CREASING, FOLDING, PERFORATION, DRILLING -> false;
-        };
     }
 
     private static CalculationIssue issue(CalculationIssue.Code code, String field, Map<String, String> parameters) {

@@ -26,7 +26,8 @@ public record CalculatorTechnologySnapshot(
         Optional<List<ProductionPlanner.AvailableRoll>> rollCatalog,
         Map<OrderCalculator.Film, OrderCalculator.RollWidths> specialWidths,
         PricingEngine.LongSheetProfile longSheetProfile,
-        Map<OrderCalculator.Film, String> specialFilmTariffNames) {
+        Map<OrderCalculator.Film, String> specialFilmTariffNames,
+        Map<OrderCalculator.Film, String> specialFilmDisplayNames) {
 
     public CalculatorTechnologySnapshot {
         Objects.requireNonNull(compatibilityProfile, "compatibilityProfile");
@@ -39,11 +40,27 @@ public record CalculatorTechnologySnapshot(
         rollCatalog = rollCatalog.map(List::copyOf);
         specialWidths = Map.copyOf(specialWidths);
         specialFilmTariffNames = Map.copyOf(specialFilmTariffNames);
+        specialFilmDisplayNames = Map.copyOf(specialFilmDisplayNames);
+        if (!specialWidths.keySet().containsAll(specialFilmDisplayNames.keySet())
+                || specialFilmDisplayNames.values().stream().anyMatch(String::isBlank)) {
+            throw new IllegalArgumentException("Display names must refer to configured special films");
+        }
         if (specialWidths.keySet().stream().anyMatch(film -> film.specialMaterialKey().isEmpty())
                 || !specialWidths.keySet().containsAll(specialFilmTariffNames.keySet())
                 || specialFilmTariffNames.values().stream().anyMatch(String::isBlank)) {
             throw new IllegalArgumentException("Special tariff mappings must name configured special films");
         }
+    }
+
+    public CalculatorTechnologySnapshot(CompatibilityProfile compatibilityProfile, LayoutInput.SheetSize defaultSheet,
+                                         BigDecimal standardCutIntervalMm, BigDecimal businessCardCutIntervalMm,
+                                         BigDecimal nominalBleedMm, FeedPolicy feedPolicy,
+                                         Optional<List<ProductionPlanner.AvailableRoll>> rollCatalog,
+                                         Map<OrderCalculator.Film, OrderCalculator.RollWidths> specialWidths,
+                                         PricingEngine.LongSheetProfile longSheetProfile,
+                                         Map<OrderCalculator.Film, String> specialFilmTariffNames) {
+        this(compatibilityProfile, defaultSheet, standardCutIntervalMm, businessCardCutIntervalMm, nominalBleedMm,
+                feedPolicy, rollCatalog, specialWidths, longSheetProfile, specialFilmTariffNames, Map.of());
     }
 
     /** Resolve once per physical sheet, then share this Technology instance between both variants. */

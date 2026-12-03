@@ -28,6 +28,11 @@ public interface CalculatorAccessPolicy {
         }
     }
 
+    /** Preliminary permission for an action in one mode. Order validation still applies. */
+    default boolean permitsOverride(Optional<Principal> principal, PricingEngine.Mode mode, ManualOverride override) {
+        return mode == PricingEngine.Mode.PRO && permits(principal, override.action);
+    }
+
     /** Combines permission checks with the independent constraints of the requested calculation mode. */
     default boolean permitsCalculation(Optional<Principal> principal, PricingEngine.Mode mode, TariffContext.Type priceList,
                                        Set<ManualOverride> overrides) {
@@ -40,6 +45,6 @@ public interface CalculatorAccessPolicy {
         }
         return (mode != PricingEngine.Mode.PRO || permits(principal, Action.PRO_MODE))
                 && (priceList != TariffContext.Type.AGENCY || permits(principal, Action.AGENCY_PRICE_LIST))
-                && requested.stream().allMatch(override -> permits(principal, override.action));
+                && requested.stream().allMatch(override -> permitsOverride(principal, mode, override));
     }
 }

@@ -210,8 +210,7 @@ public class CalculatorOrderService {
             var field = "operations." + operation.name();
             var value = entry.getValue() instanceof BigDecimal decimal ? decimal : null;
             int count = integer(value, field, 0, issues);
-            if (count > 1 && (operation == Pricing.Operation.CUTTING || operation == Pricing.Operation.ROUND_CORNERS
-                    || operation == Pricing.Operation.BADGE_HOLE)) {
+            if (count > 1 && operation.fixedPerProduct()) {
                 invalid(issues, field);
             }
             if (count > 0) counts.put(operation, count);

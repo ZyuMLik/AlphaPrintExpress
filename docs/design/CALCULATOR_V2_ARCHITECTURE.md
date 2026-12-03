@@ -234,7 +234,7 @@ Core подтверждает соответствие раскладки пер
 
 ## 11. Границы интерфейсов, безопасность и возврат
 
-Будущий интерфейс однократно загружает небольшой каталог бумажных тарифных позиций и ищет по нему в браузере. При необходимости каталог можно обновить. Позиции с одинаковыми характеристиками различаются явно по возвращённым данным и ключу. Выбор первой позиции по порядку исключён. Фильтрация работает по словам, псевдонимам и точной плотности без учёта регистра и с нормализацией е/ё. Клавиатурный выбор и Escape сохраняют согласованное поведение формы. Сервер принимает идентификатор позиции, а плотности и толщины выводятся динамически из справочника. Постпечатка использует галочки для фиксированных операций и счётчики для повторяемых. Локальный сброс относится к блоку постпечатки. Общий сброс очищает результат и переопределения. Детальные требования зафиксированы в [требованиях к интерфейсу](CALCULATOR_V2_REQUIREMENTS.md#утверждённые-требования-к-будущему-интерфейсу).
+Будущий интерфейс однократно загружает небольшой каталог бумажных тарифных позиций и ищет по нему в браузере. При необходимости каталог можно обновить. Позиции с одинаковыми характеристиками различаются явно по возвращённым данным и ключу. Выбор первой позиции по порядку исключён. Фильтрация работает по нескольким токенам исходного названия и точной плотности. Браузер нормализует регистр, е/ё, пробелы и дефисы только для поиска. Новые поисковые псевдонимы требуют согласования. Клавиатурный выбор и Escape сохраняют согласованное поведение формы. Сервер принимает идентификатор позиции, а плотности и толщины выводятся динамически из справочника. Постпечатка использует галочки для фиксированных операций и счётчики для повторяемых. Локальный сброс относится к блоку постпечатки. Общий сброс очищает результат и переопределения. Детальные требования зафиксированы в [требованиях к интерфейсу](CALCULATOR_V2_REQUIREMENTS.md#утверждённые-требования-к-будущему-интерфейсу).
 
 | Вход | Как провести через переход |
 |---|---|
@@ -252,9 +252,248 @@ Core подтверждает соответствие раскладки пер
 | GET `/api/calculator/v2/paper-positions` | Каталог тарифных позиций для локального поиска |
 | POST `/api/calculator/v2/calculate` | Расчёт заказа |
 
-На 7.2.1 реализованы отдельные входные и выходные DTO и защищённый JSON-разбор. На 7.2.2 зарегистрирован `POST /api/calculator/v2/calculate` и реализована проекция результата. Действующая политика Spring Security по-прежнему закрывает доступ реальных посетителей к этому маршруту. На 7.2.3 остаются справочники бумаги и технологических возможностей. На 7.2.4 остаются правила доступа и CSRF, привязка прочих маршрутов в пределах согласованного этапа и проверка с действующей цепочкой Spring Security. Compact Desktop v5 остаётся предварительным вариантом дизайна. Тексты копирования для клиента и производства согласуются на этапе 7.6.
+На 7.2.1 реализованы отдельные DTO и защищённый JSON-разбор. На 7.2.2 зарегистрирован `POST /api/calculator/v2/calculate` и реализована проекция результата. На 7.2.3 зарегистрированы `GET /api/calculator/v2/paper-positions` и `GET /api/calculator/v2/capabilities`. Действующая цепочка Spring Security по-прежнему закрывает доступ реальных посетителей к этим маршрутам. На 7.2.4 остаются правила доступа, обработка CSRF для POST и проверка маршрутов с действующей цепочкой Spring Security. Compact Desktop v5 остаётся предварительным вариантом дизайна. Тексты копирования для клиента и производства согласуются на этапе 7.6.
 
 Контроллер проверяет одиночные Content-Type, Content-Encoding и Content-Length, передаёт поток в `CalculationRequestReader` и преобразует проверенный DTO через `CalculationRequestMapper`. Затем он получает Principal из servlet-запроса и отдельно передаёт его в единственный вызов `CalculatorOrderService.calculate()`. Внешняя транзакция не открывается. Проекция читает только результат приложения и Core. Повторные и объединённые неоднозначные заголовки отклоняются, совместные Content-Length и Transfer-Encoding также отклоняются. Servlet-контейнер может отклонить часть таких запросов до MVC.
+
+#### Справочники для формы
+
+`CalculatorReferenceController` обслуживает независимые GET-запросы с `Cache-Control: no-store`. Справочники не вызывают расчёт заказа. Ошибка чтения одного источника не прерывает загрузку другого. Недоступный обязательный источник получает HTTP 503 с `CONTEXT_UNAVAILABLE`. Явный отказ политики получает 403. Неожиданная ошибка получает нейтральный 500. Локальный обработчик обслуживает контроллеры Calculator 2.0.
+
+**Бумага.** `LegacyPaperPositionSource` выполняет один запрос по `PaperPricesRepository` в read-only транзакции. Проекция выбирает только ID, имя, плотность и историческую метку формата. Один набор строк обслуживает оба прайса. Ставки могут различаться и проверяются при расчёте. `PaperPositionsDto` сортирует материалы по исходному имени, плотности по числу, позиции по числовому ID. Нормализация названий нужна исключительно для локального поиска. Например, «мел 300» находит название по токену и плотность 300 г/м² по точному совпадению.
+
+`ambiguous` отмечает несколько ID одного материала и плотности. При различии доступных исторических меток выдаются их исходные значения. Одинаковые для всей группы метки опускаются. Регистр и внешние пробелы не создают различия между метками. Если меток недостаточно для различения всех строк, `requiresPriceListReview` отмечает необходимость проверки. Явный выбор использует исходный `paper_prices:<id>`. Историческое SRA3 служит различителем строки, а физические размеры задаются отдельно. Пустой набор строк возвращается как `{"materials":[]}` с HTTP 200. Некорректная обязательная характеристика или дублированный ID отклоняют каталог целиком. При ошибке чтения или завершения транзакции частичный каталог не выдаётся.
+
+Клиент запрашивает каталог при открытии формы, затем ищет в памяти браузера. По `STALE_PAPER_SELECTION` каталог можно получить повторно и сверить ранее выбранный ID, имя и плотность. При исчезновении ID или изменении характеристики интерфейс предлагает заново явно выбрать позицию. Каждый POST независимо проверяет выбор и актуальные ставки. Серверный поиск и пагинация для небольшого каталога первого релиза не требуются. Если измерения на согласованных данных покажут превышение допустимого объёма, нужно согласовать явный контракт загрузки больших каталогов. Молчаливое усечение исключено.
+
+**Возможности.** `CapabilitiesDto` строится по одному `CalculatorTechnologySnapshot` и проверкам `CalculatorAccessPolicy` для серверного Principal. Списки режимов, прайсов и ручных полей передают доступность отдельных действий. Standard получает пустой список ручных полей. Реальный заказ по-прежнему независимо проходит `permitsCalculation()`, включая конкретную комбинацию параметров. Десятичные значения передаются строками. `defaults.chroma: null` означает отсутствие отдельного значения в технологической конфигурации 2.0. Действующий выбор формы сохраняется. `0+0` завершает список с названием «Без печати». В ответе есть номинальные вылеты, ориентиры интервалов и подачи, профиль длинного листа и семантика количества семи операций. Эмпирический вычет не используется как измеренное поле.
+
+Статусы рулонного каталога `UNKNOWN`, `EMPTY` и `AVAILABLE` соответствуют отсутствующему, известному пустому и полученному непустому каталогу. Первые два состояния возвращают пустые массивы плёнок. При наличии физических позиций API и планировщик используют общую проверку `RollCatalogConsistency`. Она группирует записи по ключу материала, сопоставляет характеристики и приоритет и сводит идентичные и численно эквивалентные дубликаты к одной записи. Порядок исходных записей не влияет на результат. Группы с конфликтом исключаются из подтверждённых физических вариантов. Остальные материалы сохраняются. Состояние `CONFLICTING` указывает браузеру на неполную достоверность и сохраняется, даже когда после проверки оба списка пусты. POST сообщает `CONFLICTING_ROLL_MATERIAL` для конфликтов, применимых к выбранному материалу. `physicalWidthsMm` содержит подтверждённые ширины, `standardBasisWidthMm` и `standardProductionWidthMm` описывают правило Standard. Отдельный признак сообщает, найден ли физический рулон для указанной производственной ширины. `proConditionalWidthMm` содержит условную ширину только при применимом правиле и разрешённом ручном выборе ширины. Условные 330 мм не попадают в физический список толстой плёнки. У специальных позиций публичное отображаемое имя хранится отдельно от артикула и тарифного имени. `CONFIGURED` означает наличие настройки сопоставления, доступность ставки определяется на POST. Значение `NOT_CONFIGURED` сохраняет физическую позицию в списке. Расход и совместимость конкретного заказа проверяет Core. Capabilities не читает прайсы и склад.
+
+
+**Измерение.** Локальная полная SQL-фикстура содержит одну синтетическую строку бумаги. Дополнительная проверка в изолированной H2 через Spring Data JPA и MockMvc дала 13 137 байт для 100 строк, 66 097 для 500 и 132 398 для 1 000 в UTF-8 без сжатия. Синтетическая выборка использовала по пять плотностей на материал. Для каждого ответа выполнен один SQL-запрос без загрузки сущностей. Это оценка роста ответа, фактическое количество строк production не измерялось.
+
+Оба JSON-примера ниже получены через MockMvc. Бумажные позиции синтетические.
+
+<details>
+<summary>Ответ paper-positions с неоднозначными позициями</summary>
+
+```json
+{
+  "materials": [
+    {
+      "name": "Дизайнерская бумага",
+      "densities": [
+        {
+          "densityGsm": 250,
+          "ambiguous": true,
+          "requiresPriceListReview": true,
+          "positions": [{"positionKey": "paper_prices:23"}, {"positionKey": "paper_prices:24"}]
+        }
+      ]
+    },
+    {
+      "name": "Меловка TITAN",
+      "densities": [
+        {
+          "densityGsm": 130,
+          "ambiguous": false,
+          "requiresPriceListReview": false,
+          "positions": [{"positionKey": "paper_prices:7"}]
+        },
+        {
+          "densityGsm": 300,
+          "ambiguous": true,
+          "requiresPriceListReview": false,
+          "positions": [
+            {"positionKey": "paper_prices:8", "historicalFormatLabel": "SRA3"},
+            {"positionKey": "paper_prices:12", "historicalFormatLabel": "A3"}
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+</details>
+
+<details>
+<summary>Ответ capabilities с утверждённым базовым каталогом</summary>
+
+```json
+{
+  "modes": [
+    {"mode": "STANDARD", "manualOverrides": []},
+    {"mode": "PRO", "manualOverrides": ["rollWidthMm", "productOrientation", "longSheetMultiplier"]}
+  ],
+  "priceLists": ["STANDARD", "AGENCY"],
+  "chromaOptions": [
+    {"code": "4+0", "label": "4+0"},
+    {"code": "4+4", "label": "4+4"},
+    {"code": "4+1", "label": "4+1"},
+    {"code": "1+0", "label": "1+0"},
+    {"code": "1+1", "label": "1+1"},
+    {"code": "0+0", "label": "Без печати"}
+  ],
+  "defaults": {
+    "sheetMm": {"width": "324", "height": "487"},
+    "standardCutIntervalMm": "3",
+    "businessCardCutIntervalMm": "2.5",
+    "nominalBleedMm": "2",
+    "laminationFeedPolicy": "SHORT_EDGE_FIRST",
+    "productOrientations": ["AS_GIVEN", "ROTATED_90"],
+    "overrides": "AUTOMATIC",
+    "chroma": null
+  },
+  "longSheet": {"thresholdMm": "487", "smallRunMaximumSheets": 50, "smallRunMultiplier": "2", "largeRunMultiplier": "1.5"},
+  "lamination": {
+    "catalogStatus": "AVAILABLE",
+    "sides": 2,
+    "ordinary": [
+      {
+        "surface": "MATTE",
+        "thicknessMicrons": 32,
+        "physicalWidthsMm": ["305", "330"],
+        "standardBasisWidthMm": "330",
+        "standardProductionWidthMm": "330",
+        "standardProductionWidthAvailable": true,
+        "proConditionalWidthMm": null
+      },
+      {
+        "surface": "MATTE",
+        "thicknessMicrons": 75,
+        "physicalWidthsMm": ["305", "330"],
+        "standardBasisWidthMm": "330",
+        "standardProductionWidthMm": "330",
+        "standardProductionWidthAvailable": true,
+        "proConditionalWidthMm": null
+      },
+      {
+        "surface": "MATTE",
+        "thicknessMicrons": 125,
+        "physicalWidthsMm": ["305"],
+        "standardBasisWidthMm": "330",
+        "standardProductionWidthMm": "305",
+        "standardProductionWidthAvailable": true,
+        "proConditionalWidthMm": "330"
+      },
+      {
+        "surface": "MATTE",
+        "thicknessMicrons": 250,
+        "physicalWidthsMm": ["305"],
+        "standardBasisWidthMm": "330",
+        "standardProductionWidthMm": "305",
+        "standardProductionWidthAvailable": true,
+        "proConditionalWidthMm": "330"
+      },
+      {
+        "surface": "GLOSSY",
+        "thicknessMicrons": 32,
+        "physicalWidthsMm": ["305", "330"],
+        "standardBasisWidthMm": "330",
+        "standardProductionWidthMm": "330",
+        "standardProductionWidthAvailable": true,
+        "proConditionalWidthMm": null
+      },
+      {
+        "surface": "GLOSSY",
+        "thicknessMicrons": 75,
+        "physicalWidthsMm": ["305", "330"],
+        "standardBasisWidthMm": "330",
+        "standardProductionWidthMm": "330",
+        "standardProductionWidthAvailable": true,
+        "proConditionalWidthMm": null
+      },
+      {
+        "surface": "GLOSSY",
+        "thicknessMicrons": 125,
+        "physicalWidthsMm": ["305"],
+        "standardBasisWidthMm": "330",
+        "standardProductionWidthMm": "305",
+        "standardProductionWidthAvailable": true,
+        "proConditionalWidthMm": "330"
+      },
+      {
+        "surface": "GLOSSY",
+        "thicknessMicrons": 250,
+        "physicalWidthsMm": ["305"],
+        "standardBasisWidthMm": "330",
+        "standardProductionWidthMm": "305",
+        "standardProductionWidthAvailable": true,
+        "proConditionalWidthMm": "330"
+      }
+    ],
+    "special": [
+      {
+        "materialKey": "holographic",
+        "name": "Голографическая",
+        "thicknessMicrons": 28,
+        "physicalWidthMm": "330",
+        "tariffMappingStatus": "NOT_CONFIGURED"
+      },
+      {
+        "materialKey": "silk-feel",
+        "name": "Silk Feel",
+        "thicknessMicrons": 28,
+        "physicalWidthMm": "330",
+        "tariffMappingStatus": "NOT_CONFIGURED"
+      },
+      {
+        "materialKey": "silk-feel-ultra-bond",
+        "name": "Silk Feel Ultra Bond",
+        "thicknessMicrons": 42,
+        "physicalWidthMm": "330",
+        "tariffMappingStatus": "NOT_CONFIGURED"
+      }
+    ]
+  },
+  "finishingOperations": [
+    {"operation": "CUTTING", "label": "Резка", "quantityKind": "BINARY", "unit": "на изделие"},
+    {"operation": "ROUND_CORNERS", "label": "Скругление углов", "quantityKind": "BINARY", "unit": "на изделие"},
+    {"operation": "BADGE_HOLE", "label": "Отверстие под бейдж", "quantityKind": "BINARY", "unit": "на изделие"},
+    {
+      "operation": "CREASING",
+      "label": "Биговка",
+      "quantityKind": "NON_NEGATIVE_INTEGER",
+      "unit": "линий на изделие"
+    },
+    {
+      "operation": "FOLDING",
+      "label": "Фальцовка",
+      "quantityKind": "NON_NEGATIVE_INTEGER",
+      "unit": "сгибов на изделие"
+    },
+    {
+      "operation": "PERFORATION",
+      "label": "Перфорация",
+      "quantityKind": "NON_NEGATIVE_INTEGER",
+      "unit": "линий на изделие"
+    },
+    {
+      "operation": "DRILLING",
+      "label": "Сверление",
+      "quantityKind": "NON_NEGATIVE_INTEGER",
+      "unit": "отверстий на изделие"
+    }
+  ]
+}
+```
+
+</details>
+
+Фрагмент ответа capabilities, когда весь полученный рулонный каталог состоит из конфликтующих записей.
+
+```json
+{
+  "lamination": {
+    "catalogStatus": "CONFLICTING",
+    "sides": 2,
+    "ordinary": [],
+    "special": []
+  }
+}
+```
 
 #### Запрос
 

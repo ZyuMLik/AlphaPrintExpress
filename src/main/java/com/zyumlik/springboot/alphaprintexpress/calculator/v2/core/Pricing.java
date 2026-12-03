@@ -73,7 +73,18 @@ public interface Pricing {
     }
 
     enum Operation {
-        CUTTING, ROUND_CORNERS, BADGE_HOLE, CREASING, FOLDING, PERFORATION, DRILLING
+        CUTTING(true), ROUND_CORNERS(true), BADGE_HOLE(true),
+        CREASING(false), FOLDING(false), PERFORATION(false), DRILLING(false);
+
+        private final boolean fixedPerProduct;
+
+        Operation(boolean fixedPerProduct) {
+            this.fixedPerProduct = fixedPerProduct;
+        }
+
+        public boolean fixedPerProduct() {
+            return fixedPerProduct;
+        }
     }
 
     static Map<Operation, Integer> copyOperations(Map<?, ?> operations) {

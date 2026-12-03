@@ -66,10 +66,12 @@ public class CalculatorTechnologyConfiguration {
 
         Map<OrderCalculator.Film, OrderCalculator.RollWidths> specialWidths = new LinkedHashMap<>();
         Map<OrderCalculator.Film, String> tariffNames = new LinkedHashMap<>();
+        Map<OrderCalculator.Film, String> displayNames = new LinkedHashMap<>();
         var specialPolicy = new OrderCalculator.RollWidths(SPECIAL_WIDTH_MM, SPECIAL_WIDTH_MM);
         for (var special : SPECIAL_FILMS) {
             var film = new OrderCalculator.Film(UNSPECIFIED, special.thickness(), Optional.of(special.key()));
             specialWidths.put(film, specialPolicy);
+            displayNames.put(film, special.name());
             catalog.add(material(properties, special.key(), special.name(), film, SPECIAL_WIDTH_MM, 0));
             var tariffName = properties.specialFilmTariffNames().get(special.key());
             if (tariffName != null) {
@@ -93,7 +95,7 @@ public class CalculatorTechnologyConfiguration {
         return new CalculatorTechnologySnapshot(CompatibilityProfile.CALCULATOR_1_0,
                 new LayoutInput.SheetSize(properties.defaultSheetWidthMm(), properties.defaultSheetHeightMm()),
                 properties.standardCutIntervalMm(), properties.businessCardCutIntervalMm(), properties.nominalBleedMm(),
-                properties.feedPolicy(), selectedCatalog, specialWidths, PricingEngine.LongSheetProfile.DEFAULT, tariffNames);
+                properties.feedPolicy(), selectedCatalog, specialWidths, PricingEngine.LongSheetProfile.DEFAULT, tariffNames, displayNames);
     }
 
     private static ProductionPlanner.AvailableRoll material(CalculatorTechnologyProperties properties, String key,

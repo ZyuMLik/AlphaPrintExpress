@@ -12,7 +12,7 @@ import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.Layout
 
 /** Physical consumption and coverage for a whole-sheet, two-sided roll pass. */
 public final class RollLaminationEngine {
-    private static final int SIDES = 2;
+    public static final int SIDES = 2;
     private static final BigDecimal TWO = BigDecimal.valueOf(SIDES);
 
     public record Roll(String materialKey, BigDecimal widthMm, int thicknessMicrons) {

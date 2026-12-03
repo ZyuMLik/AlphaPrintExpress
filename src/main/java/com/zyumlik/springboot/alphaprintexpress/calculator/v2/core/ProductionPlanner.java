@@ -9,7 +9,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
-import java.util.TreeMap;
 
 /** Plans one order against a single snapshot of the applicable technology settings. */
 public final class ProductionPlanner {
@@ -21,13 +20,6 @@ public final class ProductionPlanner {
             .thenComparing(candidate -> candidate.outcome().plan().layout().productOrientation())
             .thenComparingInt(Candidate::feedPriority)
             .thenComparingInt(Candidate::rollPriority);
-    // Break ties between numerically equivalent rows without using their catalog order.
-    private static final Comparator<AvailableRoll> DECIMAL_REPRESENTATION = Comparator
-            .comparingInt((AvailableRoll row) -> row.material().roll().widthMm().scale())
-            .thenComparingInt(row -> row.material().lengthMetres().map(BigDecimal::scale).orElse(0))
-            .thenComparingInt(row -> row.material().arealDensity().map(density -> density.gramsPerSquareMetre().scale())
-                    .orElse(0));
-
     private final CompatibilityProfile profile;
     private final LayoutEngine cutting;
 
@@ -219,32 +211,27 @@ public final class ProductionPlanner {
             issues.add(issue(CalculationIssue.Code.ROLL_CATALOG_UNAVAILABLE, "lamination.rollCatalog"));
         }
 
-        var records = new TreeMap<String, List<AvailableRoll>>();
-        for (var entry : technology.rollCatalog().orElse(List.of())) {
-            records.computeIfAbsent(entry.material().roll().materialKey(), key -> new ArrayList<>()).add(entry);
-        }
+        var catalog = RollCatalogConsistency.inspect(technology.rollCatalog().orElse(List.of()));
         var conflicts = new ArrayList<CalculationIssue>();
         var targets = new ArrayList<Target>();
         var selectedKey = lamination.requestedMaterialKey();
-        records.forEach((key, entries) -> {
-            if (!selectedKey.map(key::equals)
-                    .orElseGet(() -> entries.stream().anyMatch(entry -> matchesFilm(entry.material(), lamination.film())))) {
-                return;
+        for (var group : catalog.groups()) {
+            if (!selectedKey.map(group.key()::equals).orElseGet(() -> group.entries().stream()
+                    .anyMatch(entry -> matchesFilm(entry.material(), lamination.film())))) {
+                continue;
             }
-            var first = entries.get(0);
-            if (entries.stream().anyMatch(entry -> !first.material().sameCharacteristics(entry.material())
-                    || first.priority() != entry.priority())) {
+            if (group.agreed().isEmpty()) {
                 conflicts.add(new CalculationIssue(CalculationIssue.Code.CONFLICTING_ROLL_MATERIAL,
-                        Optional.of("lamination.rollCatalog"), Map.of("materialKey", key)));
-                return;
+                        Optional.of("lamination.rollCatalog"), Map.of("materialKey", group.key())));
+                continue;
             }
-            var entry = entries.stream().min(DECIMAL_REPRESENTATION).orElseThrow();
+            var entry = group.agreed().orElseThrow();
             var material = entry.material();
             if (matchesFilm(material, lamination.film())
                     && approvedWidth.map(width -> width.compareTo(material.roll().widthMm()) == 0).orElse(true)) {
                 targets.add(new Target(material.roll(), Optional.of(material), entry.priority()));
             }
-        });
+        }
         issues.addAll(conflicts);
         var noCompatibleRoll = technology.rollCatalog().isPresent() && targets.isEmpty() && conflicts.isEmpty();
         if (noCompatibleRoll) {
