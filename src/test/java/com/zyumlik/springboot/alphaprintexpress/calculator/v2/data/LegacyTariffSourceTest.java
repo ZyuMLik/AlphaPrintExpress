@@ -48,6 +48,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
@@ -86,6 +87,75 @@ class LegacyTariffSourceTest {
         when(transactions.getTransaction(any())).thenReturn(transaction);
         when(paper.findAll()).thenReturn(List.of(paper(7, 250, "A4"), paper(8, 300, "SRA3")));
         when(printing.findAll()).thenReturn(List.of(printing(21, "1+0", 10), printing(20, " 4 + 0 ", 0)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"STANDARD", "AGENCY"})
+    void paperOnlyQueryNeverReadsPrintingAndRecordsTheCatalogScope(TariffContext.Type type) {
+        when(printing.findAll()).thenThrow(new DataAccessResourceFailureException("unused source"));
+        var selection = new TariffLookup.PaperPosition("paper_prices:8", Optional.of("Paper"),
+                OptionalInt.of(300));
+        var query = new TariffLookup.Query(type, selection, Pricing.Chroma.NO_PRINTING, Optional.empty(), Set.of());
+        var result = assertInstanceOf(TariffLookup.Found.class, source.lookupForPricing(query));
+        assertEquals(new Pricing.Paper("paper_prices:8", 300), result.paper());
+        assertTrue(result.context().printing().isEmpty());
+        assertFalse(result.catalog().printingLoaded());
+        var printingQuery = new TariffLookup.Query(type, selection, Pricing.Chroma.COLOR_ONE_SIDE, Optional.empty(), Set.of());
+        var unread = assertInstanceOf(TariffLookup.Unavailable.class, result.catalog().lookupForPricing(printingQuery));
+        assertEquals(CalculationIssue.Code.RATE_SOURCE_NOT_LOADED, byField(unread).get("chroma").code());
+
+        var emptyPrinting = new TariffCatalog(type, result.catalog().paper(), List.of(), List.of(), List.of(), false, false);
+        var missing = assertInstanceOf(TariffLookup.Unavailable.class, emptyPrinting.lookupForPricing(printingQuery));
+        assertEquals(CalculationIssue.Code.MISSING_RATE, byField(missing).get("chroma").code());
+        verify(paper).findAll();
+        verify(transactions).commit(transaction);
+        verifyNoInteractions(printing, standardFilm, agencyFilm, finishing);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"STANDARD", "AGENCY"})
+    void unprintedLaminatedOrderReadsOnlyTheRequestedFilmListAndFinishing(TariffContext.Type type) {
+        if (type == STANDARD) {
+            when(standardFilm.findAll()).thenReturn(List.of(standardFilm(32, 125)));
+        } else {
+            when(agencyFilm.findAll()).thenReturn(List.of(agencyFilm(32, 125)));
+        }
+        when(finishing.findAll()).thenReturn(List.of(finishing(41, "Резка", "за изделие", 1)));
+        var query = new TariffLookup.Query(type, new TariffLookup.PaperPosition("paper_prices:8"),
+                Pricing.Chroma.NO_PRINTING, Optional.of(new TariffLookup.FilmChoice("Film", 125)),
+                Set.of(Pricing.Operation.CUTTING));
+        var result = assertInstanceOf(TariffLookup.Found.class, source.lookupForPricing(query));
+        assertEquals(7, result.context().lamination().size());
+        assertEquals(Set.of(Pricing.Operation.CUTTING), result.context().finishing().keySet());
+        assertTrue(result.context().printing().isEmpty());
+        if (type == STANDARD) {
+            verify(standardFilm).findAll();
+            verifyNoInteractions(agencyFilm);
+        } else {
+            verify(agencyFilm).findAll();
+            verifyNoInteractions(standardFilm);
+        }
+        verify(paper).findAll();
+        verify(finishing).findAll();
+        verifyNoInteractions(printing);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    void unprintedOrderPreservesFailuresOfNecessaryReadOrCommit(boolean failCommit) {
+        var query = new TariffLookup.Query(STANDARD, new TariffLookup.PaperPosition("paper_prices:8"),
+                Pricing.Chroma.NO_PRINTING, Optional.empty(), Set.of());
+        if (failCommit) {
+            doThrow(new TransactionSystemException("synthetic commit failure")).when(transactions).commit(transaction);
+        } else {
+            when(paper.findAll()).thenThrow(new DataAccessResourceFailureException("synthetic paper failure"));
+        }
+        var result = assertInstanceOf(TariffLookup.Unavailable.class, source.lookupForPricing(query));
+        assertEquals(CalculationIssue.Code.RATE_READ_FAILED, byField(result).get("tariffs").code());
+        assertTrue(result.catalog().isEmpty());
+        assertTrue(result.paper().isEmpty());
+        verify(paper).findAll();
+        verifyNoInteractions(printing, standardFilm, agencyFilm, finishing);
     }
 
     @Test

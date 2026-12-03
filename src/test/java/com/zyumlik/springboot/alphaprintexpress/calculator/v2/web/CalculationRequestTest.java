@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
@@ -86,7 +87,7 @@ class CalculationRequestTest {
 
     @ParameterizedTest
     @CsvSource({"4+0,COLOR_ONE_SIDE", "4+4,COLOR_BOTH_SIDES", "4+1,COLOR_AND_MONO",
-            "1+0,MONO_ONE_SIDE", "1+1,MONO_BOTH_SIDES"})
+            "1+0,MONO_ONE_SIDE", "1+1,MONO_BOTH_SIDES", "0+0,NO_PRINTING"})
     void mapsApprovedChromaCodes(String external, Pricing.Chroma expected) throws IOException {
         assertEquals(expected, calculate(CARDS.replace("4+0", external)).chroma());
     }
@@ -244,7 +245,9 @@ class CalculationRequestTest {
 
     @Test
     void rejectsUnknownEnumsAndNumericalOrdinals() {
-        assertProblem(CARDS.replace("4+0", "1+4"), INVALID_REQUEST);
+        for (String invalid : List.of("0+4", "0+1", "1+4")) {
+            assertProblem(CARDS.replace("4+0", invalid), INVALID_REQUEST);
+        }
         assertProblem(CARDS.replace("\"4+0\"", "0"), INVALID_REQUEST);
         assertProblem(CARDS.replace("\"mode\":\"STANDARD\"", "\"mode\":\"standard\""), INVALID_REQUEST);
         assertProblem(CARDS.replace("\"mode\":\"STANDARD\"", "\"mode\":0"), INVALID_REQUEST);

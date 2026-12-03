@@ -53,7 +53,23 @@ public interface Pricing {
     }
 
     enum Chroma {
-        COLOR_ONE_SIDE, COLOR_BOTH_SIDES, COLOR_AND_MONO, MONO_ONE_SIDE, MONO_BOTH_SIDES
+        COLOR_ONE_SIDE(Map.of(TariffContext.PrintSide.COLOR, 1)),
+        COLOR_BOTH_SIDES(Map.of(TariffContext.PrintSide.COLOR, 2)),
+        COLOR_AND_MONO(Map.of(TariffContext.PrintSide.COLOR, 1, TariffContext.PrintSide.MONOCHROME, 1)),
+        MONO_ONE_SIDE(Map.of(TariffContext.PrintSide.MONOCHROME, 1)),
+        MONO_BOTH_SIDES(Map.of(TariffContext.PrintSide.MONOCHROME, 2)),
+        NO_PRINTING(Map.of());
+
+        private final Map<TariffContext.PrintSide, Integer> impressions;
+
+        Chroma(Map<TariffContext.PrintSide, Integer> impressions) {
+            this.impressions = impressions;
+        }
+
+        /** Number of impressions per sheet by required print side. */
+        public Map<TariffContext.PrintSide, Integer> impressions() {
+            return impressions;
+        }
     }
 
     enum Operation {

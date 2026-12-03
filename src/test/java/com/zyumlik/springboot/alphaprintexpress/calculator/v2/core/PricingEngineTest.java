@@ -325,7 +325,7 @@ class PricingEngineTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"COLOR_ONE_SIDE,4", "COLOR_BOTH_SIDES,8", "COLOR_AND_MONO,7", "MONO_ONE_SIDE,3", "MONO_BOTH_SIDES,6"})
+    @CsvSource({"COLOR_ONE_SIDE,4", "COLOR_BOTH_SIDES,8", "COLOR_AND_MONO,7", "MONO_ONE_SIDE,3", "MONO_BOTH_SIDES,6", "NO_PRINTING,0"})
     void chargesOnlyTheImpressionsRequiredByChroma(Pricing.Chroma chroma, String expected) {
         var order = single(1, "324", "487", rates(STANDARD, false), chroma, Map.of());
         dec(expected, price(order, singlePlan(order), PRODUCTION, AUTO).breakdown().printingRubles());
@@ -348,6 +348,22 @@ class PricingEngineTest {
                 dec(Integer.toString(sheets), quote.breakdown().finishingRubles().get(CUTTING));
             }
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"487,51,false,1", "488,50,false,2", "488,51,false,1.5",
+            "487,51,true,1", "488,50,true,2", "488,51,true,1.5"})
+    void longSheetPricingWithoutPrintStillScalesPaperAndFilm(String length, int sheets, boolean laminate, String factor) {
+        var order = single(sheets, "324", length, rates(STANDARD, laminate), Pricing.Chroma.NO_PRINTING, Map.of(CUTTING, 1));
+        var quote = price(order, singlePlan(order), PRODUCTION, AUTO);
+        var breakdown = quote.breakdown();
+        var scaled = d(factor).multiply(BigDecimal.valueOf(sheets));
+        dec(factor, breakdown.longSheetMultiplier());
+        assertEquals(BigDecimal.ZERO, breakdown.printingRubles());
+        assertTrue(breakdown.printingTiers().isEmpty());
+        dec(scaled.multiply(d("10")).toPlainString(), breakdown.paperRubles());
+        dec(laminate ? scaled.multiply(d("6")).toPlainString() : "0", breakdown.laminationRubles());
+        dec(Integer.toString(sheets), breakdown.finishingRubles().get(CUTTING));
     }
 
     @Test

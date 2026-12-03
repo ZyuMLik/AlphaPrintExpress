@@ -77,14 +77,16 @@ public class LegacyTariffSource implements TariffSource {
 
     private TariffCatalog readCatalog(TariffLookup.Query query) {
         var paperRates = paper.findAll().stream().map(row -> LegacyTariffMapper.paper(row, query.type())).toList();
-        var printingRates = printing.findAll().stream().map(LegacyTariffMapper::printing).toList();
+        boolean loadPrinting = !query.chroma().impressions().isEmpty();
+        var printingRates = loadPrinting ? printing.findAll().stream().map(LegacyTariffMapper::printing).toList()
+                : List.<TariffCatalog.PrintingRate>of();
         boolean loadLamination = query.film().isPresent();
         boolean loadFinishing = !query.finishing().isEmpty();
         var filmRates = loadLamination ? readLamination(query.type()) : List.<TariffCatalog.FilmRate>of();
         var finishingRates = loadFinishing ? finishing.findAll().stream().map(LegacyTariffMapper::finishing).toList()
                 : List.<TariffCatalog.FinishingRate>of();
         return new TariffCatalog(query.type(), paperRates, printingRates, filmRates, finishingRates,
-                loadLamination, loadFinishing);
+                loadPrinting, loadLamination, loadFinishing);
     }
 
     private List<TariffCatalog.FilmRate> readLamination(TariffContext.Type type) {

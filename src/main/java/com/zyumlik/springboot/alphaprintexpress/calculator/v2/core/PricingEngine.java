@@ -15,8 +15,6 @@ import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.Calcul
 import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.CalculationIssue.Code.MISSING_RATE;
 import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.CalculationIssue.Code.MISSING_SETTING;
 import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.CalculationIssue.Code.UNCONFIRMED_PRODUCTION_PLAN;
-import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.TariffContext.PrintSide.COLOR;
-import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.TariffContext.PrintSide.MONOCHROME;
 
 /** Evaluates one verified plan against the order's shared, resolved price list. */
 public final class PricingEngine {
@@ -189,13 +187,15 @@ public final class PricingEngine {
         validateRate(rates.paperPerSheet(), "paper", Map.of(), issues);
 
         int sheets = plan.requiredSheets();
-        var impressions = impressions(order.chroma());
-        int printStep = rates.type() == TariffContext.Type.AGENCY ? 1000 : tierFor(PRINT_TIERS, sheets);
+        var impressions = order.chroma().impressions();
         Map<TariffContext.PrintSide, TariffContext.Tier> printTiers = new EnumMap<>(TariffContext.PrintSide.class);
-        for (var side : TariffContext.PrintSide.values()) {
-            if (impressions.containsKey(side)) {
-                selectTier(rates.printing().getOrDefault(side, List.of()), printStep, "chroma." + side.name(), issues)
-                        .ifPresent(tier -> printTiers.put(side, tier));
+        if (!impressions.isEmpty()) {
+            int printStep = rates.type() == TariffContext.Type.AGENCY ? 1000 : tierFor(PRINT_TIERS, sheets);
+            for (var side : TariffContext.PrintSide.values()) {
+                if (impressions.containsKey(side)) {
+                    selectTier(rates.printing().getOrDefault(side, List.of()), printStep, "chroma." + side.name(), issues)
+                            .ifPresent(tier -> printTiers.put(side, tier));
+                }
             }
         }
         var lamination = plan.lamination().isPresent()
@@ -229,7 +229,7 @@ public final class PricingEngine {
                     .multiply(BigDecimal.valueOf(impressions.get(entry.getKey()))));
         }
         var breakdown = new Breakdown(rates.paperPerSheet().rubles().multiply(scaledSheets),
-                printingPerSheet.multiply(scaledSheets),
+                impressions.isEmpty() ? BigDecimal.ZERO : printingPerSheet.multiply(scaledSheets),
                 lamination.map(tier -> tier.perSheet().rubles().multiply(scaledSheets)).orElse(BigDecimal.ZERO),
                 finishing, printTiers, lamination, multiplier);
         return new Calculated(breakdown, order, plan, tariffs, settings);
@@ -304,16 +304,6 @@ public final class PricingEngine {
         return switch (operation) {
             case CUTTING, ROUND_CORNERS, BADGE_HOLE -> true;
             case CREASING, FOLDING, PERFORATION, DRILLING -> false;
-        };
-    }
-
-    private static Map<TariffContext.PrintSide, Integer> impressions(Pricing.Chroma chroma) {
-        return switch (chroma) {
-            case COLOR_ONE_SIDE -> Map.of(COLOR, 1);
-            case COLOR_BOTH_SIDES -> Map.of(COLOR, 2);
-            case COLOR_AND_MONO -> Map.of(COLOR, 1, MONOCHROME, 1);
-            case MONO_ONE_SIDE -> Map.of(MONOCHROME, 1);
-            case MONO_BOTH_SIDES -> Map.of(MONOCHROME, 2);
         };
     }
 

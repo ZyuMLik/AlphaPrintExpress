@@ -98,6 +98,148 @@ class CalculatorOrderServiceTest {
                 });
     }
 
+    @ParameterizedTest
+    @CsvSource({"STANDARD,STANDARD", "STANDARD,AGENCY", "PRO,STANDARD", "PRO,AGENCY"})
+    void unprintedCardsWithCuttingUseOnlyRequiredRates(PricingEngine.Mode mode, TariffContext.Type type) {
+        var fixtures = new Fixtures();
+        fixtures.printRubles = "-1"; // A corrupt unused tariff must not be used, even in a preloaded catalog.
+        var input = unprintedCards();
+        input.mode = mode;
+        input.type = type;
+        input.lamination = new CalculateOrderCommand.NoLamination();
+        input.operations = Map.of(CUTTING, d("1"), Pricing.Operation.DRILLING, d("0"));
+        var result = fixtures.calculate(input);
+        assertEquals(30, planned(result.production()).plan().layout().capacity());
+        assertEquals(2, planned(result.production()).plan().requiredSheets());
+        var costs = breakdown(result.production());
+        assertEquals(BigDecimal.ZERO, costs.printingRubles());
+        assertTrue(costs.printingTiers().isEmpty());
+        decimal("20", costs.paperRubles());
+        decimal("60", costs.finishingRubles().get(CUTTING));
+        assertTotals(result, "80", "1.30", "78");
+        assertMass("81", CONFIRMED, mass(result).total());
+        assertEquals(1, fixtures.snapshots);
+        var query = fixtures.queries.get(0);
+        assertEquals(1, fixtures.queries.size());
+        assertEquals(type, query.type());
+        assertEquals(Pricing.Chroma.NO_PRINTING, query.chroma());
+        assertTrue(query.film().isEmpty());
+        assertEquals(Set.of(CUTTING), query.finishing());
+    }
+
+    @Test
+    void unprintedLaminatedCardsKeepIndependentPricesAndTheActualMassAcrossSelection() {
+        var fixtures = new Fixtures();
+        var result = fixtures.calculate(unprintedCards());
+        var actual = planned(result.production());
+        var estimate = planned(result.commercial().orElseThrow());
+        assertEquals(27, actual.plan().layout().capacity());
+        assertEquals(3, actual.plan().requiredSheets());
+        assertEquals(30, estimate.plan().layout().capacity());
+        assertEquals(2, estimate.plan().requiredSheets());
+        assertSame(priced(actual).tariffs(), priced(estimate).tariffs());
+        decimal("305", actual.plan().productionMaterial().orElseThrow().roll().widthMm());
+        decimal("330", estimate.plan().lamination().orElseThrow().roll().widthMm());
+        assertTrue(breakdown(actual).printingTiers().isEmpty());
+        assertTrue(breakdown(estimate).printingTiers().isEmpty());
+        assertTotals(result, "108", "1.80", "108");
+        var switched = result.withPriceBasis(COMMERCIAL);
+        assertTotals(switched, "92", "1.50", "90");
+        var warning = result.rollWidthWarning().orElseThrow();
+        assertEquals(Map.of("assumedWidthMm", "330", "actualWidthMm", "305"), warning.parameters());
+        assertSame(actual, switched.production());
+        assertSame(estimate, switched.commercial().orElseThrow());
+        assertSame(warning, switched.rollWidthWarning().orElseThrow());
+        assertEquals(result.mass(), switched.mass());
+        var mass = mass(switched);
+        assertMass("81", CONFIRMED, mass.paper());
+        assertMass("74.25", ESTIMATED, mass.laminate());
+        assertMass("155.25", ESTIMATED, mass.total());
+        assertEquals(1, fixtures.snapshots);
+        assertEquals(1, fixtures.queries.size());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"10,10,9.90", "0,0,0"})
+    void supportsPaperOnlyAndAValidZeroQuote(String rate, String raw, String total) {
+        var fixtures = new Fixtures();
+        fixtures.paperRubles = rate;
+        fixtures.printing = false;
+        var input = new Input();
+        input.chroma = Pricing.Chroma.NO_PRINTING;
+        var result = fixtures.calculate(input);
+        var costs = breakdown(result.production());
+        assertTrue(costs.printingTiers().isEmpty());
+        assertTrue(costs.finishingRubles().isEmpty());
+        assertTrue(costs.laminationTier().isEmpty());
+        decimal(raw, result.selectedTotals().orElseThrow().rawTotalRubles());
+        decimal(total, result.selectedTotals().orElseThrow().totalRubles());
+        assertTrue(fixtures.queries.get(0).finishing().isEmpty());
+    }
+
+    @Test
+    void unprintedLongSheetUsesIndependentFactorsAndAuthorizedProOverride() {
+        var fixtures = new Fixtures();
+        var input = unprintedCards();
+        input.quantity = d("1440");
+        input.sheet = dimensions("324", "488");
+        var result = fixtures.calculate(input);
+        assertEquals(54, planned(result.production()).plan().requiredSheets());
+        assertEquals(48, planned(result.commercial().orElseThrow()).plan().requiredSheets());
+        decimal("1.5", breakdown(result.production()).longSheetMultiplier());
+        decimal("2", breakdown(result.commercial().orElseThrow()).longSheetMultiplier());
+
+        input.mode = PricingEngine.Mode.PRO;
+        input.multiplier = Optional.of(d("1.75"));
+        var rejected = fixtures.service((principal, action) ->
+                action != CalculatorAccessPolicy.Action.MANUAL_LONG_SHEET_MULTIPLIER)
+                .calculate(input.command(), Optional.empty());
+        assertRejected(rejected, CalculateOrderResult.Reason.ACCESS_DENIED, "access");
+        assertEquals(1, fixtures.snapshots);
+        assertEquals(1, fixtures.queries.size());
+        var manual = fixtures.calculate(input);
+        decimal("1.75", breakdown(manual.production()).longSheetMultiplier());
+        decimal("1.75", breakdown(manual.commercial().orElseThrow()).longSheetMultiplier());
+        decimal("1440", breakdown(manual.production()).finishingRubles().get(CUTTING));
+        assertEquals(2, fixtures.queries.size());
+    }
+
+    @Test
+    void unprintedOrderKeepsPhysicalResultsWhenARequiredFinishingRateIsUnavailable() {
+        var fixtures = new Fixtures();
+        fixtures.printing = false;
+        var input = unprintedCards();
+        input.operations = Map.of(CUTTING, d("1"), Pricing.Operation.CREASING, d("2"));
+        var result = fixtures.calculate(input);
+        var finishing = breakdown(result.production()).finishingRubles();
+        assertEquals(Set.of(CUTTING, Pricing.Operation.CREASING), finishing.keySet());
+        decimal("60", finishing.get(CUTTING));
+        decimal("30", finishing.get(Pricing.Operation.CREASING));
+
+        fixtures.finishing = false;
+        result = fixtures.calculate(input);
+        assertEquals(3, planned(result.production()).plan().requiredSheets());
+        assertEquals(2, planned(result.commercial().orElseThrow()).plan().requiredSheets());
+        assertEquals(MISSING_RATE, firstIssue(result.production()).code());
+        assertTrue(result.selectedTotals().isEmpty());
+        assertTrue(result.withPriceBasis(COMMERCIAL).selectedTotals().isEmpty());
+        assertMass("155.25", ESTIMATED, mass(result).total());
+    }
+
+    private static Input unprintedCards() {
+        var input = cardCommand();
+        input.chroma = Pricing.Chroma.NO_PRINTING;
+        input.product = dimensions("90", "50");
+        return input;
+    }
+
+    private static void assertTotals(OrderCalculator.Result result, String raw, String perUnit, String total) {
+        var amounts = result.selectedTotals().orElseThrow();
+        decimal(raw, amounts.rawTotalRubles());
+        decimal(perUnit, amounts.pricePerProductRubles());
+        decimal(total, amounts.totalRubles());
+    }
+
     @Test
     void roundsThreeUnlaminatedProductsUsingExactDecimals() {
         var fixtures = new Fixtures();
@@ -470,6 +612,7 @@ class CalculatorOrderServiceTest {
         String paperRubles = "10";
         String printRubles = "4";
         List<TariffContext.Tier> filmTiers = List.of(tier(1, "6"), tier(10, "6"), tier(25, "7"), tier(50, "7"));
+        boolean printing = true;
         boolean finishing = true;
         Optional<CalculationIssue> readFailure = Optional.empty();
 
@@ -494,8 +637,11 @@ class CalculatorOrderServiceTest {
                     new TariffCatalog.FilmRate("film:special", SPECIAL_ALIAS, 28, filmTiers)) : List.<TariffCatalog.FilmRate>of();
             var operations = finishing && !query.finishing().isEmpty()
                     ? List.of(new TariffCatalog.FinishingRate("cut", "Резка", "за изделие",
-                            Optional.of(CUTTING), Optional.of(rate("cut", "1")))) : List.<TariffCatalog.FinishingRate>of();
-            return new TariffCatalog(query.type(), List.of(paper), List.of(color), films, operations,
+                            Optional.of(CUTTING), Optional.of(rate("cut", "1"))),
+                            new TariffCatalog.FinishingRate("crease", "Биговка", "за операцию",
+                                    Optional.of(Pricing.Operation.CREASING), Optional.of(rate("crease", "0.25"))))
+                    : List.<TariffCatalog.FinishingRate>of();
+            return new TariffCatalog(query.type(), List.of(paper), printing ? List.of(color) : List.of(), films, operations,
                     query.film().isPresent(), !query.finishing().isEmpty()).lookupForPricing(query);
         }
 

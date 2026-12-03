@@ -33,6 +33,7 @@ public record CalculationResponseDto(
     public enum CoordinateSystem { PHYSICAL_SHEET }
 
     public record Order(OrderStatus status, Dimensions productMm, Dimensions sheetMm, int quantity,
+                        CalculationRequestDto.Chroma chroma,
                         Currency currency, LengthUnit lengthUnit, MassUnit massUnit) {}
     public record Dimensions(String width, String height) {}
 

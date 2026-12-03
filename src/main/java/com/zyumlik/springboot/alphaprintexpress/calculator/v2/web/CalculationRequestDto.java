@@ -1,5 +1,7 @@
 package com.zyumlik.springboot.alphaprintexpress.calculator.v2.web;
 
+import com.fasterxml.jackson.annotation.JsonValue;
+
 import java.util.Map;
 
 /** External selections, decoded by CalculationRequestReader. Decimal strings retain their original lexemes. */
@@ -31,12 +33,17 @@ public record CalculationRequestDto(
 
     public enum Chroma {
         COLOR_ONE_SIDE("4+0"), COLOR_BOTH_SIDES("4+4"), COLOR_AND_MONO("4+1"),
-        MONO_ONE_SIDE("1+0"), MONO_BOTH_SIDES("1+1");
+        MONO_ONE_SIDE("1+0"), MONO_BOTH_SIDES("1+1"), NO_PRINTING("0+0");
 
         private final String wireValue;
 
         Chroma(String wireValue) {
             this.wireValue = wireValue;
+        }
+
+        @JsonValue
+        public String wireValue() {
+            return wireValue;
         }
 
         static Chroma fromWire(String value) {

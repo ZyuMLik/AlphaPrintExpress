@@ -20,6 +20,7 @@ public record TariffCatalog(
         List<PrintingRate> printing,
         List<FilmRate> lamination,
         List<FinishingRate> finishing,
+        boolean printingLoaded,
         boolean laminationLoaded,
         boolean finishingLoaded) {
     public TariffCatalog {
@@ -28,9 +29,16 @@ public record TariffCatalog(
         printing = List.copyOf(printing);
         lamination = List.copyOf(lamination);
         finishing = List.copyOf(finishing);
-        if ((!laminationLoaded && !lamination.isEmpty()) || (!finishingLoaded && !finishing.isEmpty())) {
+        if ((!printingLoaded && !printing.isEmpty()) || (!laminationLoaded && !lamination.isEmpty())
+                || (!finishingLoaded && !finishing.isEmpty())) {
             throw new IllegalArgumentException("Unread sources cannot contain tariff rows");
         }
+    }
+
+    public TariffCatalog(TariffContext.Type type, List<PaperRate> paper, List<PrintingRate> printing,
+                         List<FilmRate> lamination, List<FinishingRate> finishing, boolean laminationLoaded,
+                         boolean finishingLoaded) {
+        this(type, paper, printing, lamination, finishing, true, laminationLoaded, finishingLoaded);
     }
 
     private record MatchKey(String field, String value) {}
@@ -77,18 +85,26 @@ public record TariffCatalog(
         paperRate.ifPresent(row -> validateRate(row.rowKey(), row.perSheet(), "paper", issues));
 
         Map<TariffContext.PrintSide, List<TariffContext.Tier>> printingRates = new EnumMap<>(TariffContext.PrintSide.class);
-        for (var side : printSides(query.chroma())) {
-            var match = unique(printing.stream().filter(row -> row.side().orElse(null) == side).toList(),
-                    PrintingRate::rowKey, new MatchKey("chroma", side.name()), issues);
-            match.ifPresent(row -> {
-                var tiers = type == TariffContext.Type.AGENCY
-                        ? List.of(new TariffContext.Tier(forPricing ? 1000 : 1, row.agencyPerSheet()))
-                        : row.tiers();
-                if (!forPricing) {
-                    tiers.forEach(tier -> validateRate(row.rowKey(), tier.perSheet(), "chroma", issues));
+        var impressions = query.chroma().impressions();
+        if (printingLoaded) {
+            for (var side : TariffContext.PrintSide.values()) {
+                if (!impressions.containsKey(side)) {
+                    continue;
                 }
-                printingRates.put(side, tiers);
-            });
+                var match = unique(printing.stream().filter(row -> row.side().orElse(null) == side).toList(),
+                        PrintingRate::rowKey, new MatchKey("chroma", side.name()), issues);
+                match.ifPresent(row -> {
+                    var tiers = type == TariffContext.Type.AGENCY
+                            ? List.of(new TariffContext.Tier(forPricing ? 1000 : 1, row.agencyPerSheet()))
+                            : row.tiers();
+                    if (!forPricing) {
+                        tiers.forEach(tier -> validateRate(row.rowKey(), tier.perSheet(), "chroma", issues));
+                    }
+                    printingRates.put(side, tiers);
+                });
+            }
+        } else if (!impressions.isEmpty()) {
+            issues.add(sourceNotLoaded("chroma"));
         }
 
         List<TariffContext.Tier> filmTiers = List.of();
@@ -190,14 +206,6 @@ public record TariffCatalog(
             issues.add(new CalculationIssue(CalculationIssue.Code.INVALID_RATE, Optional.of(field),
                     Map.of("rowKey", rowKey, "rateKey", rate.key(), "rubles", rate.rubles().toPlainString())));
         }
-    }
-
-    private static List<TariffContext.PrintSide> printSides(Pricing.Chroma chroma) {
-        return switch (chroma) {
-            case COLOR_ONE_SIDE, COLOR_BOTH_SIDES -> List.of(TariffContext.PrintSide.COLOR);
-            case MONO_ONE_SIDE, MONO_BOTH_SIDES -> List.of(TariffContext.PrintSide.MONOCHROME);
-            case COLOR_AND_MONO -> List.of(TariffContext.PrintSide.COLOR, TariffContext.PrintSide.MONOCHROME);
-        };
     }
 
     private static <T> Optional<T> unique(
