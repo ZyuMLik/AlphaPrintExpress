@@ -252,7 +252,9 @@ Core подтверждает соответствие раскладки пер
 | GET `/api/calculator/v2/paper-positions` | Каталог тарифных позиций для локального поиска |
 | POST `/api/calculator/v2/calculate` | Расчёт заказа |
 
-На 7.2.1 реализованы отдельные входные и выходные DTO, потоковый JSON-разбор поверх ограниченного буфера и преобразование запроса в `CalculateOrderCommand`. Маршруты пока не зарегистрированы. На 7.2.2 предусмотрены проекция результата и контроллер расчёта. Справочники, подключение остальных маршрутов и HTTP-проверки остаются на 7.2.3–7.2.4. Compact Desktop v5 остаётся предварительным вариантом дизайна. Тексты копирования для клиента и производства согласуются на этапе 7.6.
+На 7.2.1 реализованы отдельные входные и выходные DTO и защищённый JSON-разбор. На 7.2.2 зарегистрирован `POST /api/calculator/v2/calculate` и реализована проекция результата. Действующая политика Spring Security по-прежнему закрывает доступ реальных посетителей к этому маршруту. На 7.2.3 остаются справочники бумаги и технологических возможностей. На 7.2.4 остаются правила доступа и CSRF, привязка прочих маршрутов в пределах согласованного этапа и проверка с действующей цепочкой Spring Security. Compact Desktop v5 остаётся предварительным вариантом дизайна. Тексты копирования для клиента и производства согласуются на этапе 7.6.
+
+Контроллер проверяет одиночные Content-Type, Content-Encoding и Content-Length, передаёт поток в `CalculationRequestReader` и преобразует проверенный DTO через `CalculationRequestMapper`. Затем он получает Principal из servlet-запроса и отдельно передаёт его в единственный вызов `CalculatorOrderService.calculate()`. Внешняя транзакция не открывается. Проекция читает только результат приложения и Core. Повторные и объединённые неоднозначные заголовки отклоняются, совместные Content-Length и Transfer-Encoding также отклоняются. Servlet-контейнер может отклонить часть таких запросов до MVC.
 
 #### Запрос
 
@@ -325,7 +327,7 @@ Core подтверждает соответствие раскладки пер
 `CalculationResponseDto` содержит заказ с чистовым изделием, физическим листом, тиражом, внешним кодом `order.chroma` и единицами `RUB`, `MM`, `G`. Ветки `production` и `commercial` независимо показывают статус `PLANNED`, `NO_PLAN` или `NOT_APPLICABLE`, диагностику и цену. Раскладка передаётся параметрами сетки. В системе `PHYSICAL_SHEET` начало координат находится в общем углу исходных осей листа. X направлена вдоль ширины, Y вдоль высоты. Первая точка обозначает чистовой угол первого изделия. Столбцы идут по X, ряды по Y. Направление подачи для раскроя и для рулонной ламинации передаётся в соответствующих частях результата. Полоса покрытия указывает поперечную ось (X для `AS_GIVEN`, Y для `ROTATED_90`), начало от края и ширину в мм. Ширина рулона и ширина полосы на бумаге передаются отдельно.
 
 
-Вместимость листа `capacity` передаётся точной десятичной строкой при любой величине. Проекция 7.2.2 преобразует значение Core через `Long.toString(layout.capacity())`, без промежуточного `double`. Поля `columns`, `rows` и `requiredSheets` остаются целыми JSON-числами в диапазоне `int`. Браузер сохраняет вместимость строкой для вывода и использует `BigInt` при необходимости точной арифметики. Визуализация рисует ограниченное представление сетки и не создаёт отдельный элемент на каждое изделие при экстремальной вместимости.
+Вместимость листа `capacity` передаётся точной десятичной строкой при любой величине. Проекция 7.2.2 преобразует значение Core через `Long.toString(layout.capacity())`, без промежуточного `double`. Поля `columns`, `rows` и `requiredSheets` остаются целыми JSON-числами в диапазоне `int`. Браузер сохраняет вместимость строкой для вывода и использует `BigInt` при необходимости точной арифметики. Визуализация рисует ограниченное представление сетки и не создаёт отдельный элемент на каждое изделие при экстремальной вместимости. Размеры из order.sheetMm общие для обеих веток. Сетка и полоса позволяют построить схему чистовых мест на физическом листе. Фактические координаты меток, поля отдельных кромок и машинные отступы этим ответом не определяются.
 
 ```json
 {"columns": 3, "rows": 9, "capacity": "27", "requiredSheets": 3}
@@ -335,11 +337,15 @@ Core подтверждает соответствие раскладки пер
 {"columns": 100000001, "rows": 100000001, "capacity": "10000000200000001", "requiredSheets": 1}
 ```
 
-Цена `AVAILABLE` содержит компоненты, применённые ступени, коэффициент, сырой итог, цену изделия и итог заказа. Точные величины и деньги передаются строками с точкой, целочисленные количества и ступени в диапазоне `int` передаются числами. Ноль передаётся строкой. `UNAVAILABLE` оставляет цену без числовых значений. `selection` сообщает запрошенное основание, доступность окончательного выбора для каждой ветки и `selectedTotalRubles`, равный `null` при недоступном выборе. На 7.2.2 доступность вычисляется только через `withPriceBasis()` и `selectedTotals()`. Справочная цена может быть рассчитана при недоступном выборе.
+Цена `AVAILABLE` содержит компоненты, применённые ступени, коэффициент, сырой итог, цену изделия и итог заказа. Точные величины и деньги передаются строками с точкой, целочисленные количества и ступени в диапазоне `int` передаются числами. Ноль передаётся строкой. `UNAVAILABLE` оставляет цену без числовых значений. `selection` сообщает запрошенное основание, доступность окончательного выбора для каждой ветки и `selectedTotalRubles`, равный `null` при недоступном выборе. Доступность вычисляется только через `withPriceBasis()` и `selectedTotals()`. Справочная цена может быть рассчитана при недоступном выборе.
 
 При доступной цене `order.chroma = "0+0"` сопровождается `printingRubles = "0"` и пустым `printingMinimumSheets`. Нулевая ставка применимой печати даёт тот же денежный ноль и сохраняет выбранную ступень. Недоступная обязательная ставка приводит к `UNAVAILABLE` и диагностике. Код цветности сохраняется и при недоступной цене.
 
 Масса содержит отдельные состояния бумаги, плёнки и итога. `CONFIRMED` и `ESTIMATED` содержат граммы. `DATA_UNAVAILABLE`, `NOT_APPLICABLE` и `INVALID_INPUT` передают состояние и применимые диагностические причины. Частичный результат может сохранить известную составляющую. Диагностика содержит стабильный код, уровень, этап, поле, применимое основание, разрешённые публичные параметры и русскоязычное сообщение. DTO используют внешние типы данных для всех полей.
+
+`CalculationResponseMapper` переносит только публичные поля. `INVALID_INPUT`, `DATA_UNAVAILABLE` и `INFEASIBLE` передаются как коды категории на соответствующем этапе наряду с конкретными причинами. `STALE_PAPER_SELECTION` означает, что выбранная строка исчезла либо расходится с ожидаемыми характеристиками. Интерфейс может предложить обновить каталог. Корректная цена другой ветки остаётся доступной для просмотра при недоступном выборе запрошенного основания. При сбое чтения прайса физический план и вычисленные составляющие массы возвращаются с HTTP 200.
+
+Отказы самого контроллера и сервиса сериализуются в `ApiProblemDto` локальным обработчиком. Для неподдерживаемых методов маршрутизация Spring MVC возвращает 405 до вызова контроллера. Защита и форматирование отказов цепочки Spring Security относятся к 7.2.4.
 
 | HTTP | Классификация |
 |---|---|
@@ -368,6 +374,278 @@ Core подтверждает соответствие раскладки пер
   }]
 }
 ```
+
+#### Примеры ответов контроллера
+
+Оба ответа получены в MockMvc с синтетическими тарифами и имеют статус HTTP 200. Во втором случае коммерческая цена доступна как справочная.
+
+<details>
+<summary>Полный ответ для 60 визиток с печатью и рулонной ламинацией</summary>
+
+```json
+{
+  "order": {
+    "status": "CALCULATED",
+    "productMm": {"width": "50", "height": "90"},
+    "sheetMm": {"width": "324", "height": "487"},
+    "quantity": 60,
+    "chroma": "4+0",
+    "currency": "RUB",
+    "lengthUnit": "MM",
+    "massUnit": "G"
+  },
+  "production": {
+    "basis": "PRODUCTION",
+    "status": "PLANNED",
+    "layout": {
+      "coordinates": "PHYSICAL_SHEET",
+      "firstProductXMm": "24.5",
+      "firstProductYMm": "8.5",
+      "columnStepMm": "92.5",
+      "rowStepMm": "52.5",
+      "columns": 3,
+      "rows": 9,
+      "capacity": "27",
+      "requiredSheets": 3,
+      "productOrientation": "ROTATED_90",
+      "feedOrientation": "AS_GIVEN"
+    },
+    "lamination": {
+      "feedOrientation": "AS_GIVEN",
+      "rollWidthMm": "305",
+      "coverageBand": {"axis": "X", "startMm": "9.5", "widthMm": "305"}
+    },
+    "price": {
+      "status": "AVAILABLE",
+      "details": {
+        "printingMinimumSheets": {"COLOR": 1},
+        "laminationMinimumSheets": 1,
+        "longSheetMultiplier": "1",
+        "paperRubles": "30",
+        "printingRubles": "12",
+        "laminationRubles": "18",
+        "finishingRubles": {"CUTTING": "60.0"},
+        "rawTotalRubles": "120.0",
+        "pricePerProductRubles": "2.0",
+        "totalRubles": "120.0"
+      },
+      "diagnostics": []
+    },
+    "diagnostics": [
+      {
+        "code": "COMPATIBILITY_LAYOUT",
+        "level": "WARNING",
+        "stage": "PLANNING",
+        "field": "layout",
+        "priceBasis": "PRODUCTION",
+        "parameters": {},
+        "message": "Раскладка рассчитана по профилю совместимости."
+      }
+    ]
+  },
+  "commercial": {
+    "basis": "COMMERCIAL",
+    "status": "PLANNED",
+    "layout": {
+      "coordinates": "PHYSICAL_SHEET",
+      "firstProductXMm": "5.75",
+      "firstProductYMm": "13.5",
+      "columnStepMm": "52.5",
+      "rowStepMm": "92.5",
+      "columns": 6,
+      "rows": 5,
+      "capacity": "30",
+      "requiredSheets": 2,
+      "productOrientation": "AS_GIVEN",
+      "feedOrientation": "AS_GIVEN"
+    },
+    "lamination": {
+      "feedOrientation": "AS_GIVEN",
+      "rollWidthMm": "330",
+      "coverageBand": {"axis": "X", "startMm": "0", "widthMm": "324"}
+    },
+    "price": {
+      "status": "AVAILABLE",
+      "details": {
+        "printingMinimumSheets": {"COLOR": 1},
+        "laminationMinimumSheets": 1,
+        "longSheetMultiplier": "1",
+        "paperRubles": "20",
+        "printingRubles": "8",
+        "laminationRubles": "12",
+        "finishingRubles": {"CUTTING": "60.0"},
+        "rawTotalRubles": "100.0",
+        "pricePerProductRubles": "1.7",
+        "totalRubles": "102.0"
+      },
+      "diagnostics": []
+    },
+    "diagnostics": [
+      {
+        "code": "COMPATIBILITY_LAYOUT",
+        "level": "WARNING",
+        "stage": "PLANNING",
+        "field": "layout",
+        "priceBasis": "COMMERCIAL",
+        "parameters": {},
+        "message": "Раскладка рассчитана по профилю совместимости."
+      }
+    ]
+  },
+  "selection": {
+    "requestedBasis": "PRODUCTION",
+    "productionSelectable": true,
+    "commercialSelectable": true,
+    "selectedTotalRubles": "120.0"
+  },
+  "mass": {
+    "paper": {"status": "CONFIRMED", "grams": "81.000000", "reasons": []},
+    "laminate": {"status": "ESTIMATED", "grams": "74.25000000", "reasons": []},
+    "total": {"status": "ESTIMATED", "grams": "155.25000000", "reasons": []},
+    "diagnostics": []
+  },
+  "diagnostics": [
+    {
+      "code": "COMMERCIAL_ASSUMPTION",
+      "level": "WARNING",
+      "stage": "PLANNING",
+      "field": "lamination",
+      "priceBasis": "COMMERCIAL",
+      "parameters": {"ASSUMED_WIDTH_MM": "330", "ACTUAL_WIDTH_MM": "305"},
+      "message": "Коммерческий и фактический рулоны различаются по ширине."
+    }
+  ]
+}
+```
+
+</details>
+
+<details>
+<summary>Частичный ответ при отсутствии фактического рулона</summary>
+
+```json
+{
+  "order": {
+    "status": "CALCULATED",
+    "productMm": {"width": "50", "height": "90"},
+    "sheetMm": {"width": "324", "height": "487"},
+    "quantity": 60,
+    "chroma": "4+0",
+    "currency": "RUB",
+    "lengthUnit": "MM",
+    "massUnit": "G"
+  },
+  "production": {
+    "basis": "PRODUCTION",
+    "status": "NO_PLAN",
+    "layout": null,
+    "lamination": null,
+    "price": {"status": "UNAVAILABLE", "details": null, "diagnostics": []},
+    "diagnostics": [
+      {
+        "code": "NO_COMPATIBLE_ROLL",
+        "level": "ERROR",
+        "stage": "PLANNING",
+        "field": "lamination",
+        "priceBasis": "PRODUCTION",
+        "parameters": {},
+        "message": "Подходящего производственного рулона нет."
+      },
+      {
+        "code": "INFEASIBLE",
+        "level": "ERROR",
+        "stage": "PLANNING",
+        "field": null,
+        "priceBasis": "PRODUCTION",
+        "parameters": {},
+        "message": "Изготовление по этому варианту невозможно."
+      }
+    ]
+  },
+  "commercial": {
+    "basis": "COMMERCIAL",
+    "status": "PLANNED",
+    "layout": {
+      "coordinates": "PHYSICAL_SHEET",
+      "firstProductXMm": "5.75",
+      "firstProductYMm": "13.5",
+      "columnStepMm": "52.5",
+      "rowStepMm": "92.5",
+      "columns": 6,
+      "rows": 5,
+      "capacity": "30",
+      "requiredSheets": 2,
+      "productOrientation": "AS_GIVEN",
+      "feedOrientation": "AS_GIVEN"
+    },
+    "lamination": {
+      "feedOrientation": "AS_GIVEN",
+      "rollWidthMm": "330",
+      "coverageBand": {"axis": "X", "startMm": "0", "widthMm": "324"}
+    },
+    "price": {
+      "status": "AVAILABLE",
+      "details": {
+        "printingMinimumSheets": {"COLOR": 1},
+        "laminationMinimumSheets": 1,
+        "longSheetMultiplier": "1",
+        "paperRubles": "20",
+        "printingRubles": "8",
+        "laminationRubles": "12",
+        "finishingRubles": {"CUTTING": "60.0"},
+        "rawTotalRubles": "100.0",
+        "pricePerProductRubles": "1.7",
+        "totalRubles": "102.0"
+      },
+      "diagnostics": []
+    },
+    "diagnostics": [
+      {
+        "code": "COMPATIBILITY_LAYOUT",
+        "level": "WARNING",
+        "stage": "PLANNING",
+        "field": "layout",
+        "priceBasis": "COMMERCIAL",
+        "parameters": {},
+        "message": "Раскладка рассчитана по профилю совместимости."
+      }
+    ]
+  },
+  "selection": {
+    "requestedBasis": "COMMERCIAL",
+    "productionSelectable": false,
+    "commercialSelectable": false,
+    "selectedTotalRubles": null
+  },
+  "mass": {
+    "paper": {"status": "CONFIRMED", "grams": "81.000000", "reasons": []},
+    "laminate": {
+      "status": "DATA_UNAVAILABLE",
+      "grams": null,
+      "reasons": ["ROLL_COVERAGE_UNCONFIRMED", "MISSING_LAMINATE_SPECIFICATION"]
+    },
+    "total": {
+      "status": "DATA_UNAVAILABLE",
+      "grams": null,
+      "reasons": ["ROLL_COVERAGE_UNCONFIRMED", "MISSING_LAMINATE_SPECIFICATION"]
+    },
+    "diagnostics": []
+  },
+  "diagnostics": [
+    {
+      "code": "COMMERCIAL_ASSUMPTION",
+      "level": "WARNING",
+      "stage": "PLANNING",
+      "field": "lamination",
+      "priceBasis": "COMMERCIAL",
+      "parameters": {"ASSUMED_WIDTH_MM": "330", "ACTUAL_WIDTH_MM": "305"},
+      "message": "Коммерческий и фактический рулоны различаются по ширине."
+    }
+  ]
+}
+```
+
+</details>
 
 Сохранить сессионный CSRF для изменяющих HTTP-запросов, включая существующие POST расчёта, скрытое поле формы и актуальный заголовок JS. После истечения сессии восстановить введённые поля через существующий механизм, обновить контекст/CSRF и предложить ручной повтор без автоматической отправки. Проверять права на сервере по методу и действию. В первом релизе Standard, Pro, обычный и агентский прайсы и разрешённые переопределения Pro доступны всем посетителям. Будущие ограничения вводятся через заменяемую `CalculatorAccessPolicy`, контракт и начальная публичная политика реализованы на этапе 6.6.6.2. Текущая конфигурация Spring Security сохраняется. Для расчёта порт предоставляет только чтение. Заказ, резерв, списание, запись в журнал складских операций и изменение настроек отсутствуют.
 
