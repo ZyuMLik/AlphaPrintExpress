@@ -1,7 +1,6 @@
 package com.zyumlik.springboot.alphaprintexpress.calculator.v2.web;
 
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.ReferenceDataUnavailable;
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -28,33 +27,25 @@ public class CalculatorV2ErrorHandler {
                 paper ? DiagnosticDto.Stage.PRICING : DiagnosticDto.Stage.TECHNOLOGY,
                 paper ? "paper" : "technology", null, Map.of(),
                 paper ? "Каталог тарифных позиций бумаги недоступен." : "Технологические возможности недоступны.");
-        return referenceResponse(new ApiProblemDto(code, List.of(diagnostic)));
+        return response(new ApiProblemDto(code, List.of(diagnostic)));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiProblemDto> accessDenied(HttpServletRequest request) {
+    public ResponseEntity<ApiProblemDto> accessDenied() {
         var code = ApiProblemDto.Code.ACCESS_DENIED;
         var diagnostic = new DiagnosticDto(code.name(), DiagnosticDto.Level.ERROR, DiagnosticDto.Stage.ACCESS,
                 "access", null, Map.of(), "Действие недоступно для текущего пользователя.");
-        return responseFor(request, new ApiProblemDto(code, List.of(diagnostic)));
+        return response(new ApiProblemDto(code, List.of(diagnostic)));
     }
 
     @ExceptionHandler({RuntimeException.class, IOException.class})
-    public ResponseEntity<ApiProblemDto> unexpectedFailure(HttpServletRequest request) {
-        return responseFor(request, DiagnosticMapper.internalError());
+    public ResponseEntity<ApiProblemDto> unexpectedFailure() {
+        return response(DiagnosticMapper.internalError());
     }
 
-    private static ResponseEntity<ApiProblemDto> responseFor(HttpServletRequest request, ApiProblemDto problem) {
-        return "GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod())
-                ? referenceResponse(problem) : response(problem);
-    }
-
-    private static ResponseEntity<ApiProblemDto> referenceResponse(ApiProblemDto problem) {
+    static ResponseEntity<ApiProblemDto> response(ApiProblemDto problem) {
         return ResponseEntity.status(problem.status()).contentType(MediaType.APPLICATION_JSON)
                 .cacheControl(CacheControl.noStore()).body(problem);
     }
 
-    static ResponseEntity<ApiProblemDto> response(ApiProblemDto problem) {
-        return ResponseEntity.status(problem.status()).contentType(MediaType.APPLICATION_JSON).body(problem);
-    }
 }

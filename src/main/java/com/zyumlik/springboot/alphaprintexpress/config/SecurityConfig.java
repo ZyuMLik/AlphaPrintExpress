@@ -1,5 +1,8 @@
 package com.zyumlik.springboot.alphaprintexpress.config;
 
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.web.CalculatorReferenceController;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.web.CalculatorV2Controller;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.web.CalculatorV2PageController;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperEditorController;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.SessionContextController;
 import com.zyumlik.springboot.alphaprintexpress.service.MyUserDetailService;
@@ -9,7 +12,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -28,6 +30,10 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.rememberme.TokenBasedRememberMeServices;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
+import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.AndRequestMatcher;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.util.matcher.DispatcherTypeRequestMatcher;
@@ -36,6 +42,10 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+import java.util.function.Supplier;
 
 @Configuration
 @EnableWebSecurity
@@ -70,8 +80,26 @@ public class SecurityConfig {
                     new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
                     new AntPathRequestMatcher(PaperEditorController.PATH + "/**")));
         }
+        var calculateV2 = PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.POST, CalculatorV2Controller.PATH);
+        var csrfTokens = new CsrfTokenRequestHandler() {
+            private final XorCsrfTokenRequestAttributeHandler delegate = new XorCsrfTokenRequestAttributeHandler();
+
+            @Override
+            public void handle(HttpServletRequest request, HttpServletResponse response, Supplier<CsrfToken> token) {
+                delegate.handle(request, response, token);
+            }
+
+            @Override
+            public String resolveCsrfTokenValue(HttpServletRequest request, CsrfToken token) {
+                if (calculateV2.matches(request) && request.getHeader(token.getHeaderName()) == null) {
+                    return null;
+                }
+                return delegate.resolveCsrfTokenValue(request, token);
+            }
+        };
         var denied = new AccessDeniedHandlerImpl();
-        return http.csrf(Customizer.withDefaults())
+        return http.csrf(csrf -> csrf.csrfTokenRequestHandler(csrfTokens))
                 .exceptionHandling(errors -> errors.accessDeniedHandler((request, response, failure) -> {
                     if (failure instanceof CsrfException) response.setHeader("X-APE-Request-Error", "csrf");
                     denied.handle(request, response, failure);
@@ -89,6 +117,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/error").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, SessionContextController.PATH).permitAll()
+                        .requestMatchers(HttpMethod.GET, CalculatorV2PageController.PATH,
+                                CalculatorReferenceController.CAPABILITIES_PATH,
+                                CalculatorReferenceController.PAPER_POSITIONS_PATH).permitAll()
+                        .requestMatchers(HttpMethod.HEAD, CalculatorV2PageController.PATH,
+                                CalculatorReferenceController.CAPABILITIES_PATH,
+                                CalculatorReferenceController.PAPER_POSITIONS_PATH).permitAll()
+                        .requestMatchers(calculateV2).permitAll()
 
                         .requestMatchers(HttpMethod.GET,
                                 "/", "/papers", "/papersKrilova", "/papersMarksa", "/searchPapers",

@@ -19,8 +19,11 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Optional;
 
 @RestController
-@RequestMapping(path = "/api/calculator/v2", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(produces = MediaType.APPLICATION_JSON_VALUE)
 public class CalculatorReferenceController {
+    public static final String PAPER_POSITIONS_PATH = "/api/calculator/v2/paper-positions";
+    public static final String CAPABILITIES_PATH = "/api/calculator/v2/capabilities";
+
     private final PaperPositionSource paper;
     private final CalculatorTechnologySource technology;
     private final CalculatorAccessPolicy policy;
@@ -34,12 +37,12 @@ public class CalculatorReferenceController {
         this.policy = policy;
     }
 
-    @GetMapping("/paper-positions")
+    @GetMapping(PAPER_POSITIONS_PATH)
     public ResponseEntity<PaperPositionsDto> paperPositions() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(papers.map(paper.read()));
     }
 
-    @GetMapping("/capabilities")
+    @GetMapping(CAPABILITIES_PATH)
     public ResponseEntity<CapabilitiesDto> capabilities(HttpServletRequest request) {
         var snapshot = technologySnapshot();
         var principal = Optional.ofNullable(request.getUserPrincipal());

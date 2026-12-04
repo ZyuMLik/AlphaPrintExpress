@@ -3,6 +3,7 @@ package com.zyumlik.springboot.alphaprintexpress.calculator.v2.web;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.CalculateOrderResult;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.CalculatorOrderService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +18,8 @@ import static com.zyumlik.springboot.alphaprintexpress.calculator.v2.web.ApiProb
 
 @RestController
 public class CalculatorV2Controller {
+    public static final String PATH = "/api/calculator/v2/calculate";
+
     private final CalculatorOrderService service;
     private final CalculationRequestReader reader = new CalculationRequestReader();
     private final CalculationRequestMapper requests = new CalculationRequestMapper();
@@ -26,7 +29,7 @@ public class CalculatorV2Controller {
         this.service = service;
     }
 
-    @PostMapping("/api/calculator/v2/calculate")
+    @PostMapping(PATH)
     public ResponseEntity<?> calculate(HttpServletRequest request) throws IOException {
         var type = singleHeader(request, HttpHeaders.CONTENT_TYPE, UNSUPPORTED_MEDIA_TYPE);
         var encoding = singleHeader(request, HttpHeaders.CONTENT_ENCODING, UNSUPPORTED_CONTENT_ENCODING);
@@ -34,7 +37,8 @@ public class CalculatorV2Controller {
         var command = requests.map(reader.read(request.getInputStream(), length, type, encoding));
         var result = service.calculate(command, Optional.ofNullable(request.getUserPrincipal()));
         if (result instanceof CalculateOrderResult.Calculated calculated) {
-            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(responses.map(calculated));
+            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).cacheControl(CacheControl.noStore())
+                    .body(responses.map(calculated));
         }
 
         return CalculatorV2ErrorHandler.response(DiagnosticMapper.rejection((CalculateOrderResult.Rejected) result));
