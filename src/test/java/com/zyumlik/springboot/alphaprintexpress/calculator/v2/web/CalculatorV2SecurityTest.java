@@ -59,6 +59,7 @@ import org.springframework.transaction.support.SimpleTransactionStatus;
 import javax.sql.DataSource;
 import jakarta.persistence.EntityManagerFactory;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.util.List;
 import java.util.Optional;
@@ -199,7 +200,10 @@ class CalculatorV2SecurityTest {
                 .andExpect(view().name("calculator/calculator-v2"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
                 .andExpect(content().string(containsString("<h1>Калькулятор 2.0</h1>")))
-                .andExpect(content().string(containsString("name=\"_csrf\"")));
+                .andExpect(content().string(containsString("name=\"_csrf\"")))
+                .andExpect(content().string(containsString("name=\"_csrf_header\"")))
+                .andExpect(content().string(containsString("src=\"/img/logoAPE.svg\"")))
+                .andExpect(content().string(containsString("href=\"/css/calculator/calculator-v2.css\"")));
         verifyNoInteractions(service, technology, transactions, papers);
         mvc.perform(get(CAPS).session(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.modes[*].mode", hasItems("STANDARD", "PRO")))
@@ -217,6 +221,24 @@ class CalculatorV2SecurityTest {
                     .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
         }
         verifyNoInteractions(service);
+    }
+
+    @Test
+    void standardLayoutStartsWithoutAQuoteOrTechnologyCatalog() throws Exception {
+        var response = mvc.perform(get(PAGE)).andExpect(status().isOk()).andReturn().getResponse();
+        var html = response.getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html).containsSubsequence("Изделие", "Бумага", "Рассчитать", "Ламинация", "Постпечатка", "Результат")
+                .containsSubsequence("value=\"4+0\"", "value=\"4+4\"", "value=\"4+1\"", "value=\"1+0\"", "value=\"1+1\"", "value=\"0+0\"")
+                .contains("type=\"submit\" disabled", "value=\"POUCH\" disabled", "cv2-paper-popover",
+                        "cv2-paper-densities", "cv2-film-thickness", "cv2-stepper", "Заказ ещё не рассчитан.",
+                        "Стоимость заказа\">—</output>", "Масса тиража, г\">—</output>",
+                        "Раскладка изделий", "Детализация стоимости", "Для клиента", "Для производства")
+                .doesNotContain("102 ₽", "120 ₽", "155,25 г", "Меловка TITAN", "Демо:", "sheetMm", "intervalMm");
+        mvc.perform(get("/css/calculator/calculator-v2.css")).andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/css"));
+        mvc.perform(get("/img/logoAPE.svg")).andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("image/svg+xml"));
+        verifyNoCalculationReads();
     }
 
     @ParameterizedTest

@@ -4,11 +4,251 @@
     <meta charset="UTF-8">
     <title>Калькулятор 2.0 — АльфаПринт Экспресс</title>
     <th:block th:replace="~{blocks :: bootstrap}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/calculator/calculator-v2.css}">
 </head>
 <body>
 <th:block th:insert="~{blocks :: header}"></th:block>
-<main class="container">
-    <h1>Калькулятор 2.0</h1>
+<main class="ape-calculator-v2">
+    <div class="cv2-toolbar">
+        <h1>Калькулятор 2.0</h1>
+        <fieldset class="cv2-toolbar-group">
+            <legend>Прайс</legend>
+            <div class="cv2-segment">
+                <label><input type="radio" name="priceList" value="STANDARD" form="cv2-order" checked><span>Обычный</span></label>
+                <label><input type="radio" name="priceList" value="AGENCY" form="cv2-order"><span>Агентский</span></label>
+            </div>
+        </fieldset>
+        <fieldset class="cv2-toolbar-group">
+            <legend>Режим</legend>
+            <div class="cv2-segment">
+                <label><input type="radio" name="mode" value="STANDARD" form="cv2-order" checked><span>Standard</span></label>
+                <label><input type="radio" name="mode" value="PRO" form="cv2-order" disabled><span>Pro</span></label>
+            </div>
+        </fieldset>
+    </div>
+
+    <div class="cv2-layout">
+        <form class="cv2-order" id="cv2-order" autocomplete="off" method="post" aria-label="Параметры заказа">
+            <div class="cv2-panel">
+                <section class="cv2-section" aria-labelledby="cv2-product-heading">
+                    <h2 id="cv2-product-heading">Изделие</h2>
+                    <fieldset class="cv2-group">
+                        <legend>Формат изделия</legend>
+                        <div class="cv2-chips">
+                            <button th:each="format : ${ {'Визитки', 'А6', 'А5', 'А4', 'А3', 'Другой'} }"
+                                    class="cv2-chip" type="button" disabled th:text="${format}"></button>
+                        </div>
+                    </fieldset>
+                    <div class="cv2-dimensions">
+                        <label for="cv2-width">Ширина
+                            <span class="cv2-number">
+                                <input id="cv2-width" name="widthMm" type="number" step="any" inputmode="decimal"
+                                       aria-label="Ширина, мм">
+                                <span aria-hidden="true">мм</span>
+                            </span>
+                        </label>
+                        <label for="cv2-height">Высота
+                            <span class="cv2-number">
+                                <input id="cv2-height" name="heightMm" type="number" step="any" inputmode="decimal"
+                                       aria-label="Высота, мм">
+                                <span aria-hidden="true">мм</span>
+                            </span>
+                        </label>
+                        <label for="cv2-quantity">Тираж
+                            <span class="cv2-number">
+                                <input id="cv2-quantity" name="quantity" type="number" step="1" inputmode="numeric"
+                                       aria-label="Тираж, шт.">
+                                <span aria-hidden="true">шт.</span>
+                            </span>
+                        </label>
+                    </div>
+                    <fieldset class="cv2-group cv2-spaced">
+                        <legend>Цветность</legend>
+                        <div class="cv2-chroma">
+                            <label th:each="chroma, option : ${ {'4+0', '4+4', '4+1', '1+0', '1+1', '0+0'} }">
+                                <input type="radio" name="chroma" th:value="${chroma}">
+                                <span class="cv2-ink-choice">
+                                    <span th:if="${option.index < 3}" class="cv2-cmyk" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                                    <span th:unless="${option.index < 3}" class="cv2-ink" th:classappend="${option.last} ? 'cv2-ink-empty'" aria-hidden="true"></span>
+                                    <span th:text="${chroma}"></span>
+                                </span>
+                            </label>
+                        </div>
+                    </fieldset>
+                </section>
+
+                <section class="cv2-section" aria-labelledby="cv2-paper-heading">
+                    <h2 id="cv2-paper-heading">Бумага</h2>
+                    <details class="cv2-paper-picker">
+                        <summary class="cv2-paper-trigger">Выбрать материал <span aria-hidden="true">▾</span></summary>
+                        <div class="cv2-paper-popover">
+                            <label for="cv2-paper-search">Поиск по названию и плотности</label>
+                            <input id="cv2-paper-search" type="search" placeholder="Поиск бумаги" disabled>
+                            <p class="cv2-note">Справочник бумаги пока не подключён.</p>
+                            <ul class="cv2-paper-options" id="cv2-paper-options" hidden></ul>
+                        </div>
+                    </details>
+                    <fieldset class="cv2-group cv2-spaced">
+                        <legend>Плотность, г/м²</legend>
+                        <div class="cv2-chips" id="cv2-paper-densities">
+                            <button class="cv2-chip" type="button" disabled>Нет данных</button>
+                        </div>
+                    </fieldset>
+                </section>
+
+                <section class="cv2-section" aria-label="Действия с заказом">
+                    <div class="cv2-actions">
+                        <button class="cv2-calculate" type="submit" disabled aria-describedby="cv2-calculation-note">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                                <rect x="5" y="3" width="14" height="18" rx="2"/>
+                                <path d="M8 7h8M8 12h1m6 0h1m-8 4h1m6 0h1"/>
+                            </svg>
+                            <span>Рассчитать</span><kbd aria-hidden="true">Enter</kbd>
+                        </button>
+                        <button class="cv2-button" type="reset"><span aria-hidden="true">↻</span> Сброс</button>
+                    </div>
+                    <p class="cv2-note" id="cv2-calculation-note">Расчёт пока не подключён.</p>
+                </section>
+            </div>
+
+            <div class="cv2-panel">
+                <section class="cv2-section cv2-lamination" aria-labelledby="cv2-lamination-heading">
+                    <h2 id="cv2-lamination-heading">Ламинация</h2>
+                    <fieldset class="cv2-group">
+                        <legend class="visually-hidden">Способ ламинации</legend>
+                        <div class="cv2-chips cv2-choices">
+                            <label><input type="radio" name="lamination" value="NONE" checked><span>Без ламинации</span></label>
+                            <label><input type="radio" name="lamination" value="ROLL"><span>Рулонная</span></label>
+                            <label><input type="radio" name="lamination" value="POUCH" disabled aria-describedby="cv2-pouch-note"><span>Пакетная</span></label>
+                        </div>
+                    </fieldset>
+                    <p class="cv2-note" id="cv2-pouch-note">Пакетная ламинация будет доступна в будущем релизе.</p>
+                    <div class="cv2-roll-settings">
+                        <fieldset class="cv2-group cv2-spaced" disabled aria-describedby="cv2-film-note">
+                            <legend>Материал</legend>
+                            <div class="cv2-chips">
+                                <button class="cv2-chip" type="button">Глянец</button>
+                                <button class="cv2-chip" type="button">Матовая</button>
+                                <button class="cv2-chip" type="button">Специальные материалы</button>
+                            </div>
+                        </fieldset>
+                        <fieldset class="cv2-group cv2-spaced" disabled>
+                            <legend>Толщина, мкм</legend>
+                            <div class="cv2-chips" id="cv2-film-thickness">
+                                <button class="cv2-chip" type="button">Нет данных</button>
+                            </div>
+                        </fieldset>
+                        <p class="cv2-note" id="cv2-film-note">Справочник плёнок пока не подключён.</p>
+                    </div>
+                </section>
+
+                <section class="cv2-section" aria-labelledby="cv2-finishing-heading">
+                    <h2 id="cv2-finishing-heading">Постпечатка</h2>
+                    <div class="cv2-checks">
+                        <label><input name="CUTTING" type="checkbox"> Резка</label>
+                        <label><input name="ROUND_CORNERS" type="checkbox"> Скругление углов</label>
+                        <label><input name="BADGE_HOLE" type="checkbox"> Отверстие под бейдж</label>
+                    </div>
+                    <div class="cv2-operations">
+                        <div class="cv2-operation" th:each="operation : ${ {
+                                {'CREASING', 'Биговка', 'линий'},
+                                {'FOLDING', 'Фальцовка', 'сгибов'},
+                                {'PERFORATION', 'Перфорация', 'линий'},
+                                {'DRILLING', 'Сверление', 'отверстий'}} }">
+                            <label th:for="${'cv2-' + operation[0]}"><span th:text="${operation[1]}"></span>
+                                <small th:text="${operation[2]}"></small></label>
+                            <div class="cv2-stepper">
+                                <button type="button" disabled th:aria-label="${operation[1] + ': уменьшить количество'}">−</button>
+                                <input th:id="${'cv2-' + operation[0]}" th:name="${operation[0]}" type="number"
+                                       min="0" step="1" value="0" inputmode="numeric">
+                                <button type="button" disabled th:aria-label="${operation[1] + ': увеличить количество'}">+</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </form>
+
+        <aside class="cv2-panel cv2-result" aria-labelledby="cv2-result-heading">
+            <section class="cv2-section cv2-quote">
+                <h2 id="cv2-result-heading">Результат</h2>
+                <p class="cv2-note" id="cv2-result-status" role="status">Заказ ещё не рассчитан.</p>
+                <div class="cv2-price-line">
+                    <div><div class="cv2-price-label">Выбранная стоимость</div><output id="cv2-total" class="cv2-total" aria-label="Стоимость заказа">—</output></div>
+                    <output id="cv2-unit-price" class="cv2-unit-price" aria-label="Цена изделия">— ₽/шт.</output>
+                </div>
+                <div class="cv2-bases" role="group" aria-label="Основание цены">
+                    <button class="cv2-basis" type="button" value="COMMERCIAL" disabled aria-pressed="false">
+                        <strong>Коммерческий</strong><span class="cv2-basis-amount">—</span>
+                        <span>Листы · вместимость</span><span>Условная ширина: —</span>
+                    </button>
+                    <button class="cv2-basis" type="button" value="PRODUCTION" disabled aria-pressed="true">
+                        <strong>Производственный</strong><span class="cv2-basis-amount">—</span>
+                        <span>Листы · вместимость</span><span>Фактический рулон: —</span>
+                    </button>
+                </div>
+            </section>
+            <p class="cv2-warning" id="cv2-roll-warning" role="status" hidden></p>
+
+            <section class="cv2-section" aria-labelledby="cv2-layout-heading">
+                <div class="cv2-layout-head">
+                    <h2 id="cv2-layout-heading">Раскладка изделий</h2>
+                    <div class="cv2-segment cv2-layout-bases" role="group" aria-label="Вариант раскладки">
+                        <button type="button" disabled>Коммерция</button>
+                        <button type="button" disabled aria-pressed="true">Производство</button>
+                    </div>
+                </div>
+                <div class="cv2-diagram">
+                    <figure class="cv2-sheet">
+                        <svg viewBox="-72 -68 573 405" role="img" aria-labelledby="cv2-sheet-title">
+                            <title id="cv2-sheet-title">Пустая схема листа</title>
+                            <rect x="0" y="0" width="487" height="324" class="cv2-sheet-outline"/>
+                            <path d="M0 -5V-20H487V-5M-5 0H-24V324H-5M9 -26L0 -20L9 -14M478 -26L487 -20L478 -14M-30 9L-24 0L-18 9M-30 315L-24 324L-18 315"
+                                  class="cv2-dimension-line"/>
+                            <text x="243.5" y="-30" id="cv2-sheet-length">— мм</text>
+                            <text x="-162" y="-30" transform="rotate(-90)" id="cv2-sheet-width">— мм</text>
+                        </svg>
+                        <figcaption>Схема появится после расчёта</figcaption>
+                    </figure>
+                    <dl class="cv2-specs">
+                        <div><dt>Печатный лист</dt><dd id="cv2-spec-sheet">—</dd></div>
+                        <div><dt>На листе</dt><dd id="cv2-spec-capacity">—</dd></div>
+                        <div><dt>Листов</dt><dd id="cv2-spec-sheets">—</dd></div>
+                        <div><dt>Сетка</dt><dd id="cv2-spec-grid">—</dd></div>
+                        <div><dt>Интервал</dt><dd id="cv2-spec-interval">—</dd></div>
+                    </dl>
+                </div>
+            </section>
+
+            <section class="cv2-section" aria-labelledby="cv2-mass-heading">
+                <div class="cv2-mass">
+                    <h2 id="cv2-mass-heading">Масса тиража</h2>
+                    <output id="cv2-mass" aria-label="Масса тиража, г">—</output>
+                </div>
+                <p class="cv2-note">Без упаковки, тонера и отходов.</p>
+            </section>
+            <section class="cv2-section">
+                <details>
+                    <summary>Детализация стоимости</summary>
+                    <table class="cv2-breakdown" aria-label="Детализация стоимости">
+                        <thead><tr><th scope="col">Операция</th><th scope="col">Коммерч.</th><th scope="col">Произв.</th></tr></thead>
+                        <tbody>
+                        <tr th:each="item : ${ {'Бумага', 'Печать', 'Ламинация', 'Постпечатка', 'До округления', 'Итого'} }">
+                            <th scope="row" th:text="${item}"></th><td>—</td><td>—</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </details>
+            </section>
+            <section class="cv2-section" aria-labelledby="cv2-copy-heading">
+                <h2 id="cv2-copy-heading">Копировать результат</h2>
+                <div class="cv2-copy">
+                    <button class="cv2-button" type="button" disabled><span>Для клиента</span><small>Цена и параметры</small></button>
+                    <button class="cv2-button" type="button" disabled><span>Для производства</span><small>Листы и раскладка</small></button>
+                </div>
+            </section>
+        </aside>
+    </div>
 </main>
 </body>
 </html>
