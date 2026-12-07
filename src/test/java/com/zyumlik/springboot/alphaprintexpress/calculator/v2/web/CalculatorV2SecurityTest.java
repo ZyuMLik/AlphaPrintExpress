@@ -228,14 +228,19 @@ class CalculatorV2SecurityTest {
         var response = mvc.perform(get(PAGE)).andExpect(status().isOk()).andReturn().getResponse();
         var html = response.getContentAsString(StandardCharsets.UTF_8);
         assertThat(html).containsSubsequence("Изделие", "Бумага", "Рассчитать", "Ламинация", "Постпечатка", "Результат")
-                .containsSubsequence("value=\"4+0\"", "value=\"4+4\"", "value=\"4+1\"", "value=\"1+0\"", "value=\"1+1\"", "value=\"0+0\"")
                 .contains("type=\"submit\" disabled", "value=\"POUCH\" disabled", "cv2-paper-popover",
-                        "cv2-paper-densities", "cv2-film-thickness", "cv2-stepper", "Заказ ещё не рассчитан.",
+                        "cv2-paper-densities", "cv2-film-thickness", "cv2-stepper", "Заказ ещё не рассчитан.", "cv2-chroma",
+                        "data-paper-url=\"/api/calculator/v2/paper-positions\"",
+                        "data-capabilities-url=\"/api/calculator/v2/capabilities\"",
+                        "src=\"/js/calculator/v2/setup.mjs\"",
                         "Стоимость заказа\">—</output>", "Масса тиража, г\">—</output>",
                         "Раскладка изделий", "Детализация стоимости", "Для клиента", "Для производства")
                 .doesNotContain("102 ₽", "120 ₽", "155,25 г", "Меловка TITAN", "Демо:", "sheetMm", "intervalMm");
         mvc.perform(get("/css/calculator/calculator-v2.css")).andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/css"));
+        for (String file : List.of("setup", "references", "paper-picker", "capabilities")) {
+            mvc.perform(get("/js/calculator/v2/" + file + ".mjs")).andExpect(status().isOk());
+        }
         mvc.perform(get("/img/logoAPE.svg")).andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("image/svg+xml"));
         verifyNoCalculationReads();

@@ -1,0 +1,28 @@
+import {createReference, paperStatus, capabilitiesStatus} from './references.mjs';
+import {attachPaperPicker} from './paper-picker.mjs';
+import {attachCapabilities} from './capabilities.mjs';
+
+const root = document.querySelector('.ape-calculator-v2');
+const paper = attachPaperPicker(root);
+const capabilities = attachCapabilities(root);
+
+function connect(name, url, classify, view) {
+    const reload = root.querySelector('#cv2-' + name + '-reload');
+    const reloadLabel = reload.getAttribute('aria-label');
+    const resource = createReference(async signal => {
+        const {data} = await window.apeRequest.request(url, {
+            mode: 'same-origin', cache: 'no-store', headers: {Accept: 'application/json'}, signal
+        });
+        return data;
+    }, classify, state => {
+        reload.disabled = ['loading', 'refreshing'].includes(state.status);
+        reload.textContent = state.status === 'error' ? 'Повторить загрузку' : 'Обновить';
+        reload.setAttribute('aria-label', reloadLabel.replace('Обновить', reload.textContent));
+        view.render(state);
+    });
+    reload.addEventListener('click', () => resource.reload());
+    return resource.reload();
+}
+
+connect('paper', root.dataset.paperUrl, paperStatus, paper);
+connect('capabilities', root.dataset.capabilitiesUrl, capabilitiesStatus, capabilities);

@@ -5,26 +5,30 @@
     <title>Калькулятор 2.0 — АльфаПринт Экспресс</title>
     <th:block th:replace="~{blocks :: bootstrap}"></th:block>
     <link rel="stylesheet" th:href="@{/css/calculator/calculator-v2.css}">
+    <script defer th:src="@{/js/request-feedback.js}" th:attr="data-login-url=@{/login},data-session-url=@{/api/session-context}"></script>
+    <script type="module" th:src="@{/js/calculator/v2/setup.mjs}"></script>
 </head>
 <body>
 <th:block th:insert="~{blocks :: header}"></th:block>
-<main class="ape-calculator-v2">
+<main class="ape-calculator-v2"
+      th:attr="data-paper-url=@{/api/calculator/v2/paper-positions},data-capabilities-url=@{/api/calculator/v2/capabilities}">
     <div class="cv2-toolbar">
         <h1>Калькулятор 2.0</h1>
         <fieldset class="cv2-toolbar-group">
             <legend>Прайс</legend>
             <div class="cv2-segment">
-                <label><input type="radio" name="priceList" value="STANDARD" form="cv2-order" checked><span>Обычный</span></label>
-                <label><input type="radio" name="priceList" value="AGENCY" form="cv2-order"><span>Агентский</span></label>
+                <label><input type="radio" name="priceList" value="STANDARD" form="cv2-order" disabled checked><span>Обычный</span></label>
+                <label><input type="radio" name="priceList" value="AGENCY" form="cv2-order" disabled><span>Агентский</span></label>
             </div>
         </fieldset>
         <fieldset class="cv2-toolbar-group">
             <legend>Режим</legend>
             <div class="cv2-segment">
-                <label><input type="radio" name="mode" value="STANDARD" form="cv2-order" checked><span>Standard</span></label>
-                <label><input type="radio" name="mode" value="PRO" form="cv2-order" disabled><span>Pro</span></label>
+                <label><input type="radio" name="mode" value="STANDARD" form="cv2-order" disabled checked><span>Standard</span></label>
+                <label><input type="radio" name="mode" value="PRO" form="cv2-order" disabled aria-describedby="cv2-pro-note"><span>Pro</span></label>
             </div>
         </fieldset>
+        <p id="cv2-pro-note" class="cv2-note"></p>
     </div>
 
     <div class="cv2-layout">
@@ -64,36 +68,32 @@
                     </div>
                     <fieldset class="cv2-group cv2-spaced">
                         <legend>Цветность</legend>
-                        <div class="cv2-chroma">
-                            <label th:each="chroma, option : ${ {'4+0', '4+4', '4+1', '1+0', '1+1', '0+0'} }">
-                                <input type="radio" name="chroma" th:value="${chroma}">
-                                <span class="cv2-ink-choice">
-                                    <span th:if="${option.index < 3}" class="cv2-cmyk" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-                                    <span th:unless="${option.index < 3}" class="cv2-ink" th:classappend="${option.last} ? 'cv2-ink-empty'" aria-hidden="true"></span>
-                                    <span th:text="${chroma}"></span>
-                                </span>
-                            </label>
-                        </div>
+                        <div class="cv2-chroma" id="cv2-chroma"></div>
                     </fieldset>
                 </section>
 
                 <section class="cv2-section" aria-labelledby="cv2-paper-heading">
-                    <h2 id="cv2-paper-heading">Бумага</h2>
-                    <details class="cv2-paper-picker">
-                        <summary class="cv2-paper-trigger">Выбрать материал <span aria-hidden="true">▾</span></summary>
+                    <div class="cv2-reference-head">
+                        <h2 id="cv2-paper-heading">Бумага</h2>
+                        <button class="cv2-reload" id="cv2-paper-reload" type="button" aria-label="Обновить справочник бумаги">Обновить</button>
+                    </div>
+                    <p class="cv2-note" id="cv2-paper-status" role="status"></p>
+                    <details class="cv2-paper-picker" id="cv2-paper-picker">
+                        <summary class="cv2-paper-trigger"><span id="cv2-paper-name">Выбрать материал</span><span aria-hidden="true">▾</span></summary>
                         <div class="cv2-paper-popover">
                             <label for="cv2-paper-search">Поиск по названию и плотности</label>
-                            <input id="cv2-paper-search" type="search" placeholder="Поиск бумаги" disabled>
-                            <p class="cv2-note">Справочник бумаги пока не подключён.</p>
-                            <ul class="cv2-paper-options" id="cv2-paper-options" hidden></ul>
+                            <input id="cv2-paper-search" type="search" placeholder="Поиск бумаги" role="combobox"
+                                   aria-autocomplete="list" aria-controls="cv2-paper-options" aria-expanded="false" disabled>
+                            <ul class="cv2-paper-options" id="cv2-paper-options" role="listbox" aria-label="Материалы"></ul>
+                            <p class="cv2-note" id="cv2-paper-no-matches" hidden>Подходящая бумага не найдена.</p>
                         </div>
                     </details>
                     <fieldset class="cv2-group cv2-spaced">
                         <legend>Плотность, г/м²</legend>
-                        <div class="cv2-chips" id="cv2-paper-densities">
-                            <button class="cv2-chip" type="button" disabled>Нет данных</button>
-                        </div>
+                        <div class="cv2-chips" id="cv2-paper-densities"></div>
                     </fieldset>
+                    <div class="cv2-chips" id="cv2-paper-positions" role="group" aria-label="Метки формата тарифных позиций" hidden></div>
+                    <p class="cv2-note" id="cv2-paper-selection-note" role="status"></p>
                 </section>
 
                 <section class="cv2-section" aria-label="Действия с заказом">
@@ -105,7 +105,7 @@
                             </svg>
                             <span>Рассчитать</span><kbd aria-hidden="true">Enter</kbd>
                         </button>
-                        <button class="cv2-button" type="reset"><span aria-hidden="true">↻</span> Сброс</button>
+                        <button class="cv2-button" type="reset" disabled><span aria-hidden="true">↻</span> Сброс</button>
                     </div>
                     <p class="cv2-note" id="cv2-calculation-note">Расчёт пока не подключён.</p>
                 </section>
@@ -113,58 +113,64 @@
 
             <div class="cv2-panel">
                 <section class="cv2-section cv2-lamination" aria-labelledby="cv2-lamination-heading">
-                    <h2 id="cv2-lamination-heading">Ламинация</h2>
+                    <div class="cv2-reference-head">
+                        <h2 id="cv2-lamination-heading">Ламинация</h2>
+                        <button class="cv2-reload" id="cv2-capabilities-reload" type="button" aria-label="Обновить технологические возможности">Обновить</button>
+                    </div>
+                    <p class="cv2-note" id="cv2-capabilities-status" role="status"></p>
                     <fieldset class="cv2-group">
                         <legend class="visually-hidden">Способ ламинации</legend>
                         <div class="cv2-chips cv2-choices">
                             <label><input type="radio" name="lamination" value="NONE" checked><span>Без ламинации</span></label>
-                            <label><input type="radio" name="lamination" value="ROLL"><span>Рулонная</span></label>
+                            <label><input type="radio" name="lamination" value="ROLL" disabled aria-describedby="cv2-roll-catalog-status"><span>Рулонная</span></label>
                             <label><input type="radio" name="lamination" value="POUCH" disabled aria-describedby="cv2-pouch-note"><span>Пакетная</span></label>
                         </div>
                     </fieldset>
                     <p class="cv2-note" id="cv2-pouch-note">Пакетная ламинация будет доступна в будущем релизе.</p>
+                    <p class="cv2-note" id="cv2-roll-catalog-status" role="status"></p>
                     <div class="cv2-roll-settings">
-                        <fieldset class="cv2-group cv2-spaced" disabled aria-describedby="cv2-film-note">
+                        <fieldset class="cv2-group cv2-spaced">
                             <legend>Материал</legend>
-                            <div class="cv2-chips">
-                                <button class="cv2-chip" type="button">Глянец</button>
-                                <button class="cv2-chip" type="button">Матовая</button>
-                                <button class="cv2-chip" type="button">Специальные материалы</button>
-                            </div>
+                            <div class="cv2-chips" id="cv2-film-materials"></div>
                         </fieldset>
-                        <fieldset class="cv2-group cv2-spaced" disabled>
+                        <fieldset class="cv2-group cv2-spaced" aria-describedby="cv2-film-info">
                             <legend>Толщина, мкм</legend>
-                            <div class="cv2-chips" id="cv2-film-thickness">
-                                <button class="cv2-chip" type="button">Нет данных</button>
-                            </div>
+                            <div class="cv2-chips" id="cv2-film-thickness"></div>
                         </fieldset>
-                        <p class="cv2-note" id="cv2-film-note">Справочник плёнок пока не подключён.</p>
+                        <p class="cv2-note" id="cv2-film-info" role="status"></p>
+                        <p class="cv2-note" id="cv2-roll-sides"></p>
                     </div>
                 </section>
 
                 <section class="cv2-section" aria-labelledby="cv2-finishing-heading">
                     <h2 id="cv2-finishing-heading">Постпечатка</h2>
                     <div class="cv2-checks">
-                        <label><input name="CUTTING" type="checkbox"> Резка</label>
-                        <label><input name="ROUND_CORNERS" type="checkbox"> Скругление углов</label>
-                        <label><input name="BADGE_HOLE" type="checkbox"> Отверстие под бейдж</label>
+                        <label data-operation><input name="CUTTING" type="checkbox" disabled> <span data-operation-label>Резка</span></label>
+                        <label data-operation><input name="ROUND_CORNERS" type="checkbox" disabled> <span data-operation-label>Скругление углов</span></label>
+                        <label data-operation><input name="BADGE_HOLE" type="checkbox" disabled> <span data-operation-label>Отверстие под бейдж</span></label>
                     </div>
                     <div class="cv2-operations">
-                        <div class="cv2-operation" th:each="operation : ${ {
+                        <div class="cv2-operation" data-operation th:each="operation : ${ {
                                 {'CREASING', 'Биговка', 'линий'},
                                 {'FOLDING', 'Фальцовка', 'сгибов'},
                                 {'PERFORATION', 'Перфорация', 'линий'},
                                 {'DRILLING', 'Сверление', 'отверстий'}} }">
-                            <label th:for="${'cv2-' + operation[0]}"><span th:text="${operation[1]}"></span>
+                            <label th:for="${'cv2-' + operation[0]}"><span data-operation-label th:text="${operation[1]}"></span>
                                 <small th:text="${operation[2]}"></small></label>
                             <div class="cv2-stepper">
-                                <button type="button" disabled th:aria-label="${operation[1] + ': уменьшить количество'}">−</button>
+                                <button type="button" disabled data-step="down" th:aria-label="${operation[1] + ': уменьшить количество'}">−</button>
                                 <input th:id="${'cv2-' + operation[0]}" th:name="${operation[0]}" type="number"
-                                       min="0" step="1" value="0" inputmode="numeric">
-                                <button type="button" disabled th:aria-label="${operation[1] + ': увеличить количество'}">+</button>
+                                       min="0" step="1" value="0" inputmode="numeric" disabled>
+                                <button type="button" disabled data-step="up" th:aria-label="${operation[1] + ': увеличить количество'}">+</button>
                             </div>
                         </div>
                     </div>
+                </section>
+                <section class="cv2-section" id="cv2-technology" hidden>
+                    <details>
+                        <summary>Автоматические параметры</summary>
+                        <dl class="cv2-specs cv2-technology-values" id="cv2-technology-values"></dl>
+                    </details>
                 </section>
             </div>
         </form>
