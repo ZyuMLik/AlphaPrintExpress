@@ -1,3 +1,5 @@
+import {standardDefaults} from './standard-order.mjs';
+
 const surfaces = {GLOSSY: 'Глянец', MATTE: 'Матовая'};
 const orientations = {AS_GIVEN: 'Исходная', ROTATED_90: 'Поворот на 90°'};
 const chromaOrder = ['4+0', '4+4', '4+1', '1+0', '1+1', '0+0'];
@@ -54,7 +56,7 @@ export function resolveRollSelection(choices, intent) {
     return {kind: 'ROLL', status: row ? 'CONFIRMED' : 'UNCONFIRMED', intent, material, row};
 }
 
-export function attachCapabilities(root) {
+export function attachCapabilities(root, changed) {
     const byId = id => root.querySelector('#cv2-' + id);
     const priceLists = [...root.querySelectorAll('input[name="priceList"]')];
     const standard = root.querySelector('input[name="mode"][value="STANDARD"]');
@@ -71,6 +73,11 @@ export function attachCapabilities(root) {
     let ready = false;
     let filmChoices = [];
     let rollIntent = null;
+    let initialAccess = true;
+    let selectedChroma = standardDefaults.chroma;
+    let availableChroma;
+
+    chroma.addEventListener('change', event => { selectedChroma = event.target.value; });
 
     const laminationSelection = () => resolveRollSelection(filmChoices, rollIntent);
     roll.addEventListener('change', () => {
@@ -98,17 +105,15 @@ export function attachCapabilities(root) {
         return button;
     }
 
-    function renderChroma(options, defaultChroma) {
-        const previous = chroma.querySelector('input:checked')?.value;
+    function renderChroma(options) {
         const visible = visibleChroma(options);
-        const selected = visible.some(option => option.code === previous) ? previous : defaultChroma;
         chroma.replaceChildren(...visible.map(({code, label}) => {
             const item = element('label', '');
             const radio = element('input', '');
             radio.type = 'radio';
             radio.name = 'chroma';
             radio.value = code;
-            radio.checked = code === selected;
+            radio.checked = code === selectedChroma;
             const face = element('span', '', 'cv2-ink-choice');
             const color = code.startsWith('4');
             const icon = element('span', '', color ? 'cv2-cmyk' : code === '0+0' ? 'cv2-ink cv2-ink-empty' : 'cv2-ink');
@@ -121,23 +126,11 @@ export function attachCapabilities(root) {
         }));
     }
 
-    for (const item of finishing) {
-        const input = item.querySelector('input');
-        item.querySelectorAll('[data-step]').forEach(button => button.addEventListener('click', () => {
-            if (button.dataset.step === 'up') input.stepUp();
-            else input.stepDown();
-            input.dispatchEvent(new Event('input', {bubbles: true}));
-        }));
-    }
-
     function renderFinishing(options) {
         for (const item of finishing) {
             const input = item.querySelector('input');
             const kind = input.type === 'checkbox' ? 'BINARY' : 'NON_NEGATIVE_INTEGER';
             const option = options?.find(row => row.operation === input.name && row.quantityKind === kind);
-            item.hidden = Boolean(options) && !option;
-            input.disabled = !option;
-            item.querySelectorAll('[data-step]').forEach(button => { button.disabled = !option; });
             if (option) {
                 item.querySelector('[data-operation-label]').textContent = option.label;
                 const unit = item.querySelector('small');
@@ -160,6 +153,7 @@ export function attachCapabilities(root) {
                     : materials.querySelectorAll(':scope > button');
                 [...groupButtons].find(button => button.getAttribute('aria-pressed') === 'true')
                     ?.focus({preventScroll: true});
+                changed();
             }));
         }
         const open = materials.querySelector('details')?.open;
@@ -182,6 +176,7 @@ export function attachCapabilities(root) {
                     thicknessMicrons: row.thicknessMicrons, physicalWidthMm: row.physicalWidthMm};
                 renderFilms();
                 thickness.children[index]?.focus({preventScroll: true});
+                changed();
             });
         }));
         if (selectedRow && material) {
@@ -206,6 +201,17 @@ export function attachCapabilities(root) {
 
     return {
         laminationSelection,
+        chromaSelection: () => selectedChroma,
+        reset() {
+            selectedChroma = standardDefaults.chroma;
+            if (availableChroma) renderChroma(availableChroma);
+            else chroma.querySelectorAll('input').forEach(input => { input.checked = false; });
+            rollIntent = null;
+            noRoll.checked = true;
+            const special = materials.querySelector('details');
+            if (special) special.open = false;
+            renderFilms();
+        },
         render(state) {
             ready = state.status === 'ready';
             status.textContent = {
@@ -218,11 +224,17 @@ export function attachCapabilities(root) {
             byId('pro-note').textContent = !data ? '' : proAllowed
                 ? 'Интерфейс Pro ещё не подключён.' : 'Режим Pro недоступен для текущего доступа.';
             standard.disabled = !data?.modes.some(item => item.mode === 'STANDARD');
+            if (initialAccess && data) {
+                standard.checked = !standard.disabled;
+                const preferred = priceLists.find(input => input.value === standardDefaults.priceList);
+                preferred.checked = data.priceLists.includes(preferred.value);
+                initialAccess = false;
+            }
             for (const input of priceLists) {
                 input.disabled = !data?.priceLists.includes(input.value);
-                if (data && input.disabled) input.checked = false;
             }
-            if (data) renderChroma(data.chromaOptions, data.defaults.chroma);
+            availableChroma = data?.chromaOptions;
+            if (availableChroma) renderChroma(availableChroma);
             else chroma.querySelectorAll('input').forEach(input => { input.disabled = true; });
             renderFinishing(data?.finishingOperations);
 

@@ -238,7 +238,7 @@ class CalculatorV2SecurityTest {
                 .doesNotContain("102 ₽", "120 ₽", "155,25 г", "Меловка TITAN", "Демо:", "sheetMm", "intervalMm");
         mvc.perform(get("/css/calculator/calculator-v2.css")).andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/css"));
-        for (String file : List.of("setup", "references", "paper-picker", "capabilities")) {
+        for (String file : List.of("setup", "references", "paper-picker", "capabilities", "standard-form", "standard-order")) {
             mvc.perform(get("/js/calculator/v2/" + file + ".mjs")).andExpect(status().isOk());
         }
         mvc.perform(get("/img/logoAPE.svg")).andExpect(status().isOk())

@@ -14,17 +14,17 @@
       th:attr="data-paper-url=@{/api/calculator/v2/paper-positions},data-capabilities-url=@{/api/calculator/v2/capabilities}">
     <div class="cv2-toolbar">
         <h1>Калькулятор 2.0</h1>
-        <fieldset class="cv2-toolbar-group">
+        <fieldset class="cv2-toolbar-group" id="cv2-price-list">
             <legend>Прайс</legend>
             <div class="cv2-segment">
-                <label><input type="radio" name="priceList" value="STANDARD" form="cv2-order" disabled checked><span>Обычный</span></label>
+                <label><input type="radio" name="priceList" value="STANDARD" form="cv2-order" disabled><span>Обычный</span></label>
                 <label><input type="radio" name="priceList" value="AGENCY" form="cv2-order" disabled><span>Агентский</span></label>
             </div>
         </fieldset>
-        <fieldset class="cv2-toolbar-group">
+        <fieldset class="cv2-toolbar-group" id="cv2-mode">
             <legend>Режим</legend>
             <div class="cv2-segment">
-                <label><input type="radio" name="mode" value="STANDARD" form="cv2-order" disabled checked><span>Standard</span></label>
+                <label><input type="radio" name="mode" value="STANDARD" form="cv2-order" disabled><span>Standard</span></label>
                 <label><input type="radio" name="mode" value="PRO" form="cv2-order" disabled aria-describedby="cv2-pro-note"><span>Pro</span></label>
             </div>
         </fieldset>
@@ -39,28 +39,30 @@
                     <fieldset class="cv2-group">
                         <legend>Формат изделия</legend>
                         <div class="cv2-chips">
-                            <button th:each="format : ${ {'Визитки', 'А6', 'А5', 'А4', 'А3', 'Другой'} }"
-                                    class="cv2-chip" type="button" disabled th:text="${format}"></button>
+                            <button th:each="format : ${ {{'cards', 'Визитки'}, {'A6', 'А6'}, {'A5', 'А5'},
+                                    {'A4', 'А4'}, {'A3', 'А3'}, {'other', 'Другой'}} }"
+                                    class="cv2-chip" type="button" disabled th:data-format="${format[0]}"
+                                    th:text="${format[1]}"></button>
                         </div>
                     </fieldset>
                     <div class="cv2-dimensions">
                         <label for="cv2-width">Ширина
                             <span class="cv2-number">
-                                <input id="cv2-width" name="widthMm" type="number" step="any" inputmode="decimal"
+                                <input id="cv2-width" name="widthMm" type="text" inputmode="decimal"
                                        aria-label="Ширина, мм">
                                 <span aria-hidden="true">мм</span>
                             </span>
                         </label>
                         <label for="cv2-height">Высота
                             <span class="cv2-number">
-                                <input id="cv2-height" name="heightMm" type="number" step="any" inputmode="decimal"
+                                <input id="cv2-height" name="heightMm" type="text" inputmode="decimal"
                                        aria-label="Высота, мм">
                                 <span aria-hidden="true">мм</span>
                             </span>
                         </label>
                         <label for="cv2-quantity">Тираж
                             <span class="cv2-number">
-                                <input id="cv2-quantity" name="quantity" type="number" step="1" inputmode="numeric"
+                                <input id="cv2-quantity" name="quantity" type="text" inputmode="numeric"
                                        aria-label="Тираж, шт.">
                                 <span aria-hidden="true">шт.</span>
                             </span>
@@ -107,7 +109,7 @@
                         </button>
                         <button class="cv2-button" type="reset" disabled><span aria-hidden="true">↻</span> Сброс</button>
                     </div>
-                    <p class="cv2-note" id="cv2-calculation-note">Расчёт пока не подключён.</p>
+                    <p class="cv2-note" id="cv2-calculation-note" role="status">Расчёт пока не подключён.</p>
                 </section>
             </div>
 
@@ -159,8 +161,8 @@
                                 <small th:text="${operation[2]}"></small></label>
                             <div class="cv2-stepper">
                                 <button type="button" disabled data-step="down" th:aria-label="${operation[1] + ': уменьшить количество'}">−</button>
-                                <input th:id="${'cv2-' + operation[0]}" th:name="${operation[0]}" type="number"
-                                       min="0" step="1" value="0" inputmode="numeric" disabled>
+                                <input th:id="${'cv2-' + operation[0]}" th:name="${operation[0]}" type="text"
+                                       value="0" inputmode="numeric" disabled>
                                 <button type="button" disabled data-step="up" th:aria-label="${operation[1] + ': увеличить количество'}">+</button>
                             </div>
                         </div>
@@ -168,7 +170,7 @@
                 </section>
                 <section class="cv2-section" id="cv2-technology" hidden>
                     <details>
-                        <summary>Автоматические параметры</summary>
+                        <summary>Печатный лист и интервал автоматически</summary>
                         <dl class="cv2-specs cv2-technology-values" id="cv2-technology-values"></dl>
                     </details>
                 </section>

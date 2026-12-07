@@ -381,6 +381,39 @@
     background: #eef5ff;
 }
 
+.ape-calculator-v2 .cv2-operation-selected {
+    border-color: var(--cv2-selected-border);
+    background: var(--cv2-selected);
+}
+
+.ape-calculator-v2 .cv2-field-error {
+    display: block;
+    margin-block-start: .25rem;
+    color: #962e2e;
+    font-size: .75rem;
+    white-space: normal;
+}
+
+.ape-calculator-v2 .cv2-toolbar-group .cv2-field-error {
+    flex-basis: 100%;
+}
+
+.ape-calculator-v2 .cv2-numeric-error-slot {
+    display: block;
+    min-block-size: 2lh;
+    margin-block-start: .25rem;
+    font-size: .75rem;
+}
+
+.ape-calculator-v2 .cv2-numeric-error-slot .cv2-field-error {
+    margin-block-start: 0;
+    overflow-wrap: anywhere;
+}
+
+.ape-calculator-v2 input[aria-invalid="true"] {
+    border-color: #b94a48;
+}
+
 .ape-calculator-v2 .cv2-operation small,
 .ape-calculator-v2 .cv2-copy small {
     display: block;

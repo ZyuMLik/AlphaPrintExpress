@@ -1,3 +1,5 @@
+import {standardDefaults} from './standard-order.mjs';
+
 const normalize = value => value.toLowerCase().replaceAll('ё', 'е');
 
 export function searchPaper(materials, query) {
@@ -42,6 +44,14 @@ export function choosePaperMaterial(material, matchedDensity, previousDensity) {
     return choosePaperDensity(material, density);
 }
 
+export function defaultPaperChoice(materials) {
+    const matches = materials.filter(row => row.name === standardDefaults.paperName);
+    if (matches.length !== 1) return null;
+    const group = densityGroup(matches[0], standardDefaults.paperDensity);
+    if (!group || group.ambiguous || group.positions.length !== 1 || paperNeedsReview(group)) return null;
+    return choosePaperDensity(matches[0], standardDefaults.paperDensity);
+}
+
 export function reconcilePaperSelection(previous, next, choice) {
     if (!choice.name) return {choice, changed: false};
     const material = next.find(row => row.name === choice.name);
@@ -62,7 +72,7 @@ export function reconcilePaperSelection(previous, next, choice) {
     return {choice, changed: false};
 }
 
-export function attachPaperPicker(root) {
+export function attachPaperPicker(root, changed) {
     const byId = id => root.querySelector('#cv2-' + id);
     const picker = byId('paper-picker');
     const trigger = picker.querySelector('summary');
@@ -78,14 +88,24 @@ export function attachPaperPicker(root) {
     let choice = {name: null, density: null, key: null};
     let stale = false;
     let ready = false;
+    let catalogSettled = false;
+    let defaultPending = true;
     let matches = [];
     let active = -1;
 
     function select(next, focusGroup, index) {
+        defaultPending = false;
         choice = next;
         stale = false;
         renderSelection();
         focusGroup?.children[index]?.focus({preventScroll: true});
+        changed();
+    }
+
+    function applyDefault() {
+        if (!catalogSettled || !defaultPending) return;
+        defaultPending = false;
+        if (!choice.name) choice = defaultPaperChoice(materials) ?? choice;
     }
 
     function button(text, selected, action) {
@@ -201,15 +221,27 @@ export function attachPaperPicker(root) {
     });
 
     return {
+        reset() {
+            close(false);
+            search.value = '';
+            highlight(-1);
+            choice = {name: null, density: null, key: null};
+            stale = false;
+            defaultPending = true;
+            applyDefault();
+            renderSelection();
+        },
         render(state) {
             const wasReady = ready;
             ready = state.status === 'ready';
-            if (ready || state.status === 'empty') {
+            catalogSettled = ready || state.status === 'empty';
+            if (catalogSettled) {
                 const next = state.data.materials;
                 const reconciled = reconcilePaperSelection(materials, next, choice);
                 choice = reconciled.choice;
                 stale ||= reconciled.changed;
                 materials = next;
+                applyDefault();
             }
             search.disabled = !ready;
             status.textContent = {

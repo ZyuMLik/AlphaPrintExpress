@@ -1,10 +1,13 @@
 import {createReference, paperStatus, capabilitiesStatus} from './references.mjs';
 import {attachPaperPicker} from './paper-picker.mjs';
 import {attachCapabilities} from './capabilities.mjs';
+import {attachStandardForm} from './standard-form.mjs';
 
 const root = document.querySelector('.ape-calculator-v2');
-const paper = attachPaperPicker(root);
-const capabilities = attachCapabilities(root);
+const changed = () => form.refresh();
+const paper = attachPaperPicker(root, changed);
+const capabilities = attachCapabilities(root, changed);
+const form = attachStandardForm(root, paper, capabilities);
 
 function connect(name, url, classify, view) {
     const reload = root.querySelector('#cv2-' + name + '-reload');
@@ -19,6 +22,7 @@ function connect(name, url, classify, view) {
         reload.textContent = state.status === 'error' ? 'Повторить загрузку' : 'Обновить';
         reload.setAttribute('aria-label', reloadLabel.replace('Обновить', reload.textContent));
         view.render(state);
+        form.referenceChanged(name, state);
     });
     reload.addEventListener('click', () => resource.reload());
     return resource.reload();
