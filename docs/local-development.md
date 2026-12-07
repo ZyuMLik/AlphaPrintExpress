@@ -1,115 +1,117 @@
 # Локальная разработка AlphaPrintExpress
 
-Инструкция предназначена для Windows 11 и Ubuntu Linux VM. Используйте отдельную локальную MySQL и никогда не указывайте production-параметры.
+Инструкция для стабильной версии `v1.5.2` (Java 17, Spring Boot 3.5.16, Maven Wrapper 3.9.5). Все действия предназначены только для отдельной локальной среды. Не используйте рабочую MySQL, production-конфигурацию или реальные данные пользователей.
 
-## Предварительная проверка
+> Статус: порядок подготовки составлен по исходникам, тестовой схеме и документации миграций v1.5.2. Полный запуск с чистой установки по этой инструкции пока не подтверждён.
 
-Текущий `pom.xml` требует Java 17 и Spring Boot 3.2.3. Maven Wrapper закреплён на Maven 3.9.5; при первом запуске он скачивает Maven из Maven Central. Приложение слушает порт 8088. `src/main/resources/application.properties` не содержит локальных реквизитов БД: datasource нужно передать через окружение или профиль.
+## 1. Подготовка окружения
 
-## Windows 11
+Установите Git, JDK 17, локальную MySQL 8.x и клиент `mysql`. Проверьте `java -version` и `javac -version`. Maven Wrapper уже находится в репозитории и при первом запуске скачивает необходимые компоненты.
 
-1. Установите JDK 17 (например, Temurin 17) и MySQL 8.x локально. Не используйте production-сервер.
-2. Откройте PowerShell и проверьте Java:
-
-   ```powershell
-   java -version
-   ```
-
-   Должна отображаться версия 17.x. При необходимости задайте `JAVA_HOME` в настройках Windows и добавьте `%JAVA_HOME%\bin` в `Path`.
-3. Создайте локальную БД и пользователя в MySQL-клиенте, например:
-
-   ```sql
-   CREATE DATABASE ape_local CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-   CREATE USER 'ape_local'@'localhost' IDENTIFIED BY 'replace-with-local-password';
-   GRANT ALL PRIVILEGES ON ape_local.* TO 'ape_local'@'localhost';
-   FLUSH PRIVILEGES;
-   ```
-
-   Пароль выше — только пример; не сохраняйте его в Git.
-4. В PowerShell из корня проекта задайте переменные для текущего процесса:
-
-   ```powershell
-   $env:SPRING_PROFILES_ACTIVE = 'local'
-   $env:SPRING_DATASOURCE_URL = 'jdbc:mysql://localhost:3306/ape_local?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true'
-   $env:SPRING_DATASOURCE_USERNAME = 'ape_local'
-   $env:SPRING_DATASOURCE_PASSWORD = 'your-local-password'
-   $env:SERVER_PORT = '8088'
-   ```
-
-5. Запустите:
-
-   ```powershell
-   .\mvnw.cmd spring-boot:run
-   ```
-
-## Ubuntu Linux VM
-
-1. Установите JDK 17 и MySQL:
-
-   ```bash
-   sudo apt update
-   sudo apt install openjdk-17-jdk mysql-server
-   ```
-
-2. Проверьте Java:
-
-   ```bash
-   java -version
-   javac -version
-   ```
-
-   Обе команды должны показывать 17.x. Если установлено несколько JDK, выберите 17 через `sudo update-alternatives --config java` и `javac`.
-3. Создайте отдельную БД и пользователя (`sudo mysql`):
-
-   ```sql
-   CREATE DATABASE ape_local CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-   CREATE USER 'ape_local'@'localhost' IDENTIFIED BY 'replace-with-local-password';
-   GRANT ALL PRIVILEGES ON ape_local.* TO 'ape_local'@'localhost';
-   FLUSH PRIVILEGES;
-   ```
-4. В корне клона исправьте только локальное право выполнения wrapper (оно не сохранено в репозитории):
-
-   ```bash
-   chmod +x mvnw
-   ```
-
-   Это требуется, потому что сейчас Git mode файла `mvnw` — `100644`.
-5. Экспортируйте переменные текущей оболочки:
-
-   ```bash
-   export SPRING_PROFILES_ACTIVE=local
-   export SPRING_DATASOURCE_URL='jdbc:mysql://localhost:3306/ape_local?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true'
-   export SPRING_DATASOURCE_USERNAME=ape_local
-   export SPRING_DATASOURCE_PASSWORD='your-local-password'
-   export SERVER_PORT=8088
-   ```
-
-6. Запустите:
-
-   ```bash
-   ./mvnw spring-boot:run
-   ```
-
-## Профиль `local` и передача секретов
-
-Включить профиль можно переменной `SPRING_PROFILES_ACTIVE=local` либо аргументом `--spring.profiles.active=local`. При необходимости создайте `src/main/resources/application-local.properties` локально; файл исключён из Git. Spring Boot не загружает `.env` автоматически, поэтому простое наличие `.env` ничего не меняет. Используйте переменные процесса, конфигурацию запуска IDE или секретное хранилище CI. Не печатайте значения секретов в логи и отчёты.
-
-`.env.example` содержит только имена и безопасные placeholder-значения. Не коммитьте `.env`, `application-local.properties` с реальными значениями и другие секретные файлы.
-
-## Сборка и тесты
-
-Для проверки компиляции и упаковки без запуска интеграционных тестов используйте:
-
-```text
-Windows: .\mvnw.cmd -DskipTests package
-Ubuntu:  ./mvnw -DskipTests package
+```bash
+git clone https://github.com/ZyuMLik/AlphaPrintExpress.git
+cd AlphaPrintExpress
+git checkout v1.5.2
 ```
 
-Тесты проекта находятся в `src/test`. Их нельзя запускать с production credentials; изоляция интеграционных тестов пока не гарантирована. Полный `test` выполняйте только после явной настройки изолированной тестовой БД и проверки, что конфигурация не указывает на production.
+## 2. Локальная база данных
 
-## Обнаруженные препятствия и пробелы
+На отдельном локальном сервере MySQL создайте **новую пустую** БД и пользователя. В примере `YOUR_LOCAL_DB_PASSWORD` — заменяемый placeholder, а не готовый пароль.
 
-- На Ubuntu отсутствует executable bit у `mvnw` (`100644`); исправление в Git намеренно не выполнялось.
-- В репозитории нет отслеживаемого `application-local.properties` и схемы/дампа БД, поэтому точная структура таблиц и способ первоначального наполнения не документированы.
-- Не обнаружен готовый скрипт миграций или seed-данных; приложение может потребовать ручной подготовки локальной схемы.
-- Точные версии MySQL и обязательные значения JPA-настроек в проекте не зафиксированы; используйте совместимую локальную MySQL и уточняйте требования у владельца проекта.
+```sql
+CREATE DATABASE ape_local CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'ape_local'@'localhost' IDENTIFIED BY 'YOUR_LOCAL_DB_PASSWORD';
+GRANT ALL PRIVILEGES ON ape_local.* TO 'ape_local'@'localhost';
+```
+
+В исходниках есть синтетическая схема из 11 таблиц: `src/test/resources/mysql-it/papers-full-ape-legacy.sql`. Она содержит тестовые записи, а не production-дамп. Это лабораторная схема, предшествующая миграциям Papers v2. Используйте её только для новой изолированной базы.
+
+Откройте клиент из корня проекта (пароль вводится по запросу):
+
+```bash
+mysql --host=localhost --user=ape_local --password ape_local
+```
+
+В интерактивном клиенте сначала проверьте целевую БД, затем загрузите файл:
+
+```sql
+SELECT DATABASE();
+SOURCE src/test/resources/mysql-it/papers-full-ape-legacy.sql;
+SHOW TABLES;
+```
+
+Не выполняйте `SOURCE`, если подключение не соответствует вашей новой локальной базе. Закройте клиент командой `exit`.
+
+## 3. Миграции Papers v2
+
+В версии 1.5.2 Flyway запускается отдельно через Maven-профиль `papers-schema-migrations` (Flyway 10.22.0). Обычный запуск Spring Boot не заменяет этот шаг. Миграции V1–V3 рассчитаны на исходную схему из предыдущего раздела.
+
+Создайте приватный конфигурационный файл **вне репозитория**, доступный только вашему пользователю (на Linux — права 0600; на Windows — ограниченный ACL). Укажите локальные параметры:
+
+```properties
+flyway.url=jdbc:mysql://localhost:3306/ape_local
+flyway.user=ape_local
+flyway.password=YOUR_LOCAL_DB_PASSWORD
+```
+
+В Linux выполните команды ниже, заменив путь на фактический абсолютный путь к файлу. Сначала изучите `info` и убедитесь, что выбрана локальная БД и схема находится в исходном состоянии. `baseline` выполняется один раз для новой лабораторной схемы без истории миграций; для уже мигрированной БД повторять его не нужно.
+
+```bash
+bash ./mvnw -Ppapers-schema-migrations -Dflyway.configFiles=/path/to/private.conf flyway:info
+bash ./mvnw -Ppapers-schema-migrations -Dflyway.configFiles=/path/to/private.conf flyway:baseline
+bash ./mvnw -Ppapers-schema-migrations -Dflyway.configFiles=/path/to/private.conf flyway:migrate
+bash ./mvnw -Ppapers-schema-migrations -Dflyway.configFiles=/path/to/private.conf flyway:validate
+```
+
+В Windows PowerShell используйте ` .\mvnw.cmd` вместо `bash ./mvnw`, а аргумент с путём передавайте в кавычках, например `"-Dflyway.configFiles=C:/Users/YourName/ape-local.conf"`.
+
+Подробности: [миграции Papers v2 в стабильном теге](https://github.com/ZyuMLik/AlphaPrintExpress/blob/v1.5.2/docs/design/papers-stage-3b-migrations.md).
+
+## 4. Конфигурация и запуск
+
+Передавайте настройки через окружение процесса. `.env.example` — шаблон; Spring Boot не загружает `.env` автоматически. Обязателен собственный локальный `APE_REMEMBER_ME_KEY`. Для него используйте случайное значение, не используемое в production.
+
+### Linux (Bash)
+
+```bash
+export SPRING_PROFILES_ACTIVE=local
+export SPRING_DATASOURCE_URL='jdbc:mysql://localhost:3306/ape_local?serverTimezone=UTC'
+export SPRING_DATASOURCE_USERNAME=ape_local
+read -r -s -p 'Local MySQL password: ' SPRING_DATASOURCE_PASSWORD; echo
+export SPRING_DATASOURCE_PASSWORD
+export APE_REMEMBER_ME_KEY="$(openssl rand -hex 32)"
+export SPRING_JPA_HIBERNATE_DDL_AUTO=validate
+export SERVER_ADDRESS=127.0.0.1
+export SERVER_PORT=8088
+bash ./mvnw spring-boot:run
+```
+
+### Windows (PowerShell)
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = 'local'
+$env:SPRING_DATASOURCE_URL = 'jdbc:mysql://localhost:3306/ape_local?serverTimezone=UTC'
+$env:SPRING_DATASOURCE_USERNAME = 'ape_local'
+$env:SPRING_DATASOURCE_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Local MySQL password' -AsSecureString)).Password
+$env:APE_REMEMBER_ME_KEY = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
+$env:SPRING_JPA_HIBERNATE_DDL_AUTO = 'validate'
+$env:SERVER_ADDRESS = '127.0.0.1'
+$env:SERVER_PORT = '8088'
+.\mvnw.cmd spring-boot:run
+```
+
+Откройте <http://localhost:8088>. Если проверка схемы не проходит, изучите ошибку и уточните совместимость тестовой схемы; не переключайте автоматически Hibernate на `create` или `update`. Не используйте тестовые аккаунты в общедоступном окружении. При повторном создании локального ключа старые remember-me cookies могут стать недействительными.
+
+## 5. Сборка и тестирование
+
+Сборка без запуска тестов:
+
+```bash
+bash ./mvnw -DskipTests package
+```
+
+Windows: `.\mvnw.cmd -DskipTests package`.
+
+В проекте есть JUnit, Spring Boot Test и отдельный профиль `mysql-it` для интеграционных проверок. Используйте только изолированное окружение, заранее проверив отсутствие production-параметров и необходимые зависимости тестов (в том числе Docker для Testcontainers). Не запускайте тесты на рабочей БД.
+
+Не коммитьте локальные секреты, конфигурационные файлы с паролями, реальные выгрузки и логи. См. [AGENTS.md в стабильном теге](https://github.com/ZyuMLik/AlphaPrintExpress/blob/v1.5.2/AGENTS.md).
