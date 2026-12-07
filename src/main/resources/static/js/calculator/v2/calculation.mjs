@@ -1,0 +1,56 @@
+/** A request may publish only while it owns both the active slot and the current order revision. */
+export function createCalculation(client, render, reloadCapabilities) {
+    let submission;
+    let active;
+    let phase = 'idle';
+
+    function show(state) {
+        phase = state.phase;
+        render(state);
+    }
+
+    function update(next, reset = false) {
+        const changed = submission?.revision !== next?.revision;
+        submission = next;
+        if (!changed && !reset) return;
+        active?.controller.abort();
+        active = undefined;
+        if (reset) show({phase: 'idle'});
+        else if (['pending', 'result', 'stale'].includes(phase)) show({phase: 'stale'});
+        else if (phase !== 'session') show({phase: 'idle'});
+    }
+
+    async function submit() {
+        if (!submission || active) return;
+        const {command, revision} = submission;
+        const request = {controller: new AbortController()};
+        const {signal} = request.controller;
+        const current = () => active === request && submission?.revision === revision;
+        active = request;
+        show({phase: 'pending'});
+        try {
+            const response = await client.calculate(command, signal);
+            if (current()) show({phase: 'result', response});
+        } catch (error) {
+            if (!current()) return;
+            if (error.kind !== 'csrf') {
+                show({phase: 'error', error});
+                return;
+            }
+            try {
+                await client.refreshSession(signal);
+                if (!current()) return;
+                // Reload invalidates readiness until the new session's capabilities have been checked.
+                active = undefined;
+                show({phase: 'session'});
+                reloadCapabilities();
+            } catch {
+                if (current()) show({phase: 'error', error: {kind: 'session'}});
+            }
+        } finally {
+            if (active === request) active = undefined;
+        }
+    }
+
+    return {update, submit};
+}

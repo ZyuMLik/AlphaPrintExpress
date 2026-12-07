@@ -1,7 +1,7 @@
 import {createCommandTracker, detectProductFormat, evaluateStandardOrder, MAX_COUNT, operationAvailable,
     productFormats, readCount, standardDefaults} from './standard-order.mjs';
 
-export function attachStandardForm(root, paper, capabilities) {
+export function attachStandardForm(root, paper, capabilities, calculation) {
     const byId = id => root.querySelector('#cv2-' + id);
     const form = byId('order');
     const width = byId('width');
@@ -15,7 +15,6 @@ export function attachStandardForm(root, paper, capabilities) {
     });
     const calculate = form.querySelector('button[type="submit"]');
     const reset = form.querySelector('button[type="reset"]');
-    const result = byId('result-status');
     const note = byId('calculation-note');
     const tracker = createCommandTracker();
     const touched = new Set();
@@ -24,6 +23,7 @@ export function attachStandardForm(root, paper, capabilities) {
     let technologyStatus = 'loading';
     let submitted = false;
     let submission;
+    let lastClickRevision;
     let otherFormat = false;
 
     const field = (target, container = target) => ({target, container});
@@ -105,13 +105,14 @@ export function attachStandardForm(root, paper, capabilities) {
             if (visible) target.setAttribute('aria-invalid', 'true');
             else target.removeAttribute('aria-invalid');
         }
-        const text = evaluated.ready ? 'Заказ готов. Серверный расчёт пока не подключён.'
+        const text = evaluated.ready ? 'Заказ готов к расчёту.'
             : settling ? 'Загрузка справочников…'
             : paperStatus === 'error' || technologyStatus === 'error' ? 'Повторите загрузку недоступного справочника.'
-            : submitted ? 'Проверьте указанные поля заказа.' : 'Заполните параметры заказа. Расчёт пока не подключён.';
+            : submitted ? 'Проверьте указанные поля заказа.' : 'Заполните параметры заказа.';
         if (note.textContent !== text) note.textContent = text;
         const revision = tracker.update(evaluated.command, forceRevision);
         submission = evaluated.ready ? {command: evaluated.command, revision} : null;
+        calculation.update(submission, forceRevision);
     }
 
     for (const button of formats) {
@@ -150,11 +151,22 @@ export function attachStandardForm(root, paper, capabilities) {
             refresh();
         }
     });
+    calculate.addEventListener('click', event => {
+        const revision = submission?.revision;
+        if (event.detail > 1 && lastClickRevision === revision) event.preventDefault();
+        lastClickRevision = revision;
+    });
+    form.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && event.repeat && !event.target.closest('#cv2-paper-picker')) {
+            event.preventDefault();
+        }
+    });
     form.addEventListener('submit', event => {
         event.preventDefault();
         submitted = true;
         refresh();
-        if (!submission) {
+        if (submission) calculation.submit();
+        else {
             const target = Object.values(fields).find(field => !field.message.hidden)?.target;
             if (target?.matches('fieldset')) target.querySelector('input:enabled')?.focus();
             else target?.focus();
@@ -167,7 +179,6 @@ export function attachStandardForm(root, paper, capabilities) {
         capabilities.reset();
         touched.clear();
         submitted = false;
-        result.textContent = 'Заказ ещё не рассчитан.';
         refresh(true);
     });
 

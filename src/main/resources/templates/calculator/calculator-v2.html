@@ -11,7 +11,8 @@
 <body>
 <th:block th:insert="~{blocks :: header}"></th:block>
 <main class="ape-calculator-v2"
-      th:attr="data-paper-url=@{/api/calculator/v2/paper-positions},data-capabilities-url=@{/api/calculator/v2/capabilities}">
+      th:attr="data-paper-url=@{/api/calculator/v2/paper-positions},data-capabilities-url=@{/api/calculator/v2/capabilities},
+               data-calculate-url=@{/api/calculator/v2/calculate},data-session-url=@{/api/session-context}">
     <div class="cv2-toolbar">
         <h1>Калькулятор 2.0</h1>
         <fieldset class="cv2-toolbar-group" id="cv2-price-list">
@@ -109,7 +110,7 @@
                         </button>
                         <button class="cv2-button" type="reset" disabled><span aria-hidden="true">↻</span> Сброс</button>
                     </div>
-                    <p class="cv2-note" id="cv2-calculation-note" role="status">Расчёт пока не подключён.</p>
+                    <p class="cv2-note" id="cv2-calculation-note" role="status">Заполните параметры заказа.</p>
                 </section>
             </div>
 
@@ -186,17 +187,18 @@
                     <output id="cv2-unit-price" class="cv2-unit-price" aria-label="Цена изделия">— ₽/шт.</output>
                 </div>
                 <div class="cv2-bases" role="group" aria-label="Основание цены">
-                    <button class="cv2-basis" type="button" value="COMMERCIAL" disabled aria-pressed="false">
+                    <div class="cv2-basis" id="cv2-commercial">
                         <strong>Коммерческий</strong><span class="cv2-basis-amount">—</span>
-                        <span>Листы · вместимость</span><span>Условная ширина: —</span>
-                    </button>
-                    <button class="cv2-basis" type="button" value="PRODUCTION" disabled aria-pressed="true">
+                        <span data-plan></span><span data-roll></span>
+                    </div>
+                    <div class="cv2-basis" id="cv2-production" data-production>
                         <strong>Производственный</strong><span class="cv2-basis-amount">—</span>
-                        <span>Листы · вместимость</span><span>Фактический рулон: —</span>
-                    </button>
+                        <span data-plan></span><span data-roll></span>
+                    </div>
                 </div>
             </section>
             <p class="cv2-warning" id="cv2-roll-warning" role="status" hidden></p>
+            <ul class="cv2-result-diagnostics" id="cv2-result-diagnostics" aria-label="Диагностика расчёта" hidden></ul>
 
             <section class="cv2-section" aria-labelledby="cv2-layout-heading">
                 <div class="cv2-layout-head">
@@ -216,14 +218,18 @@
                             <text x="243.5" y="-30" id="cv2-sheet-length">— мм</text>
                             <text x="-162" y="-30" transform="rotate(-90)" id="cv2-sheet-width">— мм</text>
                         </svg>
-                        <figcaption>Схема появится после расчёта</figcaption>
+                        <figcaption>Графическая раскладка пока недоступна</figcaption>
                     </figure>
                     <dl class="cv2-specs">
-                        <div><dt>Печатный лист</dt><dd id="cv2-spec-sheet">—</dd></div>
+                        <div><dt>Подобранный лист</dt><dd id="cv2-spec-sheet">—</dd></div>
                         <div><dt>На листе</dt><dd id="cv2-spec-capacity">—</dd></div>
                         <div><dt>Листов</dt><dd id="cv2-spec-sheets">—</dd></div>
                         <div><dt>Сетка</dt><dd id="cv2-spec-grid">—</dd></div>
                         <div><dt>Интервал</dt><dd id="cv2-spec-interval">—</dd></div>
+                        <div hidden><dt>Ориентация изделия</dt><dd id="cv2-spec-product-orientation"></dd></div>
+                        <div hidden><dt>Подача листа</dt><dd id="cv2-spec-feed-orientation"></dd></div>
+                        <div hidden><dt>Полоса ламинации</dt><dd id="cv2-spec-band"></dd></div>
+                        <div hidden><dt>Коэффициент листа</dt><dd id="cv2-spec-multiplier"></dd></div>
                     </dl>
                 </div>
             </section>
@@ -233,6 +239,10 @@
                     <h2 id="cv2-mass-heading">Масса тиража</h2>
                     <output id="cv2-mass" aria-label="Масса тиража, г">—</output>
                 </div>
+                <dl class="cv2-specs" id="cv2-mass-components" hidden>
+                    <div><dt>Бумага</dt><dd id="cv2-paper-mass"></dd></div>
+                    <div><dt>Ламинат</dt><dd id="cv2-laminate-mass"></dd></div>
+                </dl>
                 <p class="cv2-note">Без упаковки, тонера и отходов.</p>
             </section>
             <section class="cv2-section">
@@ -240,11 +250,7 @@
                     <summary>Детализация стоимости</summary>
                     <table class="cv2-breakdown" aria-label="Детализация стоимости">
                         <thead><tr><th scope="col">Операция</th><th scope="col">Коммерч.</th><th scope="col">Произв.</th></tr></thead>
-                        <tbody>
-                        <tr th:each="item : ${ {'Бумага', 'Печать', 'Ламинация', 'Постпечатка', 'До округления', 'Итого'} }">
-                            <th scope="row" th:text="${item}"></th><td>—</td><td>—</td>
-                        </tr>
-                        </tbody>
+                        <tbody id="cv2-breakdown"></tbody>
                     </table>
                 </details>
             </section>

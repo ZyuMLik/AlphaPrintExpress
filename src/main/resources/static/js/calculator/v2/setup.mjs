@@ -2,12 +2,21 @@ import {createReference, paperStatus, capabilitiesStatus} from './references.mjs
 import {attachPaperPicker} from './paper-picker.mjs';
 import {attachCapabilities} from './capabilities.mjs';
 import {attachStandardForm} from './standard-form.mjs';
+import {createCalculation} from './calculation.mjs';
+import {createCalculationClient} from './calculation-client.mjs';
+import {attachCalculationResult} from './calculation-result.mjs';
 
 const root = document.querySelector('.ape-calculator-v2');
 const changed = () => form.refresh();
 const paper = attachPaperPicker(root, changed);
 const capabilities = attachCapabilities(root, changed);
-const form = attachStandardForm(root, paper, capabilities);
+const client = createCalculationClient({
+    url: root.dataset.calculateUrl, sessionUrl: root.dataset.sessionUrl,
+    csrfHeader: document.querySelector('meta[name="_csrf_header"]')?.content,
+    csrfToken: document.querySelector('meta[name="_csrf"]')?.content
+});
+const calculation = createCalculation(client, attachCalculationResult(root), () => reloadCapabilities());
+const form = attachStandardForm(root, paper, capabilities, calculation);
 
 function connect(name, url, classify, view) {
     const reload = root.querySelector('#cv2-' + name + '-reload');
@@ -25,8 +34,9 @@ function connect(name, url, classify, view) {
         form.referenceChanged(name, state);
     });
     reload.addEventListener('click', () => resource.reload());
-    return resource.reload();
+    resource.reload();
+    return resource.reload;
 }
 
 connect('paper', root.dataset.paperUrl, paperStatus, paper);
-connect('capabilities', root.dataset.capabilitiesUrl, capabilitiesStatus, capabilities);
+const reloadCapabilities = connect('capabilities', root.dataset.capabilitiesUrl, capabilitiesStatus, capabilities);
