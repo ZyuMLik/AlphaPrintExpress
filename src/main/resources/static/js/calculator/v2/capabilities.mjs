@@ -1,4 +1,4 @@
-import {proRollWidths, standardDefaults} from './standard-order.mjs';
+import {proRollWidths, samePositiveDecimal, standardDefaults} from './standard-order.mjs';
 
 const surfaces = {GLOSSY: 'Глянец', MATTE: 'Матовая'};
 const orientations = {AS_GIVEN: 'Исходная', ROTATED_90: 'Поворот на 90°'};
@@ -43,14 +43,14 @@ export function filmWidths(material, row) {
     }
     return {physical: row.physicalWidthsMm, standardAvailable: row.standardProductionWidthAvailable,
         production: row.standardProductionWidthMm,
-        commercial: row.standardBasisWidthMm === row.standardProductionWidthMm ? null : row.standardBasisWidthMm};
+        commercial: samePositiveDecimal(row.standardBasisWidthMm, row.standardProductionWidthMm) ? null : row.standardBasisWidthMm};
 }
 
 function rollCandidate(choices, intent) {
     const material = choices.find(group => group.key === intent?.materialKey);
     const row = material?.rows.find(candidate =>
         candidate.thicknessMicrons === intent.thicknessMicrons
-        && (!material.special || candidate.physicalWidthMm === intent.physicalWidthMm));
+        && (!material.special || samePositiveDecimal(candidate.physicalWidthMm, intent.physicalWidthMm)));
     return {material, row};
 }
 
@@ -59,7 +59,7 @@ export function resolveRollSelection(choices, intent, manualWidth) {
     const {material, row} = rollCandidate(choices, intent);
     const confirmed = row && (manualWidth === undefined
         ? material.special || row.standardProductionWidthAvailable
-        : proRollWidths(material, row).some(width => width.value === manualWidth));
+        : proRollWidths(material, row).some(width => samePositiveDecimal(width.value, manualWidth)));
     return {kind: 'ROLL', status: confirmed ? 'CONFIRMED' : 'UNCONFIRMED',
         intent, material, row: confirmed ? row : undefined};
 }

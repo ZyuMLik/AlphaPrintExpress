@@ -278,3 +278,246 @@ test('render exact zero, precision, estimated and partial mass without inserting
     assert.equal(byId('spec-capacity').textContent, '—');
     assert.equal(byId('total').textContent, '—');
 });
+
+test('Standard and Pro share response validation and mode changes or reset retire pending responses', async () => {
+    const stale = deferred();
+    const reset = deferred();
+    const responses = [stale.promise, json(fixture), reset.promise];
+    const calls = [];
+    const {calculation, current} = lifecycle((url, options) => {
+        calls.push({command: JSON.parse(options.body), signal: options.signal});
+        return responses.shift();
+    });
+    const pro = {...command, mode: 'PRO', sheetMm: {width: '320', height: '450'}, intervalMm: '0'};
+    submit(calculation, 1, pro);
+    const old = calculation.submit();
+    submit(calculation, 2, command);
+    assert.ok(calls[0].signal.aborted);
+    await calculation.submit();
+    stale.resolve(json({...fixture, diagnostics: [notice]}));
+    await old;
+    assert.deepEqual(current(), {phase: 'result', response: fixture});
+
+    submit(calculation, 3, pro);
+    const pending = calculation.submit();
+    calculation.update(null, true);
+    assert.ok(calls[2].signal.aborted);
+    reset.resolve(json(fixture));
+    await pending;
+    assert.equal(current().phase, 'idle');
+    assert.deepEqual(calls.map(call => call.command), [pro, command, pro]);
+
+    const mismatched = {...fixture, order: {...fixture.order, productMm: {width: '210.000000000000001', height: '297'}}};
+    await assert.rejects(client(() => json(mismatched)).calculate(pro, signal()), {kind: 'response'});
+});
+
+test('validate Pro sheet and interval sources and compare manual values exactly', async t => {
+    const pro = {...command, mode: 'PRO'};
+    const sheetMm = {width: '324.00', height: '6.50e2'};
+    const manual = {...pro, sheetMm, intervalMm: '0.00'};
+    const order = {...fixture.order, sheetMm: {width: '324', height: '650.000'}, intervalMm: '0',
+        sheetSource: 'MANUAL', intervalSource: 'MANUAL'};
+    const calculate = (input, responseOrder) =>
+        client(() => json({...fixture, order: responseOrder})).calculate(input, signal());
+
+    await t.test('equivalent manual values, including zero, and automatic Standard and Pro are accepted', async () => {
+        for (const [input, acceptedOrder] of [[manual, order], [pro, fixture.order], [command, fixture.order],
+            [{...manual, intervalMm: '2.500000000000000001'}, {...order, intervalMm: '2.5000000000000000010'}]]) {
+            assert.deepEqual((await calculate(input, acceptedOrder)).order, acceptedOrder);
+        }
+    });
+    for (const [name, input, returned] of [
+        ['manual sheet replaced by automatic 324×487', manual,
+            {...order, sheetSource: 'AUTOMATIC', sheetMm: fixture.order.sheetMm}],
+        ['manual sheet reported as automatic despite matching values', manual, {...order, sheetSource: 'AUTOMATIC'}],
+        ['automatic sheet reported as manual', pro, {...fixture.order, sheetSource: 'MANUAL'}],
+        ['automatic Standard sheet reported as manual', command, {...fixture.order, sheetSource: 'MANUAL'}],
+        ['manual sheet axes swapped', manual, {...order, sheetMm: {width: '650', height: '324'}}],
+        ['manual sheet height changed below Number precision', manual,
+            {...order, sheetMm: {...order.sheetMm, height: '650.000000000000000001'}}],
+        ['zero interval replaced by 3 mm', manual, {...order, intervalMm: '3'}],
+        ['manual interval reported as automatic', manual, {...order, intervalSource: 'AUTOMATIC'}],
+        ['automatic interval reported as manual', pro, {...fixture.order, intervalSource: 'MANUAL'}],
+        ['manual interval changed below Number precision', {...manual, intervalMm: '2.500000000000000001'},
+            {...order, intervalMm: '2.500000000000000002'}]
+    ]) {
+        await t.test(name, async () => {
+            await assert.rejects(calculate(input, returned), {kind: 'technologyMismatch'});
+        });
+    }
+});
+
+test('check manual orientation and roll width in the applicable planned branches and accept partial Pro results', async () => {
+    const input = {...command, mode: 'PRO',
+        lamination: {kind: 'ORDINARY', surface: 'MATTE', thicknessMicrons: 125},
+        overrides: {productOrientation: 'ROTATED_90', rollWidthMm: '330.00', longSheetMultiplier: '1.75'}};
+    const roll = width => ({rollWidthMm: width, feedOrientation: 'AS_GIVEN',
+        coverageBand: width === '330.0' ? {axis: 'X', startMm: '0', widthMm: '324'}
+            : {axis: 'X', startMm: '9.5', widthMm: '305'}});
+    const assumption = {code: 'COMMERCIAL_ASSUMPTION', message: 'Условный рулон', level: 'WARNING',
+        parameters: {ASSUMED_WIDTH_MM: '330.0', ACTUAL_WIDTH_MM: '305'}};
+    const full = {...fixture, production: {...fixture.production, lamination: roll('305')},
+        commercial: {...fixture.production, basis: 'COMMERCIAL', lamination: roll('330.0')},
+        diagnostics: [assumption]};
+    const noPlan = {status: 'NO_PLAN', price: unpriced, diagnostics: []};
+    const unselected = {...full.selection, productionSelectable: false, selectedTotalRubles: null};
+    const calculate = (response, cmd = input) => client(() => json(response)).calculate(cmd, signal());
+
+    // A short sheet can legitimately report an applied coefficient of 1 after a request for 1.75.
+    assert.deepEqual(await calculate(full), full);
+
+    const physicalOnly = {...full, commercial: fixture.commercial, diagnostics: []};
+    assert.deepEqual(await calculate(physicalOnly, {...input, overrides: {...input.overrides, rollWidthMm: '305.00'}}),
+        physicalOnly);
+    await assert.rejects(calculate(physicalOnly), {kind: 'technologyMismatch'});
+    await assert.rejects(calculate({...physicalOnly, diagnostics: [assumption]}), {kind: 'technologyMismatch'});
+    for (const branch of ['production', 'commercial']) {
+        await assert.rejects(calculate({...full, [branch]: {...full[branch],
+            layout: {...layout, productOrientation: 'AS_GIVEN'}}}), {kind: 'technologyMismatch'});
+    }
+    await assert.rejects(calculate({...full, commercial: {...full.commercial, lamination: roll('305')}}),
+        {kind: 'technologyMismatch'});
+
+    const partial = {...full, production: {...full.production, price: unpriced},
+        commercial: {...noPlan, basis: 'COMMERCIAL'}, selection: unselected};
+    assert.deepEqual(await calculate(partial), partial);
+    await assert.rejects(calculate({...partial, diagnostics: [{...assumption, parameters: {ASSUMED_WIDTH_MM: '305'}}]}),
+        {kind: 'technologyMismatch'});
+    const withoutPlans = {...partial, production: {...noPlan, basis: 'PRODUCTION'}, diagnostics: []};
+    assert.deepEqual(await calculate(withoutPlans), withoutPlans);
+});
+
+test('a Pro technology mismatch clears price, keeps the command and allows an explicit retry', async () => {
+    const pro = {...command, mode: 'PRO', sheetMm: {width: '324', height: '650'}, intervalMm: '0'};
+    const correct = {...fixture, order: {...fixture.order, sheetMm: pro.sheetMm, intervalMm: '0',
+        sheetSource: 'MANUAL', intervalSource: 'MANUAL'}};
+    const commands = [];
+    const {calculation, current} = lifecycle((url, options) => {
+        commands.push(JSON.parse(options.body));
+        return json(commands.length === 2 ? fixture : correct);
+    });
+    submit(calculation, 1, pro);
+    await calculation.submit();
+    assert.equal(current().phase, 'result');
+    await calculation.submit();
+    assert.equal(current().phase, 'error');
+    assert.equal(current().error.kind, 'technologyMismatch');
+    assert.equal(calculation.currentResponse(), undefined);
+    assert.deepEqual(commands, [pro, pro]);
+    await calculation.submit();
+    assert.deepEqual(current(), {phase: 'result', response: correct});
+    assert.deepEqual(commands, [pro, pro, pro]);
+});
+
+const ordinaryRoll = {kind: 'ORDINARY', surface: 'MATTE', thicknessMicrons: 125};
+const rollCommand = {...command, lamination: ordinaryRoll};
+const rollQuote = {
+    ...fixture,
+    production: {...fixture.production, lamination: {feedOrientation: 'AS_GIVEN', rollWidthMm: '305',
+        coverageBand: {axis: 'X', startMm: '9.5', widthMm: '305'}}},
+    commercial: {...fixture.production, basis: 'COMMERCIAL', lamination: {feedOrientation: 'AS_GIVEN', rollWidthMm: '330',
+        coverageBand: {axis: 'X', startMm: '0', widthMm: '324'}}},
+    diagnostics: [{code: 'COMMERCIAL_ASSUMPTION', message: 'Условный рулон', level: 'WARNING',
+        parameters: {ASSUMED_WIDTH_MM: '330', ACTUAL_WIDTH_MM: '305'}}],
+    mass: {...fixture.mass, laminate: {status: 'ESTIMATED', grams: '14.85', reasons: []}}
+};
+
+test('reconcile both roll widths and the physical coverage band in Standard and Pro', async t => {
+    const autoPro = {...rollCommand, mode: 'PRO'};
+    const manualPro = {...autoPro, overrides: {rollWidthMm: '330.00'}};
+    const check = (input, response) => client(() => json(response)).calculate(input, signal());
+    for (const input of [rollCommand, autoPro, manualPro]) {
+        assert.deepEqual(await check(input, rollQuote), rollQuote);
+    }
+
+    const equivalent = structuredClone(rollQuote);
+    equivalent.production.lamination.rollWidthMm = '305.00';
+    equivalent.production.lamination.coverageBand = {axis: 'X', startMm: '9.500', widthMm: '305.000'};
+    equivalent.commercial.lamination.rollWidthMm = '330.0';
+    equivalent.diagnostics[0].parameters.ASSUMED_WIDTH_MM = '330.00';
+    assert.deepEqual(await check(manualPro, equivalent), equivalent);
+
+    const rotated = structuredClone(rollQuote);
+    rotated.production.lamination = {feedOrientation: 'ROTATED_90', rollWidthMm: '305',
+        coverageBand: {axis: 'Y', startMm: '91', widthMm: '305'}};
+    assert.deepEqual(await check(rollCommand, rotated), rotated);
+
+    for (const [label, change] of [
+        ['changed actual roll with otherwise valid band', response => {
+            response.production.lamination.rollWidthMm = '304';
+            response.production.lamination.coverageBand = {axis: 'X', startMm: '10', widthMm: '304'};
+        }],
+        ['changed commercial roll with otherwise valid band', response => { response.commercial.lamination.rollWidthMm = '331'; }],
+        ['wrong actual diagnostic width', response => { response.diagnostics[0].parameters.ACTUAL_WIDTH_MM = '330'; }],
+        ['wrong assumed diagnostic width below Number precision', response => {
+            response.diagnostics[0].parameters.ASSUMED_WIDTH_MM = '330.000000000000000001';
+        }],
+        ['missing production lamination', response => { delete response.production.lamination; }],
+        ['missing commercial lamination', response => { response.commercial.lamination = null; }],
+        ['wrong band axis', response => { response.commercial.lamination.coverageBand.axis = 'Y'; }],
+        ['offset difference below Number precision', response => {
+            response.production.lamination.coverageBand.startMm = '9.500000000000000001';
+        }],
+        ['band incorrectly uses overhanging film width', response => {
+            response.commercial.lamination.coverageBand.widthMm = '330';
+        }],
+        ['later inconsistent width diagnostic', response => {
+            response.diagnostics.push({...response.diagnostics[0], parameters: {ACTUAL_WIDTH_MM: '304'}});
+        }]
+    ]) {
+        await t.test(label, async () => {
+            const response = structuredClone(rollQuote);
+            change(response);
+            for (const input of [rollCommand, autoPro, manualPro]) {
+                await assert.rejects(check(input, response), {kind: 'technologyMismatch'});
+            }
+        });
+    }
+});
+
+test('accept special rolls, partial roll results and orders without lamination', async () => {
+    const check = (input, response) => client(() => json(response)).calculate(input, signal());
+    const noRoll = {...command, lamination: {kind: 'NONE'}};
+    assert.deepEqual(await check(noRoll, fixture), fixture);
+    await assert.rejects(check(noRoll, {...rollQuote, diagnostics: []}), {kind: 'technologyMismatch'});
+
+    const special = {...command, lamination: {kind: 'SPECIAL', materialKey: 'silk-feel', thicknessMicrons: 28}};
+    const specialResponse = {...rollQuote,
+        production: {...rollQuote.production, lamination: rollQuote.commercial.lamination, price: unpriced},
+        commercial: fixture.commercial, selection: {...fixture.selection, productionSelectable: false, selectedTotalRubles: null},
+        diagnostics: []};
+    for (const input of [special, {...special, mode: 'PRO', overrides: {rollWidthMm: '330.000'}}]) {
+        assert.deepEqual(await check(input, specialResponse), specialResponse);
+        await assert.rejects(check(input, {...specialResponse, production: {...specialResponse.production, lamination: null}}),
+            {kind: 'technologyMismatch'});
+    }
+
+    for (const basis of ['production', 'commercial']) {
+        const partial = structuredClone(rollQuote);
+        partial[basis] = {...fixture.commercial, basis: basis.toUpperCase(), status: 'NO_PLAN'};
+        if (basis === 'production') partial.selection = specialResponse.selection;
+        assert.deepEqual(await check(rollCommand, partial), partial);
+        partial.diagnostics[0].parameters[basis === 'production' ? 'ACTUAL_WIDTH_MM' : 'ASSUMED_WIDTH_MM'] = '0';
+        await assert.rejects(check(rollCommand, partial), {kind: 'technologyMismatch'});
+        partial.diagnostics[0].parameters = {};
+        assert.deepEqual(await check(rollCommand, partial), partial);
+    }
+});
+
+test('rejected roll results never publish a price and retry keeps the original roll command', async () => {
+    const calls = [];
+    const altered = structuredClone(rollQuote);
+    altered.diagnostics[0].parameters.ACTUAL_WIDTH_MM = '330';
+    const {calculation, current} = lifecycle((_url, options) => {
+        calls.push(JSON.parse(options.body));
+        return json(calls.length === 1 ? altered : rollQuote);
+    });
+    submit(calculation, 1, rollCommand);
+    await calculation.submit();
+    assert.equal(current().error.kind, 'technologyMismatch');
+    assert.equal(calculation.currentResponse(), undefined);
+    assert.deepEqual(calls, [rollCommand]);
+    await calculation.submit();
+    assert.deepEqual(current(), {phase: 'result', response: rollQuote});
+    assert.deepEqual(calls, [rollCommand, rollCommand]);
+});

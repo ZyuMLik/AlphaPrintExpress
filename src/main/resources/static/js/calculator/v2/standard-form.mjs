@@ -18,7 +18,7 @@ export function attachStandardForm(root, paper, capabilities, calculation) {
     const reset = form.querySelector('button[type="reset"]');
     const note = byId('calculation-note');
     const tracker = createCommandTracker();
-    const pro = attachProSettings(root, refresh);
+    const pro = attachProSettings(root, refresh, calculation.currentResponse);
     const touched = new Set();
     let technology = null;
     let paperStatus = 'loading';
@@ -104,7 +104,6 @@ export function attachStandardForm(root, paper, capabilities, calculation) {
         sharedKey = key;
         const evaluated = evaluateStandardOrder({...order, manual}, technology, paperStatus);
         pro.render(technology, evaluated.issues);
-        calculate.disabled = isPro;
         const format = otherFormat ? 'other' : detectProductFormat(width.value, height.value);
         for (const button of formats) button.setAttribute('aria-pressed', String(button.dataset.format === format));
         renderOperations();
@@ -123,12 +122,10 @@ export function attachStandardForm(root, paper, capabilities, calculation) {
             : settling ? 'Загрузка справочников…'
             : paperStatus === 'error' || technologyStatus === 'error' ? 'Повторите загрузку недоступного справочника.'
             : submitted ? 'Проверьте указанные поля заказа.' : 'Заполните параметры заказа.';
-        const noteText = isPro ? 'Серверный расчёт Pro пока недоступен. '
-            + (evaluated.ready ? 'Параметры заказа готовы.' : text) : text;
-        if (note.textContent !== noteText) note.textContent = noteText;
+        if (note.textContent !== text) note.textContent = text;
         const revision = tracker.update(evaluated.command, forceRevision);
         submission = evaluated.ready ? {command: evaluated.command, revision} : null;
-        calculation.update(isPro ? null : submission, forceRevision);
+        calculation.update(submission, forceRevision);
     }
 
     for (const button of formats) {
@@ -185,7 +182,7 @@ export function attachStandardForm(root, paper, capabilities, calculation) {
         event.preventDefault();
         submitted = true;
         refresh();
-        if (submission?.command.mode === 'STANDARD') calculation.submit();
+        if (submission) calculation.submit();
         else {
             const target = Object.values(fields).find(field => !field.message.hidden)?.target;
             if (target?.matches('fieldset')) target.querySelector('input:enabled')?.focus();

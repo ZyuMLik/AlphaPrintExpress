@@ -1,4 +1,4 @@
-import {proRollWidths} from './standard-order.mjs';
+import {proRollWidths, samePositiveDecimal} from './standard-order.mjs';
 
 const orientations = {
     AS_GIVEN: 'Исходная ориентация',
@@ -19,14 +19,14 @@ export function createProSettings() {
             manual[key] = value;
             seed = undefined;
         },
-        activate(key, roll) {
-            const production = seed?.production;
+        activate(key, roll, response = seed) {
+            const production = response?.production;
             const configuredRoll = roll.row && (roll.material.special
                 ? roll.row.physicalWidthMm : roll.row.standardProductionWidthAvailable
                     ? roll.row.standardProductionWidthMm : undefined);
             const seeds = {
-                sheetMm: seed?.order?.sheetMm ?? {width: '', height: ''},
-                intervalMm: seed?.order?.intervalMm,
+                sheetMm: response?.order?.sheetMm ?? {width: '', height: ''},
+                intervalMm: response?.order?.intervalMm,
                 productOrientation: production?.layout?.productOrientation,
                 rollWidthMm: production?.lamination?.rollWidthMm ?? configuredRoll,
                 longSheetMultiplier: production?.price?.details?.longSheetMultiplier
@@ -36,7 +36,7 @@ export function createProSettings() {
     };
 }
 
-export function attachProSettings(root, changed) {
+export function attachProSettings(root, changed, currentResponse) {
     const section = root.querySelector('#cv2-pro-settings');
     const reset = section.querySelector('[data-pro-reset]');
     const state = createProSettings();
@@ -53,7 +53,7 @@ export function attachProSettings(root, changed) {
         toggle.setAttribute('aria-describedby', error.id);
         toggle.addEventListener('click', () => {
             if (Object.hasOwn(state.manual(), key)) state.automatic(key);
-            else state.activate(key, roll);
+            else state.activate(key, roll, currentResponse());
             changed();
         });
         function read() {
@@ -65,8 +65,8 @@ export function attachProSettings(root, changed) {
     });
     reset.addEventListener('click', () => { state.reset(); changed(); });
 
-    function renderOptions(select, options, value) {
-        const available = options.some(option => option.value === value);
+    function renderOptions(select, options, value, equivalent = (left, right) => left === right) {
+        const available = options.find(option => equivalent(option.value, value));
         const choices = [{value: '', label: 'Выберите значение'}, ...options];
         if (value && !available) choices.push({value, label: value + ' · недоступно', disabled: true});
         const normalized = choices.map(item => [item.value, item.label, Boolean(item.disabled)]);
@@ -80,7 +80,8 @@ export function attachProSettings(root, changed) {
                 return option;
             }));
         }
-        if (select.value !== value) select.value = value;
+        const selected = available?.value ?? value;
+        if (select.value !== selected) select.value = selected;
     }
 
     return {
@@ -123,7 +124,7 @@ export function attachProSettings(root, changed) {
                     const options = proRollWidths(roll.material, roll.row).map(({value, conditional}) => ({
                         value, label: value.replace('.', ',') + ' мм' + (conditional ? ' · условная коммерческая' : '')
                     }));
-                    renderOptions(inputs[0], options, manual[key]);
+                    renderOptions(inputs[0], options, manual[key], samePositiveDecimal);
                 } else {
                     const data = key === 'sheetMm' ? [manual[key].width, manual[key].height] : [manual[key]];
                     inputs.forEach((input, index) => { if (input.value !== data[index]) input.value = data[index]; });

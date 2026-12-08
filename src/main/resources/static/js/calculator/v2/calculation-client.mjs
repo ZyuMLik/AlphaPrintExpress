@@ -4,7 +4,6 @@ const record = value => Boolean(value && typeof value === 'object' && !Array.isA
 export const decimal = value => typeof value === 'string' && /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value);
 const positiveInt = value => Number.isInteger(value) && value > 0 && value <= 2147483647;
 const orientation = value => ['AS_GIVEN', 'ROTATED_90'].includes(value);
-const source = value => ['AUTOMATIC', 'MANUAL'].includes(value);
 const dimensions = value => decimal(value?.width) && decimal(value.height);
 const diagnostics = value => Array.isArray(value) && value.every(item =>
     typeof item?.code === 'string' && typeof item.message === 'string' && ['WARNING', 'ERROR'].includes(item.level)
@@ -38,16 +37,76 @@ function measurement(value) {
     return ['DATA_UNAVAILABLE', 'NOT_APPLICABLE', 'INVALID_INPUT'].includes(value.status) && value.grams == null;
 }
 
-function matchesDimension(expected, plain) {
+function matchesDimension(expected, plain, allowZero = false) {
     if (typeof expected !== 'string') return false;
-    const parsed = readDimension(expected);
-    if (parsed.state !== 'valid') return false;
+    const parsed = readDimension(expected, allowZero);
+    return parsed.state === 'valid' && parsed.numericKey === plainDecimalKey(plain);
+}
 
+function plainDecimalKey(plain) {
+    if (!decimal(plain) || plain.startsWith('-')) return undefined;
     // The response uses BigDecimal.toPlainString(), including when the request uses an exponent.
     const [whole, fraction = ''] = plain.split('.');
     const digits = (whole + fraction).replace(/^0+/, '');
-    const order = digits.length - 1 - fraction.length;
-    return parsed.numericKey === digits.replace(/0+$/, '') + ':' + order;
+    return digits ? digits.replace(/0+$/, '') + ':' + (digits.length - 1 - fraction.length) : '0:0';
+}
+
+function matchesCoverageBand({feedOrientation, rollWidthMm, coverageBand}, sheetMm) {
+    // The lamination feed is relative to the physical sheet and independent of the grid's feed.
+    const acrossWidth = feedOrientation === 'AS_GIVEN';
+    if (coverageBand.axis !== (acrossWidth ? 'X' : 'Y')) return false;
+
+    // Compare the centered band on a common decimal scale without floating-point arithmetic.
+    const parts = [acrossWidth ? sheetMm.width : sheetMm.height, rollWidthMm,
+        coverageBand.startMm, coverageBand.widthMm].map(value => value.split('.'));
+    if (parts.some(([whole]) => whole.startsWith('-'))) return false;
+    const scale = Math.max(...parts.map(([, fraction = '']) => fraction.length));
+    const [across, roll, start, width] = parts.map(([whole, fraction = '']) => BigInt(whole + fraction.padEnd(scale, '0')));
+    return across > 0n && roll > 0n && width === (roll < across ? roll : across) && 2n * start + width === across;
+}
+
+function agreesWithReportedWidth(reported, planKey) {
+    if (reported === undefined) return true;
+    const key = plainDecimalKey(reported);
+    return key !== undefined && key !== '0:0' && (planKey === undefined || key === planKey);
+}
+
+function matchesLamination({order, production, commercial, diagnostics}, command) {
+    const rollOrdered = ['ORDINARY', 'SPECIAL'].includes(command.lamination?.kind);
+    const assumptions = diagnostics.filter(issue => issue.code === 'COMMERCIAL_ASSUMPTION');
+    if (!rollOrdered) return !production.lamination && !commercial.lamination && !assumptions.length;
+
+    if ([production, commercial].some(({status, lamination}) =>
+        status === 'PLANNED' && (!lamination || !matchesCoverageBand(lamination, order.sheetMm)))) return false;
+
+    const actual = production.lamination?.rollWidthMm;
+    const commercialWidth = commercial.lamination?.rollWidthMm;
+    const requested = command.overrides?.rollWidthMm;
+    // A conditional selection belongs to the commercial variant, even if only production has a plan.
+    const selected = commercial.status === 'NOT_APPLICABLE' ? actual : commercialWidth;
+    if (requested != null && selected != null && !matchesDimension(requested, selected)) return false;
+
+    const actualKey = plainDecimalKey(actual);
+    const commercialKey = plainDecimalKey(commercialWidth);
+    return assumptions.every(({parameters}) => {
+        const {ACTUAL_WIDTH_MM: statedActual, ASSUMED_WIDTH_MM: statedCommercial} = parameters;
+        return agreesWithReportedWidth(statedActual, actualKey)
+            && agreesWithReportedWidth(statedCommercial, commercialKey)
+            && (requested == null || statedCommercial === undefined || matchesDimension(requested, statedCommercial));
+    });
+}
+
+function matchesTechnology({order, production, commercial}, command) {
+    const {sheetMm, intervalMm, overrides} = command;
+    if (order.sheetSource !== (sheetMm == null ? 'AUTOMATIC' : 'MANUAL')
+        || order.intervalSource !== (intervalMm == null ? 'AUTOMATIC' : 'MANUAL')
+        || (sheetMm != null && (!matchesDimension(sheetMm.width, order.sheetMm.width)
+            || !matchesDimension(sheetMm.height, order.sheetMm.height)))
+        || (intervalMm != null && !matchesDimension(intervalMm, order.intervalMm, true))) return false;
+
+    const requestedOrientation = overrides?.productOrientation;
+    return requestedOrientation == null || [production, commercial].every(({layout}) =>
+        !layout || layout.productOrientation === requestedOrientation);
 }
 
 function isCalculation(value, command) {
@@ -57,7 +116,6 @@ function isCalculation(value, command) {
         || !matchesDimension(command.productMm?.width, order.productMm.width)
         || !matchesDimension(command.productMm?.height, order.productMm.height)
         || !positiveInt(order.quantity) || order.quantity !== command.quantity || order.chroma !== command.chroma
-        || !source(order.sheetSource) || !source(order.intervalSource)
         || !branch(production, 'PRODUCTION') || !branch(commercial, 'COMMERCIAL')
         || !diagnostics(value.diagnostics) || !diagnostics(mass?.diagnostics) || !measurement(mass.total)
         || [mass.paper, mass.laminate].some(item => item != null && !measurement(item))) return false;
@@ -131,6 +189,9 @@ export function createCalculationClient({url, sessionUrl, csrfHeader, csrfToken,
             const result = await read(url, {method: 'POST', headers: {Accept: 'application/json',
                 'Content-Type': 'application/json', [csrf.header]: csrf.token}, body: JSON.stringify(command)}, signal);
             if (!isCalculation(result, command)) throw new CalculationError('response');
+            if (!matchesTechnology(result, command) || !matchesLamination(result, command)) {
+                throw new CalculationError('technologyMismatch');
+            }
             return result;
         },
         async refreshSession(signal) {

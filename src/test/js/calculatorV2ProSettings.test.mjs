@@ -133,3 +133,27 @@ test('editing one manual value invalidates the effective response as a seed for 
     state.activate('productOrientation', roll);
     assert.deepEqual(state.manual(), {sheetMm: {width: '450', height: '320'}, productOrientation: ''});
 });
+
+test('equivalent decimal roll widths stay selected and preserve the original override', () => {
+    for (const [intent, equivalent, different] of [
+        [matte(125), '330.00', '330.000000000000000001'],
+        [matte(32), '305.0', '305.000000000000000001'],
+        [{materialKey: 'special:silk-feel', thicknessMicrons: 28, physicalWidthMm: '330.00'},
+            '330.0', '330.000000000000000001']
+    ]) {
+        const lamination = choice(intent, equivalent);
+        assert.equal(lamination.status, 'CONFIRMED');
+        const result = evaluate(order({manual: {rollWidthMm: equivalent}, lamination}));
+        assert.equal(result.command.overrides.rollWidthMm, equivalent);
+        assert.equal(choice(intent, different).status, 'UNCONFIRMED');
+        assert.equal(evaluate(order({manual: {rollWidthMm: different}, lamination})).command, null);
+    }
+});
+
+test('effective Pro values can seed another setting after the Standard seed is invalidated', () => {
+    const state = createProSettings();
+    state.enter({order: {intervalMm: '3'}});
+    state.set('sheetMm', {width: '324', height: '650'});
+    state.activate('intervalMm', {}, {order: {intervalMm: '2.5'}});
+    assert.equal(state.manual().intervalMm, '2.5');
+});

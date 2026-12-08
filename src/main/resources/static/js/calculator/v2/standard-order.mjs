@@ -38,6 +38,12 @@ export function readDimension(raw, allowZero = false) {
     return {state: 'valid', value, numericKey: digits ? digits.replace(/0+$/, '') + ':' + order : '0:0'};
 }
 
+export function samePositiveDecimal(left, right) {
+    if (typeof left !== 'string' || typeof right !== 'string') return false;
+    const key = readDimension(left).numericKey;
+    return key !== undefined && key === readDimension(right).numericKey;
+}
+
 export function readCount(raw, minimum) {
     const input = raw.trim();
     if (!input) return {state: 'incomplete', message: 'Введите число.'};
@@ -96,7 +102,7 @@ function proFields(order, technology, issue) {
         productOrientation: value => technology.defaults.productOrientations.includes(value) ? value : null,
         rollWidthMm: value => {
             const {material, row, status} = order.lamination;
-            return status === 'CONFIRMED' && proRollWidths(material, row).some(width => width.value === value) ? value : null;
+            return status === 'CONFIRMED' && proRollWidths(material, row).some(width => samePositiveDecimal(width.value, value)) ? value : null;
         },
         longSheetMultiplier: value => {
             const parsed = readDimension(value);
