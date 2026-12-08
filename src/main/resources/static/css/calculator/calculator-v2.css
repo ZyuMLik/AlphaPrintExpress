@@ -609,20 +609,35 @@
 
 .ape-calculator-v2 .cv2-sheet-outline {
     fill: #fff;
-    stroke: #74869b;
-    stroke-width: 2.5;
+    stroke: #526579;
+}
+
+.ape-calculator-v2 :is(.cv2-sheet-outline, .cv2-sheet-film, .cv2-sheet-piece, .cv2-sheet-grid-area, .cv2-dimension-line) {
+    vector-effect: non-scaling-stroke;
+}
+
+.ape-calculator-v2 .cv2-sheet-film {
+    fill: #ffdf97;
+    fill-opacity: .55;
+    stroke: #9a5d13;
+    stroke-dasharray: 4 2;
+}
+
+.ape-calculator-v2 :is(.cv2-sheet-piece, .cv2-sheet-grid-area) {
+    fill: #78adea;
+    fill-opacity: .35;
+    stroke: #2e6299;
 }
 
 .ape-calculator-v2 .cv2-dimension-line {
     fill: none;
-    stroke: #74869b;
-    stroke-width: 2;
+    stroke: #526579;
 }
 
 .ape-calculator-v2 .cv2-sheet text {
-    fill: #526579;
+    fill: #344a61;
     text-anchor: middle;
-    font-size: 23px;
+    font-size: 15px;
 }
 
 .ape-calculator-v2 .cv2-sheet figcaption,
@@ -771,10 +786,6 @@
     .ape-calculator-v2 .cv2-result .cv2-section {
         padding-block: .5rem;
     }
-
-    .ape-calculator-v2 .cv2-sheet svg {
-        max-block-size: 9rem;
-    }
 }
 
 @media (max-width: 62.5rem) {
@@ -797,7 +808,7 @@
     }
 
     .ape-calculator-v2 .cv2-diagram {
-        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
     }
 }
 

@@ -239,25 +239,32 @@ test('a size mismatch publishes an error and retry sends the same unmodified ord
 });
 
 class Element {
-    constructor() {
+    constructor(tag, ownerDocument) {
+        this.tagName = tag;
+        this.ownerDocument = ownerDocument;
+        this.attributes = new Map();
         this.children = [];
         this.parentElement = {hidden: false};
         this.classList = {toggle() {}};
     }
     set innerHTML(_) { throw Error('unsafe HTML'); }
-    setAttribute() {}
+    setAttribute(name, value) { this.attributes.set(name, String(value)); }
+    toggleAttribute(name, active) {
+        if (active) this.setAttribute(name, '');
+        else this.attributes.delete(name);
+    }
     append(...children) { this.children.push(...children); }
     replaceChildren(...children) { this.children = children; }
     querySelector(selector) {
         this.elements ??= new Map();
-        if (!this.elements.has(selector)) this.elements.set(selector, new Element());
+        if (!this.elements.has(selector)) this.elements.set(selector, new Element(selector, this.ownerDocument));
         return this.elements.get(selector);
     }
 }
 
 test('render exact zero, precision, estimated and partial mass without inserting server HTML', async () => {
     const root = new Element();
-    root.ownerDocument = {createElement: () => new Element()};
+    root.ownerDocument = {createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag)};
     const byId = id => root.querySelector('#cv2-' + id);
     const render = attachCalculationResult(root);
     render({phase: 'result', response: fixture});
@@ -520,4 +527,84 @@ test('rejected roll results never publish a price and retry keeps the original r
     await calculation.submit();
     assert.deepEqual(current(), {phase: 'result', response: rollQuote});
     assert.deepEqual(calls, [rollCommand, rollCommand]);
+});
+
+test('draw the current confirmed layout and clear it across request states', () => {
+    const root = new Element();
+    root.ownerDocument = {createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag)};
+    const render = attachCalculationResult(root);
+    const figure = root.querySelector('#cv2-sheet-diagram');
+    const svg = figure.querySelector('svg');
+    const specs = key => root.querySelector('#cv2-spec-' + key).textContent;
+    const elements = name => svg.children.filter(element => element.attributes.get('class') === name);
+    const cardsLayout = {...layout, columns: 3, rows: 9, capacity: '27', requiredSheets: 38,
+        firstProductXMm: '24.5', firstProductYMm: '8.5', columnStepMm: '92.5', rowStepMm: '52.5'};
+    const order = {...rollQuote.order, quantity: 1000, productMm: {width: '50', height: '90'}, intervalMm: '2.5'};
+    const commercialLayout = {...cardsLayout, productOrientation: 'AS_GIVEN', columns: 6, rows: 5, capacity: '30',
+        firstProductXMm: '5.75', firstProductYMm: '13.5', columnStepMm: '52.5', rowStepMm: '92.5', requiredSheets: 34};
+    const result = {...rollQuote, order, production: {...rollQuote.production, layout: cardsLayout},
+        commercial: {...rollQuote.commercial, layout: commercialLayout}};
+    render({phase: 'idle'});
+    assert.equal(svg.attributes.has('hidden'), true);
+
+    render({phase: 'result', response: result});
+    assert.equal(svg.attributes.has('hidden'), false);
+    assert.deepEqual(svg.children.filter(node => node.tagName === 'text').map(node => node.textContent), ['324 мм', '487 мм']);
+    assert.equal(elements('cv2-sheet-piece').length, 27);
+    assert.equal(elements('cv2-sheet-film').length, 1);
+    assert.equal(specs('product'), '90 × 50 мм');
+    assert.equal(specs('capacity'), '27');
+    assert.equal(specs('interval'), '2,5 мм (автовыбор)');
+    const piece = elements('cv2-sheet-piece')[0].attributes;
+    const sheet = elements('cv2-sheet-outline')[0].attributes;
+    assert.ok(Math.abs(piece.get('width') / piece.get('height') - 90 / 50) < 1e-10);
+    assert.ok(Math.abs(sheet.get('width') / sheet.get('height') - 324 / 487) < 1e-10);
+
+    render({phase: 'result', response: {...result, selection: {...result.selection, requestedBasis: 'COMMERCIAL'}}});
+    assert.equal(elements('cv2-sheet-piece').length, 30);
+    assert.equal(specs('product'), '50 × 90 мм');
+    assert.equal(String(specs('sheets')), '34');
+    assert.match(figure.querySelector('figcaption').textContent, /Коммерческий вариант с условным рулоном/);
+
+    const production = {...result.production, price: unpriced};
+    const selection = {...result.selection, productionSelectable: false, selectedTotalRubles: null};
+    render({phase: 'result', response: {...result, production, selection}});
+    assert.equal(elements('cv2-sheet-piece').length, 27);
+    assert.equal(root.querySelector('#cv2-total').textContent, '—');
+    render({phase: 'result', response: {...result, selection, production: {...production, status: 'NO_PLAN',
+        layout: null, lamination: null}}});
+    assert.equal(svg.children.length, 0);
+    assert.match(figure.querySelector('figcaption').textContent, /выбранного варианта/);
+
+    for (const phase of ['pending', 'stale', 'idle', 'error']) {
+        render({phase: 'result', response: result});
+        render({phase});
+        assert.equal(svg.attributes.has('hidden'), true, phase);
+        assert.equal(svg.children.length, 0, phase);
+        assert.equal(specs('capacity'), '—', phase);
+    }
+});
+
+test('draw an extreme grid with a bounded SVG while retaining exact text', () => {
+    const root = new Element();
+    root.ownerDocument = {createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag)};
+    const render = attachCalculationResult(root);
+    const figure = root.querySelector('#cv2-sheet-diagram');
+    const svg = figure.querySelector('svg');
+    const extreme = {...fixture,
+        order: {...fixture.order, productMm: {width: '0.000001', height: '0.000001'},
+            sheetMm: {width: '107.500001', height: '107.500001'}, intervalMm: '0.00', intervalSource: 'MANUAL'},
+        production: {...fixture.production, layout: {...layout, firstProductXMm: '3.75', firstProductYMm: '3.75'}}};
+    render({phase: 'result', response: extreme});
+    assert.ok(svg.children.length < 10);
+    assert.equal(svg.children.filter(node => node.attributes.get('class') === 'cv2-sheet-grid-area').length, 1);
+    assert.equal(root.querySelector('#cv2-spec-capacity').textContent, '10000000200000001');
+    assert.equal(root.querySelector('#cv2-spec-interval').textContent, '0 мм (вручную)');
+    assert.match(figure.querySelector('figcaption').textContent, /Упрощённая схема/);
+    const offSheet = {...extreme.production.layout, firstProductXMm: '108'};
+    for (const bad of [offSheet, {...offSheet, firstProductXMm: '9'.repeat(350)}, {...offSheet, rowStepMm: '-1'}]) {
+        render({phase: 'result', response: {...extreme, production: {...extreme.production, layout: bad}}});
+        assert.equal(svg.children.length, 0);
+        assert.match(figure.querySelector('figcaption').textContent, /нельзя отобразить/);
+    }
 });

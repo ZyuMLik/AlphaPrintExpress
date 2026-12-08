@@ -248,25 +248,20 @@
                     </div>
                 </div>
                 <div class="cv2-diagram">
-                    <figure class="cv2-sheet">
-                        <svg viewBox="-72 -68 573 405" role="img" aria-labelledby="cv2-sheet-title">
-                            <title id="cv2-sheet-title">Пустая схема листа</title>
-                            <rect x="0" y="0" width="487" height="324" class="cv2-sheet-outline"/>
-                            <path d="M0 -5V-20H487V-5M-5 0H-24V324H-5M9 -26L0 -20L9 -14M478 -26L487 -20L478 -14M-30 9L-24 0L-18 9M-30 315L-24 324L-18 315"
-                                  class="cv2-dimension-line"/>
-                            <text x="243.5" y="-30" id="cv2-sheet-length">— мм</text>
-                            <text x="-162" y="-30" transform="rotate(-90)" id="cv2-sheet-width">— мм</text>
-                        </svg>
-                        <figcaption>Графическая раскладка пока недоступна</figcaption>
+                    <figure class="cv2-sheet" id="cv2-sheet-diagram">
+                        <svg viewBox="0 0 226 118" role="img" aria-labelledby="cv2-sheet-title" hidden></svg>
+                        <figcaption>Рассчитайте заказ, чтобы увидеть раскладку.</figcaption>
                     </figure>
                     <dl class="cv2-specs">
-                        <div><dt>Подобранный лист</dt><dd id="cv2-spec-sheet">—</dd></div>
+                        <div><dt>Печатный лист</dt><dd id="cv2-spec-sheet">—</dd></div>
                         <div><dt>На листе</dt><dd id="cv2-spec-capacity">—</dd></div>
                         <div><dt>Листов</dt><dd id="cv2-spec-sheets">—</dd></div>
                         <div><dt>Сетка</dt><dd id="cv2-spec-grid">—</dd></div>
+                        <div hidden><dt>Изделие на листе</dt><dd id="cv2-spec-product"></dd></div>
                         <div><dt>Интервал</dt><dd id="cv2-spec-interval">—</dd></div>
                         <div hidden><dt>Ориентация изделия</dt><dd id="cv2-spec-product-orientation"></dd></div>
                         <div hidden><dt>Подача листа</dt><dd id="cv2-spec-feed-orientation"></dd></div>
+                        <div hidden><dt>Подача в ламинатор</dt><dd id="cv2-spec-lamination-feed"></dd></div>
                         <div hidden><dt>Полоса ламинации</dt><dd id="cv2-spec-band"></dd></div>
                         <div hidden><dt>Коэффициент листа</dt><dd id="cv2-spec-multiplier"></dd></div>
                     </dl>

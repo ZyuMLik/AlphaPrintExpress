@@ -1,4 +1,5 @@
 import {decimal} from './calculation-client.mjs';
+import {attachSheetDiagram} from './sheet-diagram.mjs';
 
 const dash = '—';
 function local(value) {
@@ -81,6 +82,7 @@ export function attachCalculationResult(root) {
     const breakdown = byId('breakdown');
     const section = root.querySelector('.cv2-price-line');
     const element = tag => root.ownerDocument.createElement(tag);
+    const renderDiagram = attachSheetDiagram(byId('sheet-diagram'), local);
 
     function renderBranch(id, branch, selectable) {
         const card = byId(id);
@@ -124,11 +126,9 @@ export function attachCalculationResult(root) {
         }));
     }
 
-    function renderProduction(result) {
-        const order = result?.order;
-        const plan = result?.production;
+    function renderPlan(order, plan) {
         const layout = plan?.layout;
-        const band = plan?.lamination?.coverageBand;
+        const {coverageBand: band, feedOrientation: laminationFeed} = plan?.lamination ?? {};
         const coefficient = plan?.price.details?.longSheetMultiplier;
         const set = (id, value) => { byId('spec-' + id).textContent = value ?? dash; };
         const optional = (id, value) => {
@@ -143,8 +143,13 @@ export function attachCalculationResult(root) {
         set('capacity', layout?.capacity);
         set('sheets', layout?.requiredSheets);
         set('grid', layout ? layout.columns + ' × ' + layout.rows : null);
+        const product = order?.productMm;
+        const rotated = layout?.productOrientation === 'ROTATED_90';
+        optional('product', layout ? local(rotated ? product.height : product.width)
+            + ' × ' + local(rotated ? product.width : product.height) + ' мм' : null);
         optional('product-orientation', orientations[layout?.productOrientation]);
         optional('feed-orientation', orientations[layout?.feedOrientation]);
+        optional('lamination-feed', laminationFeed !== layout?.feedOrientation ? orientations[laminationFeed] : null);
         optional('band', band ? band.axis + ': от ' + local(band.startMm) + ' мм, ширина ' + local(band.widthMm) + ' мм' : null);
         optional('multiplier', coefficient == null ? null : '×' + local(coefficient));
     }
@@ -179,7 +184,9 @@ export function attachCalculationResult(root) {
             row.textContent = message;
             return row;
         }));
-        renderProduction(result);
+        const plan = result?.selection.requestedBasis === 'COMMERCIAL' ? result.commercial : result?.production;
+        renderPlan(result?.order, plan);
+        renderDiagram(phase, result?.order, plan);
         byId('mass').textContent = result ? massText(result.mass.total) : dash;
         byId('mass-components').hidden = !result;
         byId('paper-mass').textContent = result ? massText(result.mass.paper) : '';
