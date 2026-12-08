@@ -130,6 +130,157 @@ class CalculatorV2ControllerTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"Color Copy/Colotech,200", "Color Copy/Colotech,300",
+            "С/к плёнка белая и прозрачная,200", "С/к плёнка белая и прозрачная,300",
+            "Пластик белый Синк,200", "Пластик белый Синк,300",
+            "Пластик прозрачный Кернау,200", "Пластик прозрачный Кернау,300"})
+    void automaticSra3UsesExactTariffNameAtEveryDensity(String name, int density) throws Exception {
+        usePaper(name, density, "A3");
+        var result = quote(unprintedCards(name, density, 1000));
+        assertSheet(result, "320", "450", "AUTOMATIC", "2.5", "AUTOMATIC");
+        assertBranch(result, "production", "24", 42, "1420", "1.4", "1400");
+        assertGrams(result, "/mass/paper", density == 200 ? "900" : "1350", "CONFIRMED");
+        assertSingleRead();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Мелованная", "Color Copy/Colotech тест"})
+    void ordinaryPaperAndSimilarNamesKeepTheStandardSheetDespiteAnSra3Label(String name) throws Exception {
+        usePaper(name, 300, "SRA3");
+        var result = quote(unprintedCards(name, 300, 1000));
+        assertSheet(result, "324", "487", "AUTOMATIC", "2.5", "AUTOMATIC");
+        assertBranch(result, "production", "30", 34, "1340", "1.3", "1300");
+        assertSingleRead();
+    }
+
+    @Test
+    void oversizedSra3ReadsOnlyPaperAndNeverUsesTheOrdinaryLongSheet() throws Exception {
+        usePaper("Color Copy/Colotech", 300, "SRA4");
+        var command = unlaminated("200", "500").replace("Мелованная", "Color Copy/Colotech");
+        var result = problem(postJson(command), 422, "INVALID_COMMAND");
+        assertCodes(result.at("/diagnostics"), "NO_AUTOMATIC_SHEET_FITS");
+        assertTrue(result.at("/diagnostics/0/message").asText().contains("320×450"));
+        verify(paper).findAll();
+        verify(transactions).getTransaction(any());
+        verify(transactions).commit(transaction);
+        verifyNoInteractions(printing, standardFilm, agencyFilm, finishing);
+    }
+
+    @Test
+    void clientNameCannotDisguiseRestrictedPaperAndMissingExpectationStillUsesTheProfile() throws Exception {
+        usePaper("Color Copy/Colotech", 300, "A3");
+        var command = unlaminated("50", "90");
+        var stale = quote(command);
+        assertSheet(stale, "320", "450", "AUTOMATIC", "2.5", "AUTOMATIC");
+        assertText(stale, "/production/price/status", "UNAVAILABLE");
+        assertCodes(stale.at("/production/price/diagnostics"), "STALE_PAPER_SELECTION");
+        var idOnly = quote(command.replace("\"expectedName\":\"Мелованная\",", ""));
+        assertSheet(idOnly, "320", "450", "AUTOMATIC", "2.5", "AUTOMATIC");
+        assertText(idOnly, "/production/price/status", "AVAILABLE");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"32,330", "125,305", "250,305"})
+    void ordinaryAndThickLaminationKeepThePhysicalSra3Sheet(int thickness, String actualRoll) throws Exception {
+        usePaper("Пластик белый Синк", 300, "A3");
+        var film = standardFilm.findAll().get(0);
+        film.setMicrons(thickness);
+        clearInvocations(standardFilm);
+        var result = quote(CARDS.replace("Мелованная", "Пластик белый Синк")
+                .replace("\"thicknessMicrons\":125", "\"thicknessMicrons\":" + thickness));
+        assertSheet(result, "320", "450", "AUTOMATIC", "2.5", "AUTOMATIC");
+        assertText(result, "/production/lamination/rollWidthMm", actualRoll);
+        assertText(result, "/production/price/status", "AVAILABLE");
+        assertText(result, "/mass/total/status", "ESTIMATED");
+        if (thickness != 32) assertWidthWarning(result);
+        assertSingleRead();
+    }
+
+    @Test
+    void agentPriceUsesTheSameMaterialProfileAndItsOwnRates() throws Exception {
+        usePaper("Color Copy/Colotech", 300, "A3");
+        var result = quote(unprintedCards("Color Copy/Colotech", 300, 1000)
+                .replace("\"priceList\":\"STANDARD\"", "\"priceList\":\"AGENCY\""));
+        assertSheet(result, "320", "450", "AUTOMATIC", "2.5", "AUTOMATIC");
+        assertBranch(result, "production", "24", 42, "1378", "1.4", "1400");
+        assertDecimalText(result, "/production/price/details/paperRubles", "378");
+        assertSingleRead();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"320,450,false", "450.0,320.00,false", "324,487,true", "324,650,true"})
+    void proPreservesManualDimensionsAndWarnsOnlyOnAnotherFormat(String width, String height, boolean warning)
+            throws Exception {
+        usePaper("Пластик прозрачный Кернау", 300, "A3");
+        var result = quote(manualSheet(unprintedCards("Пластик прозрачный Кернау", 300, 1000), width, height));
+        assertSheet(result, width, height, "MANUAL", "2.5", "AUTOMATIC");
+        assertText(result, "/production/price/status", "AVAILABLE");
+        assertSra3Warning(result, warning);
+        if (height.equals("650")) assertDecimalText(result, "/production/price/details/longSheetMultiplier", "2");
+    }
+
+    @Test
+    void proUsesSra3AutomaticallyWithEitherAutomaticOrManualInterval() throws Exception {
+        usePaper("С/к плёнка белая и прозрачная", 300, "A3");
+        var body = pro(unprintedCards("С/к плёнка белая и прозрачная", 300, 1000));
+        var automatic = quote(body);
+        assertSheet(automatic, "320", "450", "AUTOMATIC", "2.5", "AUTOMATIC");
+        assertSra3Warning(automatic, false);
+        var manualInterval = quote(addField(body, "\"intervalMm\":\"3.125\""));
+        assertSheet(manualInterval, "320", "450", "AUTOMATIC", "3.125", "MANUAL");
+        assertSra3Warning(manualInterval, false);
+    }
+
+    @Test
+    void proCanReturnBothWarningsAndStandardStillCannotOverrideTheSheet() throws Exception {
+        usePaper("Color Copy/Colotech", 300, "A3");
+        var body = CARDS.replace("Мелованная", "Color Copy/Colotech");
+        problem(postJson(addField(body, "\"sheetMm\":{\"width\":\"324\",\"height\":\"487\"}")), 403, "ACCESS_DENIED");
+        verifyNoInteractions(technology, tariffs, transactions);
+        var result = quote(manualSheet(body, "324", "487"));
+        assertSra3Warning(result, true);
+        assertWidthWarning(result);
+        assertBranch(result, "commercial", "30", 2, "100", "1.7", "102");
+        assertBranch(result, "production", "27", 3, "120", "2.0", "120");
+    }
+
+    private static void assertSra3Warning(JsonNode result, boolean expected) {
+        var warnings = StreamSupport.stream(result.at("/diagnostics").spliterator(), false)
+                .filter(issue -> "SRA3_SHEET_OVERRIDE".equals(issue.path("code").asText())).toList();
+        assertEquals(expected ? 1 : 0, warnings.size());
+        if (expected) {
+            assertText(warnings.get(0), "/level", "WARNING");
+            assertText(warnings.get(0), "/stage", "TECHNOLOGY");
+            assertText(warnings.get(0), "/field", "sheetMm");
+            assertTrue(warnings.get(0).at("/message").asText().contains("320×450"));
+        }
+    }
+
+    private static void assertSheet(JsonNode result, String width, String height, String source,
+                                    String interval, String intervalSource) {
+        assertText(result, "/order/sheetMm/width", width);
+        assertText(result, "/order/sheetMm/height", height);
+        assertText(result, "/order/sheetSource", source);
+        assertText(result, "/order/intervalMm", interval);
+        assertText(result, "/order/intervalSource", intervalSource);
+    }
+
+    private void usePaper(String name, int density, String format) {
+        var row = paperRow(10);
+        row.setName(name);
+        row.setDensity(density);
+        row.setFormat(format);
+        row.setPriceAgency(9);
+        when(paper.findAll()).thenReturn(List.of(row));
+    }
+
+    private static String unprintedCards(String name, int density, int quantity) {
+        return unlaminated("50", "90").replace("Мелованная", name).replace("4+0", "0+0")
+                .replace("\"expectedDensityGsm\":300", "\"expectedDensityGsm\":" + density)
+                .replace("\"quantity\":60", "\"quantity\":" + quantity);
+    }
+
+    @ParameterizedTest
     @CsvSource({"90,50,487,2.5", "50,90,487,2.5", "90.00,50.0,487,2.5",
             "105,148,487,3", "148,210,487,3", "210,297,487,3", "297,420,487,3",
             "200,500,650,3", "500,200,650,3", "300,630,650,3",
@@ -176,7 +327,7 @@ class CalculatorV2ControllerTest {
                 422, "INVALID_COMMAND");
         assertCodes(failed.at("/diagnostics"), "NO_AUTOMATIC_SHEET_FITS");
         verify(technology, times(2)).snapshot();
-        verify(tariffs).lookupForPricing(any());
+        verify(tariffs).lookupForPricing(any(), any());
     }
 
     @Test
@@ -199,7 +350,8 @@ class CalculatorV2ControllerTest {
         assertText(cannotFit, "/production/status", "NO_PLAN");
         assertCodes(cannotFit.at("/production/diagnostics"), "DOES_NOT_FIT");
         verify(technology, times(3)).snapshot();
-        verify(tariffs, times(3)).lookupForPricing(any());
+        verify(tariffs).lookupForPricing(any(), any());
+        verify(tariffs, times(2)).lookupForPricing(any());
     }
 
     @ParameterizedTest
@@ -334,25 +486,103 @@ class CalculatorV2ControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void tariffReadOrCommitFailureKeepsPlansFilmMassAndDiagnostic(boolean failedCommit) throws Exception {
-        if (failedCommit) {
-            doThrow(new TransactionSystemException("PRIVATE_SQL")).when(transactions).commit(transaction);
-        } else {
+    @ValueSource(strings = {"missing", "printingFailureIfRead", "commitFailure"})
+    void missingAutomaticPaperSkipsAllOtherRatesAndUsesOnlyCommittedDiagnostics(String scenario) throws Exception {
+        when(paper.findAll()).thenReturn(List.of());
+        if (scenario.equals("printingFailureIfRead")) {
             when(printing.findAll()).thenThrow(new DataAccessResourceFailureException("PRIVATE_SQL"));
         }
-        var result = quote(CARDS);
-        assertText(result, "/production/layout/capacity", "27");
-        assertText(result, "/production/price/status", "UNAVAILABLE");
-        assertCodes(result.at("/production/price/diagnostics"), "RATE_READ_FAILED", "DATA_UNAVAILABLE");
-        assertText(result, "/mass/paper/status", "DATA_UNAVAILABLE");
-        assertGrams(result, "/mass/laminate", "74.25", "ESTIMATED");
-        assertText(result, "/mass/total/status", "DATA_UNAVAILABLE");
-        assertTrue(result.at("/selection/selectedTotalRubles").isNull());
-        assertWidthWarning(result);
+        boolean failedCommit = scenario.equals("commitFailure");
+        if (failedCommit) {
+            doThrow(new TransactionSystemException("PRIVATE_SQL")).when(transactions).commit(transaction);
+        }
+
+        // CARDS requires printing, lamination and cutting, and fits both profiles before lamination.
+        var result = problem(postJson(CARDS), 503, "CONTEXT_UNAVAILABLE");
+        var codes = StreamSupport.stream(result.at("/diagnostics").spliterator(), false)
+                .map(issue -> issue.path("code").asText()).toList();
+        assertEquals(List.of("PAPER_PROFILE_UNAVAILABLE", failedCommit ? "RATE_READ_FAILED" : "STALE_PAPER_SELECTION"),
+                codes);
+        assertTrue(result.at("/production").isMissingNode());
+        assertTrue(result.at("/selection").isMissingNode());
+        assertSingleRead();
+        verifyNoInteractions(printing, standardFilm, agencyFilm, finishing);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"missing,200,500", "read,200,500", "commit,200,500", "missing,50,90",
+            "read,50,90", "commit,50,90"})
+    void unknownAutomaticPaperProfileNeverPublishesSheetOrPrice(String failure, String width, String height)
+            throws Exception {
+        usePaper("Color Copy/Colotech", 300, "A3");
+        switch (failure) {
+            case "missing" -> when(paper.findAll()).thenReturn(List.of());
+            case "read" -> when(paper.findAll()).thenThrow(new DataAccessResourceFailureException("PRIVATE_SQL"));
+            case "commit" -> doThrow(new TransactionSystemException("PRIVATE_SQL")).when(transactions).commit(transaction);
+        }
+        // Client's ordinary-paper name cannot establish a profile for this ID.
+        var result = problem(postJson(unlaminated(width, height)), 503, "CONTEXT_UNAVAILABLE");
+        assertCodes(result.at("/diagnostics"), "PAPER_PROFILE_UNAVAILABLE",
+                failure.equals("missing") ? "STALE_PAPER_SELECTION" : "RATE_READ_FAILED");
+        assertTrue(result.at("/order").isMissingNode());
+        assertTrue(result.at("/production").isMissingNode());
+        assertTrue(result.at("/selection").isMissingNode());
         assertNoInternalFields(result);
         verify(technology).snapshot();
-        verify(tariffs).lookupForPricing(any());
+        verify(paper).findAll();
+        verify(transactions).getTransaction(any());
+        if (failure.equals("read")) {
+            verify(transactions).rollback(transaction);
+            verifyNoInteractions(printing, standardFilm, agencyFilm, finishing);
+        } else {
+            verify(transactions).commit(transaction);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Color Copy/Colotech", "Мелованная"})
+    void confirmedProfileKeepsPlanAndMassWhenPrintingRateIsMissing(String name) throws Exception {
+        usePaper(name, 300, "A3");
+        when(printing.findAll()).thenReturn(List.of());
+        var result = quote(unlaminated("50", "90").replace("Мелованная", name));
+        assertText(result, "/order/sheetMm/height", name.equals("Мелованная") ? "487" : "450");
+        assertText(result, "/production/status", "PLANNED");
+        assertText(result, "/production/price/status", "UNAVAILABLE");
+        assertGrams(result, "/mass/paper", "81", "CONFIRMED");
+        assertSingleRead();
+        verify(printing).findAll();
+        verify(finishing).findAll();
+        verifyNoInteractions(standardFilm, agencyFilm);
+    }
+
+    @Test
+    void oversizedStaleSra3KeepsBothReasonsAndReadsOnlyPaper() throws Exception {
+        usePaper("Color Copy/Colotech", 300, "A3");
+        var result = problem(postJson(unlaminated("200", "500")), 422, "INVALID_COMMAND");
+        assertCodes(result.at("/diagnostics"), "NO_AUTOMATIC_SHEET_FITS", "STALE_PAPER_SELECTION");
+        verify(paper).findAll();
+        verify(transactions).getTransaction(any());
+        verify(transactions).commit(transaction);
+        verifyNoInteractions(printing, standardFilm, agencyFilm, finishing);
+    }
+
+    @Test
+    void unknownProfileWithManualSheetKeepsIndependentLaminationMass() throws Exception {
+        when(paper.findAll()).thenReturn(List.of());
+        var result = quote(manualSheet(CARDS, "324", "487"));
+        assertSheet(result, "324", "487", "MANUAL", "2.5", "AUTOMATIC");
+        assertText(result, "/production/status", "PLANNED");
+        assertText(result, "/production/price/status", "UNAVAILABLE");
+        assertTrue(result.at("/selection/selectedTotalRubles").isNull());
+        assertText(result, "/mass/paper/status", "DATA_UNAVAILABLE");
+        assertGrams(result, "/mass/laminate", "74.25", "ESTIMATED");
+        assertCodes(result.at("/diagnostics"), "PAPER_PROFILE_UNAVAILABLE", "COMMERCIAL_ASSUMPTION");
+        assertSra3Warning(result, false);
+        assertSingleRead();
+        verify(printing).findAll();
+        verify(standardFilm).findAll();
+        verify(finishing).findAll();
+        verifyNoInteractions(agencyFilm);
     }
 
     @Test
@@ -387,12 +617,9 @@ class CalculatorV2ControllerTest {
         assertGrams(special, "/mass/laminate", "16.632", "ESTIMATED");
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void stalePaperIsMachineReadableAndClientDensityDoesNotConfirmMass(boolean removed) throws Exception {
-        String body = removed ? CARDS.replace("paper_prices:8", "paper_prices:9")
-                : CARDS.replace("\"expectedDensityGsm\":300", "\"expectedDensityGsm\":299");
-        var result = quote(body);
+    @Test
+    void stalePaperIsMachineReadableAndClientDensityDoesNotConfirmMass() throws Exception {
+        var result = quote(CARDS.replace("\"expectedDensityGsm\":300", "\"expectedDensityGsm\":299"));
         assertCodes(result.at("/production/price/diagnostics"), "STALE_PAPER_SELECTION");
         assertText(result, "/mass/paper/status", "DATA_UNAVAILABLE");
         assertGrams(result, "/mass/laminate", "74.25", "ESTIMATED");
@@ -403,10 +630,13 @@ class CalculatorV2ControllerTest {
     void unreadTariffAndInvalidPhysicalGridKeepTypedFailuresInAnHttp200Response() throws Exception {
         var issue = new CalculationIssue(CalculationIssue.Code.RATE_SOURCE_NOT_LOADED,
                 Optional.of("chroma"), Map.of());
-        doReturn(new TariffLookup.Unavailable(new Pricing.DataUnavailable(List.of(issue),
-                Optional.empty(), Optional.empty()), Optional.empty())).when(tariffs).lookupForPricing(any());
-        var result = quote(CARDS);
-        assertCodes(result.at("/production/price/diagnostics"), "RATE_SOURCE_NOT_LOADED");
+        var unavailable = new TariffLookup.Unavailable(new Pricing.DataUnavailable(List.of(issue),
+                Optional.empty(), Optional.empty()), Optional.empty());
+        doReturn(unavailable).when(tariffs).lookupForPricing(any());
+        doReturn(unavailable).when(tariffs).lookupForPricing(any(), any());
+        var rejected = problem(postJson(CARDS), 503, "CONTEXT_UNAVAILABLE");
+        assertCodes(rejected.at("/diagnostics"), "PAPER_PROFILE_UNAVAILABLE", "RATE_SOURCE_NOT_LOADED");
+        JsonNode result;
         result = quote(addField(manualSheet(CARDS.replace(FILM, NO_FILM).replace("\"50\"", "\"1e-10\"")
                 .replace("\"90\"", "\"1e-10\""), "324", "487"), "\"intervalMm\":\"0\""));
         assertCodes(result.at("/production/diagnostics"), "LAYOUT_LIMIT_EXCEEDED", "INVALID_INPUT");
@@ -570,11 +800,11 @@ class CalculatorV2ControllerTest {
     private void assertSingleRead() {
         verify(service).calculate(any(), any());
         verify(technology).snapshot();
-        verify(tariffs).lookupForPricing(any());
+        assertEquals(1, mockingDetails(tariffs).getInvocations().size());
         verify(paper).findAll();
         verify(transactions).getTransaction(any());
         verify(transactions).commit(transaction);
-        verifyNoMoreInteractions(technology, tariffs, paper, transactions);
+        verifyNoMoreInteractions(technology, paper, transactions);
     }
 
     private JsonNode quote(String body) throws Exception {

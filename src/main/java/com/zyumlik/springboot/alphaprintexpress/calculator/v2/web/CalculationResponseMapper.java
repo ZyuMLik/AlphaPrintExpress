@@ -48,6 +48,8 @@ public final class CalculationResponseMapper {
                 selected.map(totals -> decimal(totals.totalRubles())).orElse(null));
 
         var diagnostics = new ArrayList<DiagnosticDto>();
+        if (calculated.paperProfileUnknown()) diagnostics.add(DiagnosticMapper.paperProfileUnavailable(WARNING));
+        if (calculated.sra3SheetOverride()) diagnostics.add(DiagnosticMapper.sra3SheetOverride());
         result.rollWidthWarning().map(DiagnosticMapper::rollWarning).ifPresent(diagnostics::add);
         // When neither branch has a plan, no pricing outcome carries the snapshot's known failures.
         if (production.status() != PlanStatus.PLANNED && commercial.status() != PlanStatus.PLANNED

@@ -65,6 +65,18 @@ public record TariffCatalog(
             String rowKey, String name, String serviceType, Optional<Pricing.Operation> operation,
             Optional<TariffContext.Rate> rate) {}
 
+    public static Optional<String> paperMaterialName(List<PaperRate> rows, TariffLookup.PaperPosition position) {
+        var matching = rows.stream().filter(row -> position.key().equals(row.rowKey())).limit(2).toList();
+        return matching.size() == 1 ? Optional.ofNullable(matching.get(0).name()).filter(name -> !name.isBlank())
+                : Optional.empty();
+    }
+
+    public static boolean isPaperExpectationMismatch(CalculationIssue issue) {
+        return issue.code() == CalculationIssue.Code.INVALID_VALUE && issue.field().filter("paper"::equals).isPresent()
+                && ("true".equals(issue.parameters().get("nameMismatch"))
+                        || "true".equals(issue.parameters().get("densityMismatch")));
+    }
+
     /** Matches exact choices only. The catalog remains available when a choice needs clarification. */
     public TariffLookup lookup(TariffLookup.Query query) {
         return lookup(query, false);
@@ -174,6 +186,11 @@ public record TariffCatalog(
                     issues.add(new CalculationIssue(CalculationIssue.Code.INVALID_VALUE, Optional.of("paper"),
                             Map.of("rowKey", row.rowKey(), "densityGramsPerSquareMetre",
                                     Integer.toString(row.densityGramsPerSquareMetre()))));
+                    return Optional.empty();
+                }
+                if (row.name() == null || row.name().isBlank()) {
+                    issues.add(new CalculationIssue(CalculationIssue.Code.INVALID_VALUE, Optional.of("paper"),
+                            Map.of("rowKey", row.rowKey())));
                     return Optional.empty();
                 }
                 boolean nameMismatch = position.name().filter(name -> !name.equals(row.name())).isPresent();

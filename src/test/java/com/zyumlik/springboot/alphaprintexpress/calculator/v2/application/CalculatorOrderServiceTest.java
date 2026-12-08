@@ -404,7 +404,7 @@ class CalculatorOrderServiceTest {
     }
 
     @Test
-    void fittingPrimarySheetIsIndependentOfQuantityPriceListAndTariffAvailability() {
+    void primarySheetRequiresKnownPaperEvenWhenTheProductFits() {
         var fixtures = new Fixtures();
         var input = unprintedCards();
         var original = fixtures.calculate(input);
@@ -412,11 +412,10 @@ class CalculatorOrderServiceTest {
         input.quantity = d("60000");
         input.type = TariffContext.Type.AGENCY;
         fixtures.readFailure = Optional.of(new CalculationIssue(RATE_READ_FAILED, Optional.of("tariffs"), Map.of()));
-        var unavailable = fixtures.calculate(input);
-        assertEquals(original.request().layout().sheet(), unavailable.request().layout().sheet());
-        assertEquals(30, planned(unavailable.commercial().orElseThrow()).plan().layout().capacity());
-        assertEquals(unavailable.request().layout().sheet(), planned(unavailable.production()).plan().layout().sheet());
-        assertTrue(unavailable.selectedTotals().isEmpty());
+        var rejected = assertInstanceOf(CalculateOrderResult.Rejected.class,
+                fixtures.service((principal, action) -> true).calculate(input.command(), Optional.empty()));
+        assertEquals(CalculateOrderResult.Reason.PAPER_PROFILE_UNAVAILABLE, rejected.reason());
+        assertEquals(List.of(RATE_READ_FAILED), rejected.issues().stream().map(CalculationIssue::code).toList());
         assertEquals(2, fixtures.snapshots);
         assertEquals(2, fixtures.queries.size());
     }
@@ -503,6 +502,8 @@ class CalculatorOrderServiceTest {
 
         var readFailure = new CalculationIssue(RATE_READ_FAILED, Optional.of("tariffs"), Map.of("priceList", "STANDARD"));
         fixtures.readFailure = Optional.of(readFailure);
+        input.mode = PricingEngine.Mode.PRO;
+        input.sheet = dimensions("324", "487");
         input.paper = new CalculateOrderCommand.PaperSelection(PAPER_KEY, Optional.of("cards"), Optional.of(d("300")));
         var unavailable = fixtures.calculate(input);
         assertEquals(readFailure, firstIssue(unavailable.production()));
@@ -610,6 +611,8 @@ class CalculatorOrderServiceTest {
         input.lamination = SILK;
         var failure = new CalculationIssue(RATE_READ_FAILED, Optional.of("tariffs"), Map.of());
         fixtures.readFailure = Optional.of(failure);
+        input.mode = PricingEngine.Mode.PRO;
+        input.sheet = dimensions("324", "487");
         var order = fixtures.calculate(input);
         var price = assertInstanceOf(OrderCalculator.Unpriced.class, planned(order.production()).price());
         assertEquals(List.of(MISSING_SETTING, RATE_READ_FAILED), price.issues().stream().map(CalculationIssue::code).toList());

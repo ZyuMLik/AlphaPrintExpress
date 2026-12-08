@@ -147,6 +147,18 @@ class CalculatorTechnologyConfigurationTest {
         });
     }
 
+    @Test
+    void exactSra3MaterialNamesAreConfigurableThroughTheTechnologySnapshot() {
+        CONTEXT.run(context -> assertEquals(Set.of("Color Copy/Colotech", "С/к плёнка белая и прозрачная",
+                "Пластик белый Синк", "Пластик прозрачный Кернау"),
+                context.getBean(CalculatorTechnologySource.class).snapshot().sra3MaterialNames()));
+        CONTEXT.withPropertyValues(PREFIX + "sra3-material-names[0]=Синтетический материал")
+                .run(context -> assertEquals(Set.of("Синтетический материал"),
+                        context.getBean(CalculatorTechnologySource.class).snapshot().sra3MaterialNames()));
+        CONTEXT.withPropertyValues(PREFIX + "sra3-material-names[0]= ")
+                .run(context -> assertNotNull(context.getStartupFailure()));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"film-density-grams-per-cubic-centimetre=0", "film-density-grams-per-cubic-centimetre=-1",
             "default-sheet-width-mm=0", "long-sheet-width-mm=0", "long-sheet-height-mm=-1", "nominal-bleed-mm=-1", "unknown-setting=1", "feed-policy=sideways",

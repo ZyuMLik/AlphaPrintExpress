@@ -33,7 +33,7 @@ public record ApiProblemDto(Code code, List<DiagnosticDto> diagnostics) {
             return switch (reason) {
                 case INVALID_INPUT -> INVALID_COMMAND;
                 case ACCESS_DENIED -> ACCESS_DENIED;
-                case TECHNOLOGY_UNAVAILABLE -> CONTEXT_UNAVAILABLE;
+                case TECHNOLOGY_UNAVAILABLE, PAPER_PROFILE_UNAVAILABLE -> CONTEXT_UNAVAILABLE;
                 case ACTIVE_TRANSACTION -> INTERNAL_ERROR;
             };
         }

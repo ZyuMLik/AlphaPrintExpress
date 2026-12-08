@@ -132,27 +132,18 @@ public class CalculatorOrderService {
                 NO_SEPARATE_RESERVE, equalEdges(technologySnapshot.nominalBleedMm()), NO_SEPARATE_RESERVE,
                 interval, Set.of(LayoutInput.Orientation.AS_GIVEN),
                 technologySnapshot.productOrientations(command.productOrientation()));
-        var layout = new LayoutInput(sheet, product, layoutSettings);
+        var initial = new LayoutInput(sheet, product, layoutSettings);
+        var ordinary = new SheetSelection(initial, Optional.empty());
+        var sra3 = ordinary;
         if (command.sheet().isEmpty()) {
             var cutting = new LayoutEngine(technologySnapshot.compatibilityProfile());
-            var preview = cutting.calculate(new Cutting.Request(layout, OptionalInt.empty()));
-            if (doesNotFit(preview)) {
-                sheet = technologySnapshot.longSheet();
-                layout = new LayoutInput(sheet, product, layoutSettings);
-                preview = cutting.calculate(new Cutting.Request(layout, OptionalInt.empty()));
-            }
-            if (preview instanceof Cutting.InvalidInput invalid) {
-                return new CalculateOrderResult.Rejected(INVALID_INPUT, invalid.issues());
-            }
-            if (preview instanceof Cutting.DataUnavailable missing) {
-                return new CalculateOrderResult.Rejected(TECHNOLOGY_UNAVAILABLE, missing.issues());
-            }
-            if (preview instanceof Cutting.Infeasible failed) {
-                return doesNotFit(failed) ? rejected(INVALID_INPUT, NO_AUTOMATIC_SHEET_FITS, "product")
-                        : new CalculateOrderResult.Rejected(INVALID_INPUT, failed.issues());
+            ordinary = automaticSheet(cutting, initial, Optional.of(technologySnapshot.longSheet()));
+            sra3 = technologySnapshot.sra3MaterialNames().isEmpty() ? ordinary : automaticSheet(cutting,
+                    new LayoutInput(CalculatorTechnologySnapshot.SRA3_SHEET, product, layoutSettings), Optional.empty());
+            if (ordinary.failure().isPresent() && sra3.failure().isPresent()) {
+                return ordinary.failure().orElseThrow();
             }
         }
-        var technology = technologySnapshot.technologyFor(sheet);
         var settings = technologySnapshot.pricingSettings(command.mode(), command.longSheetMultiplier());
         var prepared = TariffLookup.Query.forPricing(command.priceList(), paper, command.chroma(),
                 lamination, operations.keySet(), settings);
@@ -167,7 +158,19 @@ public class CalculatorOrderService {
             query = new TariffLookup.Query(command.priceList(), paper, command.chroma(), Optional.empty(),
                     operations.keySet());
         }
-        var tariffs = tariffSource.lookupForPricing(query);
+        var ordinarySheet = ordinary;
+        var sra3Sheet = sra3;
+        var restrictedNames = technologySnapshot.sra3MaterialNames();
+        var tariffs = command.sheet().isEmpty()
+                ? tariffSource.lookupForPricing(query, name -> name
+                        .map(material -> restrictedNames.contains(material) ? sra3Sheet : ordinarySheet)
+                        .filter(candidate -> candidate.failure().isEmpty()).isPresent())
+                : tariffSource.lookupForPricing(query);
+        var catalog = tariffs instanceof TariffLookup.Found found ? Optional.of(found.catalog())
+                : ((TariffLookup.Unavailable) tariffs).catalog();
+        var profile = catalog.flatMap(rows -> TariffCatalog.paperMaterialName(rows.paper(), paper))
+                .map(name -> restrictedNames.contains(name) ? PaperProfile.SRA3 : PaperProfile.ORDINARY)
+                .orElse(PaperProfile.UNKNOWN);
         Optional<Pricing.Paper> resolvedPaper;
         if (tariffs instanceof TariffLookup.Found found) {
             resolvedPaper = Optional.of(found.paper());
@@ -177,6 +180,22 @@ public class CalculatorOrderService {
             tariffIssues.addAll(unavailable.outcome().issues());
         }
 
+        if (profile == PaperProfile.UNKNOWN && command.sheet().isEmpty()) {
+            if (catalog.isPresent()) {
+                // In the committed paper-only snapshot, the remaining sources were intentionally skipped.
+                tariffIssues.removeIf(issue -> issue.code() == CalculationIssue.Code.RATE_SOURCE_NOT_LOADED);
+            }
+            return new CalculateOrderResult.Rejected(PAPER_PROFILE_UNAVAILABLE, tariffIssues);
+        }
+        var selected = profile == PaperProfile.SRA3 ? sra3 : ordinary;
+        if (selected.failure().isPresent()) {
+            var failure = selected.failure().orElseThrow();
+            var issuesWithPaper = new ArrayList<>(failure.issues());
+            tariffIssues.stream().filter(TariffCatalog::isPaperExpectationMismatch).forEach(issuesWithPaper::add);
+            return new CalculateOrderResult.Rejected(failure.reason(), issuesWithPaper);
+        }
+        var layout = selected.layout();
+        var technology = technologySnapshot.technologyFor(layout.sheet());
         OrderCalculator.TariffSnapshot tariffSnapshot;
         if (tariffIssues.isEmpty() && tariffs instanceof TariffLookup.Found found) {
             var film = lamination instanceof OrderCalculator.RollLamination roll
@@ -190,7 +209,43 @@ public class CalculatorOrderService {
                 operations, tariffSnapshot, Optional.empty(), command.priceBasis());
         return new CalculateOrderResult.Calculated(OrderCalculator.forContext(
                 technology, technologySnapshot.compatibilityProfile(), settings).calculate(request),
-                source(command.sheet()), source(command.intervalMm()));
+                source(command.sheet()), source(command.intervalMm()),
+                profile == PaperProfile.SRA3 && command.sheet().isPresent() && !isSra3(layout.sheet()),
+                profile == PaperProfile.UNKNOWN);
+    }
+
+    private enum PaperProfile { SRA3, ORDINARY, UNKNOWN }
+
+    private record SheetSelection(LayoutInput layout, Optional<CalculateOrderResult.Rejected> failure) {}
+
+    private static SheetSelection automaticSheet(LayoutEngine cutting, LayoutInput initial,
+                                                  Optional<LayoutInput.SheetSize> fallback) {
+        var layout = initial;
+        var preview = cutting.calculate(new Cutting.Request(layout, OptionalInt.empty()));
+        if (doesNotFit(preview) && fallback.isPresent()) {
+            layout = new LayoutInput(fallback.orElseThrow(), initial.product(), initial.settings());
+            preview = cutting.calculate(new Cutting.Request(layout, OptionalInt.empty()));
+        }
+        if (preview instanceof Cutting.InvalidInput invalid) {
+            return new SheetSelection(layout, Optional.of(new CalculateOrderResult.Rejected(INVALID_INPUT, invalid.issues())));
+        }
+        if (preview instanceof Cutting.DataUnavailable missing) {
+            return new SheetSelection(layout, Optional.of(new CalculateOrderResult.Rejected(TECHNOLOGY_UNAVAILABLE, missing.issues())));
+        }
+        if (preview instanceof Cutting.Infeasible failed) {
+            var parameters = fallback.isEmpty() ? Map.of("paperFormat", "SRA3") : Map.<String, String>of();
+            var issues = doesNotFit(failed)
+                    ? List.of(new CalculationIssue(NO_AUTOMATIC_SHEET_FITS, Optional.of("product"), parameters))
+                    : failed.issues();
+            return new SheetSelection(layout, Optional.of(new CalculateOrderResult.Rejected(INVALID_INPUT, issues)));
+        }
+        return new SheetSelection(layout, Optional.empty());
+    }
+
+    private static boolean isSra3(LayoutInput.SheetSize sheet) {
+        var sra3 = CalculatorTechnologySnapshot.SRA3_SHEET;
+        return sheet.widthMm().min(sheet.heightMm()).compareTo(sra3.widthMm()) == 0
+                && sheet.widthMm().max(sheet.heightMm()).compareTo(sra3.heightMm()) == 0;
     }
 
     private static boolean doesNotFit(Cutting.Result result) {

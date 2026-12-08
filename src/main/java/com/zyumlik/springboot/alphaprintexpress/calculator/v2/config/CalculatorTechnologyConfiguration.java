@@ -96,7 +96,8 @@ public class CalculatorTechnologyConfiguration {
                 new LayoutInput.SheetSize(properties.defaultSheetWidthMm(), properties.defaultSheetHeightMm()),
                 new LayoutInput.SheetSize(properties.longSheetWidthMm(), properties.longSheetHeightMm()),
                 properties.standardCutIntervalMm(), properties.businessCardCutIntervalMm(), properties.nominalBleedMm(),
-                properties.feedPolicy(), selectedCatalog, specialWidths, PricingEngine.LongSheetProfile.DEFAULT, tariffNames, displayNames);
+                properties.feedPolicy(), selectedCatalog, specialWidths, PricingEngine.LongSheetProfile.DEFAULT,
+                tariffNames, displayNames, properties.sra3MaterialNames());
     }
 
     private static ProductionPlanner.AvailableRoll material(CalculatorTechnologyProperties properties, String key,

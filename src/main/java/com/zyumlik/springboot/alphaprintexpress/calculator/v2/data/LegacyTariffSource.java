@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 @Component
 public class LegacyTariffSource implements TariffSource {
@@ -52,19 +53,25 @@ public class LegacyTariffSource implements TariffSource {
     }
 
     public TariffLookup lookup(TariffLookup.Query query) {
-        return lookup(query, false);
+        return lookup(query, false, ignored -> true);
     }
 
     @Override
     public TariffLookup lookupForPricing(TariffLookup.Query query) {
-        return lookup(query, true);
+        return lookup(query, true, ignored -> true);
     }
 
-    private TariffLookup lookup(TariffLookup.Query query, boolean forPricing) {
+    @Override
+    public TariffLookup lookupForPricing(TariffLookup.Query query, Predicate<Optional<String>> needsOtherRates) {
+        return lookup(query, true, needsOtherRates);
+    }
+
+    private TariffLookup lookup(TariffLookup.Query query, boolean forPricing,
+                                Predicate<Optional<String>> needsOtherRates) {
         Objects.requireNonNull(query, "query");
         TariffCatalog catalog;
         try {
-            catalog = transaction.execute(status -> readCatalog(query));
+            catalog = transaction.execute(status -> readCatalog(query, needsOtherRates));
         } catch (DataAccessException | PersistenceException | TransactionException failure) {
             var issue = new CalculationIssue(CalculationIssue.Code.RATE_READ_FAILED, Optional.of("tariffs"),
                     Map.of("priceList", query.type().name()));
@@ -75,8 +82,12 @@ public class LegacyTariffSource implements TariffSource {
         return forPricing ? catalog.lookupForPricing(query) : catalog.lookup(query);
     }
 
-    private TariffCatalog readCatalog(TariffLookup.Query query) {
+    private TariffCatalog readCatalog(TariffLookup.Query query, Predicate<Optional<String>> needsOtherRates) {
         var paperRates = paper.findAll().stream().map(row -> LegacyTariffMapper.paper(row, query.type())).toList();
+        if (query.paper() instanceof TariffLookup.PaperPosition position
+                && !needsOtherRates.test(TariffCatalog.paperMaterialName(paperRates, position))) {
+            return new TariffCatalog(query.type(), paperRates, List.of(), List.of(), List.of(), false, false, false);
+        }
         boolean loadPrinting = !query.chroma().impressions().isEmpty();
         var printingRates = loadPrinting ? printing.findAll().stream().map(LegacyTariffMapper::printing).toList()
                 : List.<TariffCatalog.PrintingRate>of();

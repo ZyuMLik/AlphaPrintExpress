@@ -430,9 +430,9 @@ class CalculatorV2SecurityTest {
                 .andExpect(jsonPath("$.production.price.diagnostics[*].code", hasItem("MISSING_RATE")))
                 .andExpect(jsonPath("$.mass.paper.status").value("CONFIRMED"))
                 .andExpect(jsonPath("$.selection.selectedTotalRubles").doesNotExist());
-        submit(WITHOUT_FILM.replace("paper_prices:8", "paper_prices:9"), csrf).andExpect(status().isOk())
-                .andExpect(jsonPath("$.production.price.diagnostics[*].code", hasItem("STALE_PAPER_SELECTION")))
-                .andExpect(jsonPath("$.production.status").value("PLANNED"));
+        submit(WITHOUT_FILM.replace("paper_prices:8", "paper_prices:9"), csrf).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.diagnostics[*].code", hasItems("STALE_PAPER_SELECTION", "PAPER_PROFILE_UNAVAILABLE")))
+                .andExpect(jsonPath("$.production").doesNotExist());
     }
 
     private MockHttpSession login() throws Exception {

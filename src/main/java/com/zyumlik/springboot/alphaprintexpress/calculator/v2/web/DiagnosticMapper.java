@@ -1,6 +1,7 @@
 package com.zyumlik.springboot.alphaprintexpress.calculator.v2.web;
 
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.CalculateOrderResult;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.TariffCatalog;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.CalculationIssue;
 
 import java.util.ArrayList;
@@ -26,6 +27,12 @@ final class DiagnosticMapper {
         return switch (rejection.reason()) {
             case INVALID_INPUT -> new ApiProblemDto(code, issues(rejection.issues(), ERROR, REQUEST, null));
             case TECHNOLOGY_UNAVAILABLE -> new ApiProblemDto(code, issues(rejection.issues(), ERROR, TECHNOLOGY, null));
+            case PAPER_PROFILE_UNAVAILABLE -> {
+                var diagnostics = new ArrayList<DiagnosticDto>();
+                diagnostics.add(paperProfileUnavailable(ERROR));
+                diagnostics.addAll(issues(rejection.issues(), ERROR, TECHNOLOGY, null));
+                yield new ApiProblemDto(code, diagnostics);
+            }
             case ACCESS_DENIED -> new ApiProblemDto(code, List.of(diagnostic(code.name(), ERROR, ACCESS,
                     "access", null, Map.of(), "Действие недоступно для выбранного режима или пользователя.")));
             case ACTIVE_TRANSACTION -> internalError();
@@ -58,6 +65,17 @@ final class DiagnosticMapper {
         return projected;
     }
 
+    static DiagnosticDto paperProfileUnavailable(DiagnosticDto.Level level) {
+        return diagnostic("PAPER_PROFILE_UNAVAILABLE", level, TECHNOLOGY, "paper", null, Map.of(),
+                "Не удалось подтвердить физический формат выбранного материала.");
+    }
+
+    static DiagnosticDto sra3SheetOverride() {
+        return diagnostic("SRA3_SHEET_OVERRIDE", WARNING, TECHNOLOGY, "sheetMm", null, Map.of(),
+                "Выбранный материал поставляется в формате SRA3 (320×450 мм). Указанный вручную размер листа "
+                        + "отличается от стандартного формата материала. Проверьте возможность производства.");
+    }
+
     static DiagnosticDto rollWarning(CalculationIssue issue) {
         return issue(issue, WARNING, PLANNING, CalculationRequestDto.PriceBasis.COMMERCIAL);
     }
@@ -69,13 +87,16 @@ final class DiagnosticMapper {
             return diagnostic("STALE_PAPER_SELECTION", level, stage, "paper", basis, Map.of(),
                     "Характеристики выбранной бумаги изменились. Обновите каталог и выберите позицию снова.");
         }
-        return diagnostic(issue.code().name(), level, stage, field, basis, parameters(issue), message(issue.code()));
+        String text = issue.code() == CalculationIssue.Code.NO_AUTOMATIC_SHEET_FITS
+                && "SRA3".equals(issue.parameters().get("paperFormat"))
+                ? "Изделие не помещается на листе SRA3 (320×450 мм). Проверьте чистовые размеры и ориентацию."
+                : message(issue.code());
+        return diagnostic(issue.code().name(), level, stage, field, basis, parameters(issue), text);
     }
 
     private static boolean stalePaper(CalculationIssue issue) {
         return switch (issue.code()) {
-            case INVALID_VALUE -> "true".equals(issue.parameters().get("nameMismatch"))
-                    || "true".equals(issue.parameters().get("densityMismatch"));
+            case INVALID_VALUE -> TariffCatalog.isPaperExpectationMismatch(issue);
             case MISSING_RATE -> {
                 String requested = issue.parameters().get("requested");
                 yield requested != null && requested.length() <= 23 && PAPER_KEY.matcher(requested).matches();

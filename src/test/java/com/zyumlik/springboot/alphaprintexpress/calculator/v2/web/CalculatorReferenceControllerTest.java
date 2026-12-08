@@ -1,5 +1,6 @@
 package com.zyumlik.springboot.alphaprintexpress.calculator.v2.web;
 
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.TariffCatalog;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.CalculatorAccessPolicy;
@@ -380,7 +381,7 @@ class CalculatorReferenceControllerTest {
         assertEquals(capabilities, catalog(mvc, CAPABILITIES).get("lamination"));
         assertEquals(calculated, calculateFilm(mvc, key, thickness));
         verify(technology, times(4)).snapshot();
-        verify(tariffs, times(2)).lookupForPricing(any());
+        verify(tariffs, times(2)).lookupForPricing(any(), any());
     }
 
     @ParameterizedTest
@@ -422,9 +423,15 @@ class CalculatorReferenceControllerTest {
     }
 
     private void corePriceUnavailable() {
-        var issue = new CalculationIssue(CalculationIssue.Code.MISSING_RATE, Optional.of("paper"), java.util.Map.of());
-        when(tariffs.lookupForPricing(any())).thenReturn(new TariffLookup.Unavailable(
-                new Pricing.DataUnavailable(List.of(issue), Optional.empty(), Optional.empty()), Optional.empty()));
+        var issue = new CalculationIssue(CalculationIssue.Code.MISSING_RATE, Optional.of("lamination"), java.util.Map.of());
+        var row = new TariffCatalog.PaperRate("paper_prices:1", "Synthetic", 300, "SRA3",
+                new TariffContext.Rate("synthetic", BigDecimal.ZERO));
+        var catalog = new TariffCatalog(TariffContext.Type.STANDARD, List.of(row), List.of(), List.of(), List.of(),
+                false, false);
+        var unavailable = new TariffLookup.Unavailable(
+                new Pricing.DataUnavailable(List.of(issue), Optional.empty(), Optional.empty()), Optional.of(catalog));
+        when(tariffs.lookupForPricing(any())).thenReturn(unavailable);
+        when(tariffs.lookupForPricing(any(), any())).thenReturn(unavailable);
     }
 
     private static void assertConflict(JsonNode calculated) {
@@ -487,7 +494,7 @@ class CalculatorReferenceControllerTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.order.sheetMm.height").value("720.125"))
                 .andExpect(jsonPath("$.order.intervalMm").value("4"));
         verify(technology, times(2)).snapshot();
-        verify(tariffs).lookupForPricing(any());
+        verify(tariffs).lookupForPricing(any(), any());
     }
 
     @ParameterizedTest

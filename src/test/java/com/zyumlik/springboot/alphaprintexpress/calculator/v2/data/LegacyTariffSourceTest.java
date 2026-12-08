@@ -176,7 +176,7 @@ class LegacyTariffSourceTest {
         }).when(transactions).commit(transaction);
 
         try {
-            var result = calculateThroughApplication();
+            var result = assertInstanceOf(CalculateOrderResult.Calculated.class, calculateThroughApplication()).result();
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive());
             assertEquals(300, result.request().paperDensity().orElseThrow().gramsPerSquareMetre().intValueExact());
             assertEquals(0, new BigDecimal("2.10").compareTo(result.selectedTotals().orElseThrow().totalRubles()));
@@ -189,21 +189,17 @@ class LegacyTariffSourceTest {
     }
 
     @Test
-    void applicationPreservesGeometryButDiscardsPaperFromFailedCommit() {
+    void applicationRejectsAutomaticLayoutWhenTariffCommitFails() {
         doThrow(new TransactionSystemException("Synthetic failure")).when(transactions).commit(transaction);
-        var result = calculateThroughApplication();
-        var production = assertInstanceOf(OrderCalculator.Planned.class, result.production());
-        assertEquals(1, production.plan().requiredSheets());
-        var unpriced = assertInstanceOf(OrderCalculator.Unpriced.class, production.price());
-        assertEquals(CalculationIssue.Code.RATE_READ_FAILED, unpriced.issues().get(0).code());
-        assertTrue(result.request().paperDensity().isEmpty());
-        assertTrue(result.selectedTotals().isEmpty());
+        var result = assertInstanceOf(CalculateOrderResult.Rejected.class, calculateThroughApplication());
+        assertEquals(CalculateOrderResult.Reason.PAPER_PROFILE_UNAVAILABLE, result.reason());
+        assertEquals(CalculationIssue.Code.RATE_READ_FAILED, result.issues().get(0).code());
         verify(transactions).commit(transaction);
         verify(paper).findAll();
         verify(printing).findAll();
     }
 
-    private OrderCalculator.Result calculateThroughApplication() {
+    private CalculateOrderResult calculateThroughApplication() {
         var command = new CalculateOrderCommand(
                 Optional.empty(),
                 new CalculateOrderCommand.Dimensions(new BigDecimal("50"), new BigDecimal("90")),
@@ -216,7 +212,7 @@ class LegacyTariffSourceTest {
         new ApplicationContextRunner().withUserConfiguration(CalculatorTechnologyConfiguration.class).run(context ->
                 snapshot.set(context.getBean(CalculatorTechnologySource.class).snapshot()));
         var service = new CalculatorOrderService(snapshot::get, source, (principal, action) -> true);
-        return assertInstanceOf(CalculateOrderResult.Calculated.class, service.calculate(command, Optional.empty())).result();
+        return service.calculate(command, Optional.empty());
     }
 
     @Test

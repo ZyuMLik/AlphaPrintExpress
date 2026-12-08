@@ -7,6 +7,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 
 import java.math.BigDecimal;
 import java.util.Map;
+import java.util.Set;
 
 @ConfigurationProperties(prefix = "ape.calculator-v2.technology", ignoreUnknownFields = false)
 public record CalculatorTechnologyProperties(
@@ -21,7 +22,9 @@ public record CalculatorTechnologyProperties(
         @DefaultValue("SHORT_EDGE_FIRST") CalculatorTechnologySnapshot.FeedPolicy feedPolicy,
         @DefaultValue("APPROVED") CatalogState catalogState,
         Map<String, MaterialDetails> materialDetails,
-        Map<String, String> specialFilmTariffNames) {
+        Map<String, String> specialFilmTariffNames,
+        @DefaultValue({"Color Copy/Colotech", "С/к плёнка белая и прозрачная",
+                "Пластик белый Синк", "Пластик прозрачный Кернау"}) Set<String> sra3MaterialNames) {
 
     public CalculatorTechnologyProperties {
         materialDetails = materialDetails == null ? Map.of() : Map.copyOf(materialDetails);

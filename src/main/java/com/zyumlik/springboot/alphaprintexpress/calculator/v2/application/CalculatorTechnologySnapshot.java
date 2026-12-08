@@ -28,7 +28,22 @@ public record CalculatorTechnologySnapshot(
         Map<OrderCalculator.Film, OrderCalculator.RollWidths> specialWidths,
         PricingEngine.LongSheetProfile longSheetProfile,
         Map<OrderCalculator.Film, String> specialFilmTariffNames,
-        Map<OrderCalculator.Film, String> specialFilmDisplayNames) {
+        Map<OrderCalculator.Film, String> specialFilmDisplayNames,
+        Set<String> sra3MaterialNames) {
+
+    public static final LayoutInput.SheetSize SRA3_SHEET =
+            new LayoutInput.SheetSize(BigDecimal.valueOf(320), BigDecimal.valueOf(450));
+
+    public CalculatorTechnologySnapshot(CompatibilityProfile compatibilityProfile, LayoutInput.SheetSize defaultSheet,
+            LayoutInput.SheetSize longSheet, BigDecimal standardCutIntervalMm, BigDecimal businessCardCutIntervalMm,
+            BigDecimal nominalBleedMm, FeedPolicy feedPolicy, Optional<List<ProductionPlanner.AvailableRoll>> rollCatalog,
+            Map<OrderCalculator.Film, OrderCalculator.RollWidths> specialWidths, PricingEngine.LongSheetProfile longSheetProfile,
+            Map<OrderCalculator.Film, String> specialFilmTariffNames,
+            Map<OrderCalculator.Film, String> specialFilmDisplayNames) {
+        this(compatibilityProfile, defaultSheet, longSheet, standardCutIntervalMm, businessCardCutIntervalMm,
+                nominalBleedMm, feedPolicy, rollCatalog, specialWidths, longSheetProfile, specialFilmTariffNames,
+                specialFilmDisplayNames, Set.of());
+    }
 
     public CalculatorTechnologySnapshot {
         Objects.requireNonNull(compatibilityProfile, "compatibilityProfile");
@@ -39,6 +54,10 @@ public record CalculatorTechnologySnapshot(
         requireNonNegative(standardCutIntervalMm, "standardCutIntervalMm");
         requireNonNegative(businessCardCutIntervalMm, "businessCardCutIntervalMm");
         requireNonNegative(nominalBleedMm, "nominalBleedMm");
+        sra3MaterialNames = Set.copyOf(sra3MaterialNames);
+        if (sra3MaterialNames.stream().anyMatch(String::isBlank)) {
+            throw new IllegalArgumentException("SRA3 material names must not be blank");
+        }
         rollCatalog = rollCatalog.map(List::copyOf);
         specialWidths = Map.copyOf(specialWidths);
         specialFilmTariffNames = Map.copyOf(specialFilmTariffNames);

@@ -7,7 +7,12 @@ import java.util.List;
 import java.util.Objects;
 
 public sealed interface CalculateOrderResult permits CalculateOrderResult.Calculated, CalculateOrderResult.Rejected {
-    record Calculated(OrderCalculator.Result result, ParameterSource sheetSource, ParameterSource intervalSource) implements CalculateOrderResult {
+    record Calculated(OrderCalculator.Result result, ParameterSource sheetSource, ParameterSource intervalSource,
+                      boolean sra3SheetOverride, boolean paperProfileUnknown) implements CalculateOrderResult {
+        public Calculated(OrderCalculator.Result result, ParameterSource sheetSource, ParameterSource intervalSource) {
+            this(result, sheetSource, intervalSource, false, false);
+        }
+
         public Calculated {
             Objects.requireNonNull(result, "result");
             Objects.requireNonNull(sheetSource, "sheetSource");
@@ -27,5 +32,5 @@ public sealed interface CalculateOrderResult permits CalculateOrderResult.Calcul
 
     enum ParameterSource { AUTOMATIC, MANUAL }
 
-    enum Reason { INVALID_INPUT, ACCESS_DENIED, TECHNOLOGY_UNAVAILABLE, ACTIVE_TRANSACTION }
+    enum Reason { INVALID_INPUT, ACCESS_DENIED, TECHNOLOGY_UNAVAILABLE, PAPER_PROFILE_UNAVAILABLE, ACTIVE_TRANSACTION }
 }
