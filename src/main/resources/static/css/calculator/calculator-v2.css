@@ -528,15 +528,25 @@
     border: 1px solid #a3bfdc;
     border-radius: .4375rem;
     background: var(--cv2-quote-card);
+    color: inherit;
     text-align: start;
     font-size: .6875rem;
     overflow-wrap: anywhere;
 }
 
-.ape-calculator-v2 .cv2-basis[data-production] {
+.ape-calculator-v2 .cv2-basis[aria-pressed="true"] {
     border-color: var(--cv2-quote-border);
     box-shadow: inset 0 0 0 1px var(--cv2-quote-border);
     background: var(--cv2-quote-selected);
+}
+
+.ape-calculator-v2 .cv2-basis:not(:disabled) {
+    cursor: pointer;
+}
+
+.ape-calculator-v2 .cv2-basis:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
 }
 
 .ape-calculator-v2 .cv2-basis span,
@@ -554,7 +564,7 @@
     font-weight: 700;
 }
 
-.ape-calculator-v2 .cv2-reference-price [data-roll] {
+.ape-calculator-v2 .cv2-basis [data-reference] {
     font-weight: 650;
 }
 
@@ -571,6 +581,26 @@
     color: #694507;
 }
 
+.ape-calculator-v2 .cv2-price-inversion {
+    padding: .5rem .8125rem;
+    border-block-end: 1px solid var(--cv2-selected-border);
+    background: #edf5ff;
+    color: var(--cv2-ink);
+    font-size: .8125rem;
+    overflow-wrap: anywhere;
+}
+
+.ape-calculator-v2 .cv2-price-inversion h3 {
+    margin: 0 0 .1875rem;
+    font-size: inherit;
+    font-weight: 700;
+}
+
+.ape-calculator-v2 .cv2-price-inversion ul {
+    margin: .1875rem 0;
+    padding-inline-start: 1.125rem;
+}
+
 .ape-calculator-v2 .cv2-layout-head {
     justify-content: space-between;
     margin-block-end: .4375rem;
@@ -581,9 +611,12 @@
     margin: 0;
 }
 
-.ape-calculator-v2 .cv2-layout-bases button {
+.ape-calculator-v2 .cv2-layout-basis {
     padding: .1875rem .3125rem;
     font-size: .6875rem;
+    color: var(--cv2-ink);
+    background: var(--cv2-selected);
+    border-radius: .375rem;
 }
 
 .ape-calculator-v2 .cv2-diagram {
@@ -698,6 +731,12 @@
 
 .ape-calculator-v2 .cv2-breakdown th:first-child {
     text-align: start;
+}
+
+.ape-calculator-v2 .cv2-breakdown[data-basis="COMMERCIAL"] :is(th, td):nth-child(2),
+.ape-calculator-v2 .cv2-breakdown[data-basis="PRODUCTION"] :is(th, td):nth-child(3) {
+    background: var(--cv2-selected);
+    color: var(--cv2-ink);
 }
 
 .ape-calculator-v2 .cv2-copy .cv2-button {

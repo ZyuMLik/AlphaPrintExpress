@@ -1,14 +1,21 @@
+export function canViewBasis(response, basis) {
+    return Boolean(response && (basis === 'PRODUCTION'
+        || (basis === 'COMMERCIAL' && response.commercial.status !== 'NOT_APPLICABLE')));
+}
+
 /** A request may publish only while it owns both the active slot and the current order revision. */
 export function createCalculation(client, render, reloadCapabilities) {
     let submission;
     let active;
     let phase = 'idle';
     let lastResponse;
+    let basis = 'PRODUCTION';
 
     function show(state) {
         phase = state.phase;
         lastResponse = state.response;
-        render(state);
+        basis = 'PRODUCTION';
+        render(state, basis);
     }
 
     function update(next, reset = false) {
@@ -54,5 +61,11 @@ export function createCalculation(client, render, reloadCapabilities) {
         }
     }
 
-    return {update, submit, currentResponse: () => lastResponse};
+    function selectBasis(next) {
+        if (next === basis || !canViewBasis(lastResponse, next)) return;
+        basis = next;
+        render({phase, response: lastResponse}, basis);
+    }
+
+    return {update, submit, selectBasis, currentResponse: () => lastResponse};
 }

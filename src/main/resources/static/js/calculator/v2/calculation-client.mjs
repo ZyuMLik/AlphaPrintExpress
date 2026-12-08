@@ -123,7 +123,7 @@ function isCalculation(value, command) {
     return command.priceBasis === 'PRODUCTION' && selection?.requestedBasis === command.priceBasis
         && typeof selection.productionSelectable === 'boolean' && typeof selection.commercialSelectable === 'boolean'
         && (!selection.productionSelectable || production.price.status === 'AVAILABLE')
-        && (!selection.commercialSelectable || commercial.price.status === 'AVAILABLE')
+        && (!selection.commercialSelectable || (production.status === 'PLANNED' && commercial.price.status === 'AVAILABLE'))
         && (selection.productionSelectable ? selection.selectedTotalRubles === production.price.details.totalRubles
             : selection.selectedTotalRubles === null);
 }

@@ -249,6 +249,13 @@ class Element {
     }
     set innerHTML(_) { throw Error('unsafe HTML'); }
     setAttribute(name, value) { this.attributes.set(name, String(value)); }
+    addEventListener(name, callback) {
+        this.listeners ??= new Map();
+        this.listeners.set(name, callback);
+    }
+    click() {
+        if (!this.disabled) this.listeners?.get('click')?.();
+    }
     toggleAttribute(name, active) {
         if (active) this.setAttribute(name, '');
         else this.attributes.delete(name);
@@ -560,7 +567,7 @@ test('draw the current confirmed layout and clear it across request states', () 
     assert.ok(Math.abs(piece.get('width') / piece.get('height') - 90 / 50) < 1e-10);
     assert.ok(Math.abs(sheet.get('width') / sheet.get('height') - 324 / 487) < 1e-10);
 
-    render({phase: 'result', response: {...result, selection: {...result.selection, requestedBasis: 'COMMERCIAL'}}});
+    render({phase: 'result', response: result}, 'COMMERCIAL');
     assert.equal(elements('cv2-sheet-piece').length, 30);
     assert.equal(specs('product'), '50 × 90 мм');
     assert.equal(String(specs('sheets')), '34');
@@ -606,5 +613,199 @@ test('draw an extreme grid with a bounded SVG while retaining exact text', () =>
         render({phase: 'result', response: {...extreme, production: {...extreme.production, layout: bad}}});
         assert.equal(svg.children.length, 0);
         assert.match(figure.querySelector('figcaption').textContent, /нельзя отобразить/);
+    }
+});
+
+test('switch accepted variants together without network calls and reset the choice on new results', async () => {
+    const root = new Element();
+    root.ownerDocument = {createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag)};
+    const byId = id => root.querySelector('#cv2-' + id);
+    const render = attachCalculationResult(root, basis => calculation.selectBasis(basis));
+    const input = {...rollCommand, quantity: 300, productMm: {width: '49.5', height: '500'}};
+    const price = (multiplier, total, unit) => ({...productionPrice, details: {...productionPrice.details,
+        longSheetMultiplier: multiplier, totalRubles: total, pricePerProductRubles: unit}});
+    const placed = (branch, left, count, sheets, branchPrice) => ({...branch, price: branchPrice,
+        layout: {...layout, productOrientation: 'AS_GIVEN', columns: count, rows: 1, capacity: String(count),
+            requiredSheets: sheets, firstProductXMm: left, firstProductYMm: '75', columnStepMm: '52.5', rowStepMm: '503'}});
+    const result = {...rollQuote, order: {...rollQuote.order, quantity: input.quantity, productMm: input.productMm,
+        sheetMm: {width: '324', height: '650'}},
+        production: placed(rollQuote.production, '32.25', 5, 60, price('1.5', '720.00', '2.40')),
+        commercial: placed(rollQuote.commercial, '6', 6, 50, price('2', '750.000', '2.5')),
+        selection: {...fixture.selection, commercialSelectable: true, selectedTotalRubles: '720.00'}};
+    const requests = [];
+    const calculation = createCalculation(client((url, options) => {
+        requests.push({url, command: JSON.parse(options.body)});
+        return json(result);
+    }), render, () => assert.fail('Unexpected reload'));
+    const snapshot = () => ({
+        capacity: byId('spec-capacity').textContent, sheets: String(byId('spec-sheets').textContent),
+        multiplier: byId('spec-multiplier').textContent, total: byId('total').textContent,
+        unit: byId('unit-price').textContent, basis: byId('breakdown-table').attributes.get('data-basis')
+    });
+    submit(calculation, 1, input);
+    await calculation.submit();
+    assert.deepEqual(snapshot(), {capacity: '5', sheets: '60', multiplier: '×1,5',
+        total: '720,00 ₽', unit: '2,40 ₽/шт.', basis: 'PRODUCTION'});
+    const warning = byId('roll-warning').textContent;
+    const mass = byId('mass').textContent;
+    byId('commercial').click();
+    assert.deepEqual(snapshot(), {capacity: '6', sheets: '50', multiplier: '×2',
+        total: '750,000 ₽', unit: '2,50 ₽/шт.', basis: 'COMMERCIAL'});
+    const svg = byId('sheet-diagram').querySelector('svg');
+    assert.equal(svg.children.filter(node => node.attributes.get('class') === 'cv2-sheet-piece').length, 6);
+    assert.equal(byId('commercial').attributes.get('aria-pressed'), 'true');
+    assert.equal(byId('production').attributes.get('aria-pressed'), 'false');
+    assert.equal(byId('commercial').querySelector('[data-coefficient]').textContent, 'Коэффициент листа ×2');
+    assert.equal(byId('production').querySelector('[data-coefficient]').textContent, 'Коэффициент листа ×1,5');
+    assert.equal(byId('roll-warning').textContent, warning);
+    assert.equal(byId('mass').textContent, mass);
+    byId('production').click();
+    assert.equal(snapshot().capacity, '5');
+    byId('commercial').click();
+    assert.equal(requests.length, 1);
+    assert.deepEqual(requests[0].command, input);
+
+    submit(calculation, 2, {...input, mode: 'PRO'});
+    assert.equal(svg.children.length, 0);
+    assert.equal(byId('commercial').attributes.get('aria-pressed'), 'false');
+    byId('commercial').click();
+    await calculation.submit();
+    assert.equal(snapshot().basis, 'PRODUCTION');
+    calculation.update(null, true);
+    assert.equal(byId('total').textContent, '—');
+    assert.equal(svg.children.length, 0);
+    assert.equal(byId('production').attributes.get('aria-pressed'), 'false');
+});
+
+test('allow read-only inspection of geometry and expose missing branches without a fallback price', () => {
+    const root = new Element();
+    root.ownerDocument = {createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag)};
+    const byId = id => root.querySelector('#cv2-' + id);
+    const render = attachCalculationResult(root, () => assert.fail('Unexpected click'));
+    const first = {...layout, columns: 1, rows: 1, capacity: '1', firstProductXMm: '9.5', firstProductYMm: '3'};
+    const base = {...rollQuote, production: {...rollQuote.production, layout: first},
+        commercial: {...rollQuote.commercial, layout: first}};
+    const missing = basis => ({basis, status: 'NO_PLAN', price: unpriced, diagnostics: []});
+    const selection = {...base.selection, productionSelectable: false, selectedTotalRubles: null};
+    const partial = {...base, production: missing('PRODUCTION'), selection};
+    const svg = byId('sheet-diagram').querySelector('svg');
+    render({phase: 'result', response: partial});
+    assert.equal(svg.children.length, 0);
+    assert.equal(byId('total').textContent, '—');
+    assert.equal(byId('commercial').disabled, false);
+    render({phase: 'result', response: partial}, 'COMMERCIAL');
+    assert.ok(svg.children.length > 0);
+    assert.match(byId('layout-basis').textContent, /справочно/);
+    assert.equal(byId('total').textContent, '—');
+    assert.equal(byId('commercial').querySelector('.cv2-basis-amount').textContent, '0,00 ₽ · 0,00 ₽/шт.');
+    assert.equal(byId('commercial').querySelector('[data-reference]').textContent, 'Справочный вариант');
+
+    const geoOnly = {...partial, commercial: {...base.commercial, price: unpriced}};
+    render({phase: 'result', response: geoOnly}, 'COMMERCIAL');
+    assert.ok(svg.children.length > 0);
+    assert.equal(byId('commercial').querySelector('[data-coefficient]').textContent, '');
+    const neither = {...partial, commercial: missing('COMMERCIAL')};
+    render({phase: 'result', response: neither}, 'COMMERCIAL');
+    assert.equal(svg.children.length, 0);
+    assert.equal(byId('spec-capacity').textContent, '—');
+    assert.equal(byId('total').textContent, '—');
+
+    render({phase: 'result', response: fixture});
+    assert.equal(byId('commercial').disabled, true);
+    assert.equal(byId('production').attributes.get('aria-pressed'), 'true');
+});
+
+test('commercial selection requires a production plan but can survive an unavailable production price', async () => {
+    const noPlan = {basis: 'PRODUCTION', status: 'NO_PLAN', price: unpriced, diagnostics: []};
+    const reference = {...rollQuote, production: noPlan,
+        selection: {...fixture.selection, productionSelectable: false, selectedTotalRubles: null}};
+    const synthetic = {...reference, selection: {...reference.selection, commercialSelectable: true}};
+    const responses = [synthetic, reference];
+    const cmds = [];
+    const {calculation, current} = lifecycle((_url, options) => {
+        cmds.push(JSON.parse(options.body));
+        return json(responses.shift());
+    });
+    submit(calculation, 1, rollCommand);
+    await calculation.submit();
+    assert.equal(current().error.kind, 'response');
+    assert.equal(calculation.currentResponse(), undefined);
+    await calculation.submit();
+    assert.deepEqual(current(), {phase: 'result', response: reference});
+    assert.deepEqual(cmds, [rollCommand, rollCommand]);
+    const independentlyPriced = {...synthetic, production: {...rollQuote.production, price: unpriced}};
+    const check = response => client(() => json(response)).calculate(rollCommand, signal());
+    assert.deepEqual(await check(independentlyPriced), independentlyPriced);
+    const zero = {...rollQuote, selection: {...fixture.selection, commercialSelectable: true}};
+    assert.deepEqual(await check(zero), zero);
+    for (const invalid of [
+        {...zero, production: {...zero.production, price: unpriced}},
+        {...zero, commercial: {...zero.commercial, price: unpriced}},
+        {...zero, selection: {...zero.selection, selectedTotalRubles: null}},
+        {...reference, selection: {...reference.selection, selectedTotalRubles: '0'}}
+    ]) {
+        await assert.rejects(check(invalid), {kind: 'response'});
+    }
+});
+
+test('explain cost inversion exactly in either view and clear it for normal, partial or retired results', async () => {
+    const root = new Element();
+    root.ownerDocument = {createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag)};
+    const byId = id => root.querySelector('#cv2-' + id);
+    const render = attachCalculationResult(root, basis => calculation.selectBasis(basis));
+    const note = byId('price-inversion');
+    const text = () => ['difference', 'commercial', 'production'].map(id => byId('price-inversion-' + id).textContent);
+    const quote = (commercialTotal = '2310.00', productionTotal = '2100.0', productionMultiplier = '1.50') => {
+        const result = structuredClone(rollQuote);
+        result.commercial.layout = {...result.commercial.layout, requiredSheets: 50};
+        result.production.layout = {...result.production.layout, requiredSheets: 60};
+        result.commercial.price = {...result.commercial.price, details: {...result.commercial.price.details,
+            totalRubles: commercialTotal, longSheetMultiplier: '2.0'}};
+        result.production.price = {...result.production.price, details: {...result.production.price.details,
+            totalRubles: productionTotal, longSheetMultiplier: productionMultiplier}};
+        result.selection = {...fixture.selection, commercialSelectable: true, selectedTotalRubles: productionTotal};
+        return result;
+    };
+    let calls = 0;
+    const calculation = createCalculation(client(() => { calls++; return json(quote()); }), render, () => {});
+    const expected = ['Производственный вариант дешевле коммерческого на 210 ₽.',
+        'Коммерческий — 50 печ. лист., коэффициент ×2', 'Производственный — 60 печ. лист., коэффициент ×1,5'];
+    for (const [revision, mode] of [[1, 'STANDARD'], [2, 'PRO']]) {
+        submit(calculation, revision, {...rollCommand, mode});
+        assert.equal(note.hidden, true);
+        await calculation.submit();
+        assert.equal(note.hidden, false);
+        assert.deepEqual(text(), expected);
+        byId('commercial').click();
+        assert.deepEqual(text(), expected);
+        assert.equal(note.hidden, false);
+        assert.equal(calls, revision);
+    }
+    calculation.update(null, true);
+    assert.deepEqual(text(), ['', '', '']);
+    assert.equal(note.hidden, true);
+
+    const exact = quote('9007199254740993.000000000000000002', '9007199254740993.000000000000000001', '2.00');
+    render({phase: 'result', response: exact});
+    assert.equal(note.hidden, false);
+    assert.deepEqual(text(), ['Производственный вариант дешевле коммерческого на 0,000000000000000001 ₽.',
+        'Коммерческий — 50 печ. лист.', 'Производственный — 60 печ. лист.']);
+    const equalSheets = quote();
+    equalSheets.production.layout.requiredSheets = 50;
+    const partial = quote();
+    partial.production.price = unpriced;
+    partial.selection = {...partial.selection, productionSelectable: false, selectedTotalRubles: null};
+    const reference = {...partial, production: {basis: 'PRODUCTION', status: 'NO_PLAN', price: unpriced, diagnostics: []},
+        selection: {...partial.selection, commercialSelectable: false}};
+    for (const result of [quote('102', '120'), quote('120.00', '120'), equalSheets, partial, reference]) {
+        render({phase: 'result', response: result});
+        assert.equal(note.hidden, true);
+        assert.deepEqual(text(), ['', '', '']);
+    }
+    for (const phase of ['pending', 'error', 'stale', 'idle']) {
+        render({phase: 'result', response: quote()});
+        render({phase});
+        assert.equal(note.hidden, true, phase);
+        assert.deepEqual(text(), ['', '', '']);
     }
 });

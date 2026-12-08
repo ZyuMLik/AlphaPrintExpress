@@ -15,7 +15,8 @@ const client = createCalculationClient({
     csrfHeader: document.querySelector('meta[name="_csrf_header"]')?.content,
     csrfToken: document.querySelector('meta[name="_csrf"]')?.content
 });
-const calculation = createCalculation(client, attachCalculationResult(root), () => reloadCapabilities());
+const renderResult = attachCalculationResult(root, basis => calculation.selectBasis(basis));
+const calculation = createCalculation(client, renderResult, () => reloadCapabilities());
 const form = attachStandardForm(root, paper, capabilities, calculation);
 
 function connect(name, url, classify, view) {

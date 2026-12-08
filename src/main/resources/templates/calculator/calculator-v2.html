@@ -222,30 +222,36 @@
                 <h2 id="cv2-result-heading">Результат</h2>
                 <p class="cv2-note" id="cv2-result-status" role="status">Заказ ещё не рассчитан.</p>
                 <div class="cv2-price-line">
-                    <div><div class="cv2-price-label">Выбранная стоимость</div><output id="cv2-total" class="cv2-total" aria-label="Стоимость заказа">—</output></div>
+                    <div><div class="cv2-price-label" id="cv2-price-label">Выбранная стоимость</div><output id="cv2-total" class="cv2-total" aria-label="Стоимость заказа">—</output></div>
                     <output id="cv2-unit-price" class="cv2-unit-price" aria-label="Цена изделия">— ₽/шт.</output>
                 </div>
                 <div class="cv2-bases" role="group" aria-label="Основание цены">
-                    <div class="cv2-basis" id="cv2-commercial">
+                    <button class="cv2-basis" id="cv2-commercial" type="button" aria-pressed="false" disabled>
                         <strong>Коммерческий</strong><span class="cv2-basis-amount">—</span>
-                        <span data-plan></span><span data-roll></span>
-                    </div>
-                    <div class="cv2-basis" id="cv2-production" data-production>
+                        <span data-plan></span><span data-roll></span><span data-coefficient></span><span data-reference></span>
+                    </button>
+                    <button class="cv2-basis" id="cv2-production" type="button" aria-pressed="false" disabled>
                         <strong>Производственный</strong><span class="cv2-basis-amount">—</span>
-                        <span data-plan></span><span data-roll></span>
-                    </div>
+                        <span data-plan></span><span data-roll></span><span data-coefficient></span><span data-reference></span>
+                    </button>
                 </div>
             </section>
             <p class="cv2-warning" id="cv2-roll-warning" role="status" hidden></p>
+            <section class="cv2-price-inversion" id="cv2-price-inversion" aria-labelledby="cv2-price-inversion-heading" hidden>
+                <h3 id="cv2-price-inversion-heading"><span aria-hidden="true">ⓘ</span> Особенность тарифного расчёта</h3>
+                <p id="cv2-price-inversion-difference"></p>
+                <ul>
+                    <li id="cv2-price-inversion-commercial"></li>
+                    <li id="cv2-price-inversion-production"></li>
+                </ul>
+                <p>Разница связана с применением действующих тарифных условий.</p>
+            </section>
             <ul class="cv2-result-diagnostics" id="cv2-result-diagnostics" aria-label="Диагностика расчёта" hidden></ul>
 
             <section class="cv2-section" aria-labelledby="cv2-layout-heading">
                 <div class="cv2-layout-head">
                     <h2 id="cv2-layout-heading">Раскладка изделий</h2>
-                    <div class="cv2-segment cv2-layout-bases" role="group" aria-label="Вариант раскладки">
-                        <button type="button" disabled>Коммерция</button>
-                        <button type="button" disabled aria-pressed="true">Производство</button>
-                    </div>
+                    <span class="cv2-layout-basis" id="cv2-layout-basis" hidden></span>
                 </div>
                 <div class="cv2-diagram">
                     <figure class="cv2-sheet" id="cv2-sheet-diagram">
@@ -282,7 +288,7 @@
             <section class="cv2-section">
                 <details>
                     <summary>Детализация стоимости</summary>
-                    <table class="cv2-breakdown" aria-label="Детализация стоимости">
+                    <table class="cv2-breakdown" id="cv2-breakdown-table" aria-label="Детализация стоимости">
                         <thead><tr><th scope="col">Операция</th><th scope="col">Коммерч.</th><th scope="col">Произв.</th></tr></thead>
                         <tbody id="cv2-breakdown"></tbody>
                     </table>
