@@ -1,3 +1,5 @@
+import {readDimension} from './standard-order.mjs';
+
 const record = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
 export const decimal = value => typeof value === 'string' && /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value);
 const positiveInt = value => Number.isInteger(value) && value > 0 && value <= 2147483647;
@@ -36,10 +38,24 @@ function measurement(value) {
     return ['DATA_UNAVAILABLE', 'NOT_APPLICABLE', 'INVALID_INPUT'].includes(value.status) && value.grams == null;
 }
 
+function matchesDimension(expected, plain) {
+    if (typeof expected !== 'string') return false;
+    const parsed = readDimension(expected);
+    if (parsed.state !== 'valid') return false;
+
+    // The response uses BigDecimal.toPlainString(), including when the request uses an exponent.
+    const [whole, fraction = ''] = plain.split('.');
+    const digits = (whole + fraction).replace(/^0+/, '');
+    const order = digits.length - 1 - fraction.length;
+    return parsed.numericKey === digits.replace(/0+$/, '') + ':' + order;
+}
+
 function isCalculation(value, command) {
     const {order, production, commercial, selection, mass} = value ?? {};
     if (order?.status !== 'CALCULATED' || order.currency !== 'RUB' || order.lengthUnit !== 'MM' || order.massUnit !== 'G'
         || !dimensions(order.productMm) || !dimensions(order.sheetMm) || !decimal(order.intervalMm)
+        || !matchesDimension(command.productMm?.width, order.productMm.width)
+        || !matchesDimension(command.productMm?.height, order.productMm.height)
         || !positiveInt(order.quantity) || order.quantity !== command.quantity || order.chroma !== command.chroma
         || !source(order.sheetSource) || !source(order.intervalSource)
         || !branch(production, 'PRODUCTION') || !branch(commercial, 'COMMERCIAL')

@@ -4,8 +4,8 @@ import {createCalculation} from '../../main/resources/static/js/calculator/v2/ca
 import {createCalculationClient} from '../../main/resources/static/js/calculator/v2/calculation-client.mjs';
 import {attachCalculationResult} from '../../main/resources/static/js/calculator/v2/calculation-result.mjs';
 
-const command = {quantity: 2, chroma: '0+0', priceBasis: 'PRODUCTION', mode: 'STANDARD'};
 const dimensions = {width: '210', height: '297'};
+const command = {productMm: dimensions, quantity: 2, chroma: '0+0', priceBasis: 'PRODUCTION', mode: 'STANDARD'};
 const layout = {
     columns: 100000001, rows: 100000001, requiredSheets: 1, capacity: '10000000200000001',
     coordinates: 'PHYSICAL_SHEET', productOrientation: 'ROTATED_90', feedOrientation: 'AS_GIVEN',
@@ -19,7 +19,7 @@ const productionPrice = {status: 'AVAILABLE', diagnostics: [], details: {
 const unpriced = {status: 'UNAVAILABLE', diagnostics: [notice]};
 const fixture = {
     order: {status: 'CALCULATED', currency: 'RUB', massUnit: 'G', lengthUnit: 'MM', quantity: 2, chroma: '0+0',
-        productMm: dimensions, sheetMm: dimensions, intervalMm: '3', sheetSource: 'AUTOMATIC', intervalSource: 'AUTOMATIC'},
+        productMm: dimensions, sheetMm: {width: '324', height: '487'}, intervalMm: '3', sheetSource: 'AUTOMATIC', intervalSource: 'AUTOMATIC'},
     production: {basis: 'PRODUCTION', status: 'PLANNED', layout, price: productionPrice, diagnostics: []},
     commercial: {basis: 'COMMERCIAL', status: 'NOT_APPLICABLE', price: {status: 'UNAVAILABLE', diagnostics: []}, diagnostics: []},
     selection: {requestedBasis: 'PRODUCTION', productionSelectable: true, commercialSelectable: false, selectedTotalRubles: '0'},
@@ -195,6 +195,47 @@ test('reject invalid response shapes, numbers in place of exact strings, HTML an
         await assert.rejects(client(() => json({status, code: 'ERROR', diagnostics: [notice]}, status))
             .calculate(command, signal()), {kind: 'http', status});
     }
+});
+
+test('compare exact product dimensions in plain and exponent notation', async () => {
+    const pairs = [
+        ['210', '210.00'],
+        ['2.10e+2', '210'],
+        ['0.0000000000000000000000000000000000000000000000000000000000000001', '0.' + '0'.repeat(63) + '10'],
+        ['1e64', '1' + '0'.repeat(64)],
+        ['210.0000000000000000001', '210.00000000000000000010']
+    ];
+    for (const [sent, received] of pairs) {
+        const input = {...command, productMm: {width: sent, height: '2.97e2'}};
+        const response = {...fixture, order: {...fixture.order, productMm: {width: received, height: '297.00'}}};
+        assert.deepEqual(await client(() => json(response)).calculate(input, signal()), response);
+    }
+});
+
+test('reject either mismatched axis, sheet dimensions, rotated product dimensions and sub-Number differences', async () => {
+    for (const productMm of [{width: '211', height: '297'}, {width: '210', height: '298'},
+        fixture.order.sheetMm, {width: '297', height: '210'}, {width: '210.0000000000000000001', height: '297'},
+        {width: '-210', height: '297'}]) {
+        const response = {...fixture, order: {...fixture.order, productMm}};
+        await assert.rejects(client(() => json(response)).calculate(command, signal()), {kind: 'response'});
+    }
+});
+
+test('a size mismatch publishes an error and retry sends the same unmodified order', async () => {
+    const commands = [];
+    const wrong = {...fixture, order: {...fixture.order, productMm: {...dimensions, width: '211'}}};
+    const {calculation, current} = lifecycle((url, options) => {
+        commands.push(JSON.parse(options.body));
+        return json(commands.length === 1 ? wrong : fixture);
+    });
+    submit(calculation, 1);
+    await calculation.submit();
+    assert.equal(current().phase, 'error');
+    assert.equal(current().error.kind, 'response');
+    assert.equal(current().response, undefined);
+    await calculation.submit();
+    assert.deepEqual(current(), {phase: 'result', response: fixture});
+    assert.deepEqual(commands, [command, command]);
 });
 
 class Element {
