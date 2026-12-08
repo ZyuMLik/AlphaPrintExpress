@@ -169,6 +169,45 @@
                         </div>
                     </div>
                 </section>
+                <section class="cv2-section" id="cv2-pro-settings" aria-labelledby="cv2-pro-heading" hidden>
+                    <div class="cv2-reference-head">
+                        <h2 id="cv2-pro-heading">Настройки Pro</h2>
+                        <button class="cv2-reload" type="button" data-pro-reset disabled>Вернуть все параметры в авто</button>
+                    </div>
+                    <fieldset class="cv2-pro-parameter" data-pro-field="sheetMm">
+                        <legend>Печатный лист</legend>
+                        <button class="cv2-chip" type="button" data-pro-toggle aria-label="Ручной печатный лист" aria-pressed="false">Авто</button>
+                        <div class="cv2-pro-values cv2-pro-dimensions" data-pro-values hidden>
+                            <label>Ширина <span class="cv2-pro-number"><input type="text" inputmode="decimal" data-pro-input><span>мм</span></span></label>
+                            <label>Высота <span class="cv2-pro-number"><input type="text" inputmode="decimal" data-pro-input><span>мм</span></span></label>
+                        </div>
+                        <p id="cv2-pro-error-sheet" class="cv2-field-error" data-pro-error hidden></p>
+                    </fieldset>
+                    <fieldset class="cv2-pro-parameter" data-pro-field="intervalMm">
+                        <legend>Интервал</legend>
+                        <button class="cv2-chip" type="button" data-pro-toggle aria-label="Ручной интервал" aria-pressed="false">Авто</button>
+                        <label class="cv2-pro-number" data-pro-values hidden><input type="text" inputmode="decimal" aria-label="Интервал между изделиями, мм" data-pro-input><span>мм</span></label>
+                        <p id="cv2-pro-error-interval" class="cv2-field-error" data-pro-error hidden></p>
+                    </fieldset>
+                    <fieldset class="cv2-pro-parameter" data-pro-field="productOrientation">
+                        <legend>Ориентация изделия</legend>
+                        <button class="cv2-chip" type="button" data-pro-toggle aria-label="Ручная ориентация изделия" aria-pressed="false">Авто</button>
+                        <select aria-label="Ориентация изделия" data-pro-values data-pro-input hidden></select>
+                        <p id="cv2-pro-error-orientation" class="cv2-field-error" data-pro-error hidden></p>
+                    </fieldset>
+                    <fieldset class="cv2-pro-parameter" data-pro-field="rollWidthMm">
+                        <legend>Ширина рулона</legend>
+                        <button class="cv2-chip" type="button" data-pro-toggle aria-label="Ручная ширина рулона" aria-pressed="false">Авто</button>
+                        <select aria-label="Ширина рулона" data-pro-values data-pro-input hidden></select>
+                        <p id="cv2-pro-error-roll" class="cv2-field-error" data-pro-error hidden></p>
+                    </fieldset>
+                    <fieldset class="cv2-pro-parameter" data-pro-field="longSheetMultiplier">
+                        <legend>Коэффициент листа</legend>
+                        <button class="cv2-chip" type="button" data-pro-toggle aria-label="Ручной коэффициент листа" aria-pressed="false">Авто</button>
+                        <label class="cv2-pro-number" data-pro-values hidden><input type="text" inputmode="decimal" aria-label="Коэффициент длинного листа" data-pro-input><span>×</span></label>
+                        <p id="cv2-pro-error-multiplier" class="cv2-field-error" data-pro-error hidden></p>
+                    </fieldset>
+                </section>
                 <section class="cv2-section" id="cv2-technology" hidden>
                     <details>
                         <summary>Печатный лист и интервал автоматически</summary>

@@ -1,3 +1,4 @@
+import {attachProSettings} from './pro-settings.mjs';
 import {createCommandTracker, detectProductFormat, evaluateStandardOrder, MAX_COUNT, operationAvailable,
     productFormats, readCount, standardDefaults} from './standard-order.mjs';
 
@@ -17,6 +18,7 @@ export function attachStandardForm(root, paper, capabilities, calculation) {
     const reset = form.querySelector('button[type="reset"]');
     const note = byId('calculation-note');
     const tracker = createCommandTracker();
+    const pro = attachProSettings(root, refresh);
     const touched = new Set();
     let technology = null;
     let paperStatus = 'loading';
@@ -25,6 +27,7 @@ export function attachStandardForm(root, paper, capabilities, calculation) {
     let submission;
     let lastClickRevision;
     let otherFormat = false;
+    let sharedKey;
 
     const field = (target, container = target) => ({target, container});
     const fields = {
@@ -90,7 +93,18 @@ export function attachStandardForm(root, paper, capabilities, calculation) {
     }
 
     function refresh(forceRevision = false) {
-        const evaluated = evaluateStandardOrder(orderInput(), technology, paperStatus);
+        const mode = root.querySelector('input[name="mode"]:checked')?.value;
+        const isPro = mode === 'PRO';
+        pro.prepare(mode, technology, capabilities.laminationSelection(), capabilities.rollCandidate());
+        const manual = isPro ? pro.manual() : {};
+        capabilities.setManualWidth(manual.rollWidthMm, isPro && pro.allowsWidth());
+        const order = orderInput();
+        const key = JSON.stringify({...order, mode: undefined, lamination: order.lamination.intent ?? order.lamination.kind});
+        if (key !== sharedKey) pro.invalidateSeed();
+        sharedKey = key;
+        const evaluated = evaluateStandardOrder({...order, manual}, technology, paperStatus);
+        pro.render(technology, evaluated.issues);
+        calculate.disabled = isPro;
         const format = otherFormat ? 'other' : detectProductFormat(width.value, height.value);
         for (const button of formats) button.setAttribute('aria-pressed', String(button.dataset.format === format));
         renderOperations();
@@ -109,10 +123,12 @@ export function attachStandardForm(root, paper, capabilities, calculation) {
             : settling ? 'Загрузка справочников…'
             : paperStatus === 'error' || technologyStatus === 'error' ? 'Повторите загрузку недоступного справочника.'
             : submitted ? 'Проверьте указанные поля заказа.' : 'Заполните параметры заказа.';
-        if (note.textContent !== text) note.textContent = text;
+        const noteText = isPro ? 'Серверный расчёт Pro пока недоступен. '
+            + (evaluated.ready ? 'Параметры заказа готовы.' : text) : text;
+        if (note.textContent !== noteText) note.textContent = noteText;
         const revision = tracker.update(evaluated.command, forceRevision);
         submission = evaluated.ready ? {command: evaluated.command, revision} : null;
-        calculation.update(submission, forceRevision);
+        calculation.update(isPro ? null : submission, forceRevision);
     }
 
     for (const button of formats) {
@@ -143,6 +159,10 @@ export function attachStandardForm(root, paper, capabilities, calculation) {
         if (event.target.matches('input[type="text"]')) refresh();
     });
     root.addEventListener('change', event => {
+        if (event.target.name === 'mode') {
+            if (event.target.value === 'PRO') pro.enter(calculation.currentResponse());
+            else pro.reset();
+        }
         if (event.target.matches('input[type="radio"], input[type="checkbox"]')) refresh();
     });
     root.addEventListener('focusout', event => {
@@ -165,7 +185,7 @@ export function attachStandardForm(root, paper, capabilities, calculation) {
         event.preventDefault();
         submitted = true;
         refresh();
-        if (submission) calculation.submit();
+        if (submission?.command.mode === 'STANDARD') calculation.submit();
         else {
             const target = Object.values(fields).find(field => !field.message.hidden)?.target;
             if (target?.matches('fieldset')) target.querySelector('input:enabled')?.focus();
@@ -175,6 +195,7 @@ export function attachStandardForm(root, paper, capabilities, calculation) {
     form.addEventListener('reset', event => {
         event.preventDefault();
         restoreFields();
+        pro.reset();
         paper.reset();
         capabilities.reset();
         touched.clear();
@@ -189,6 +210,7 @@ export function attachStandardForm(root, paper, capabilities, calculation) {
     return {
         refresh,
         referenceChanged(name, state) {
+            pro.invalidateSeed();
             if (name === 'paper') paperStatus = state.status;
             else {
                 technologyStatus = state.status;

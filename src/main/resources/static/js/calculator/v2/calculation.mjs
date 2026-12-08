@@ -3,9 +3,11 @@ export function createCalculation(client, render, reloadCapabilities) {
     let submission;
     let active;
     let phase = 'idle';
+    let lastResponse;
 
     function show(state) {
         phase = state.phase;
+        lastResponse = state.response;
         render(state);
     }
 
@@ -52,5 +54,5 @@ export function createCalculation(client, render, reloadCapabilities) {
         }
     }
 
-    return {update, submit};
+    return {update, submit, currentResponse: () => lastResponse};
 }

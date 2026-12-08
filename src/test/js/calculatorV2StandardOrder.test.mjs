@@ -125,7 +125,7 @@ test('missing permission, stale paper or missing reference blocks the entire com
     assert.deepEqual(Object.keys(invalid.issues), ['mode', 'priceList', 'chroma']);
     assert.equal(invalid.command, null);
     assert.equal(agency.priceList, 'AGENCY');
-    assert.equal(evaluate(order({mode: 'PRO'})).ready, false);
+    assert.equal(evaluate(order({mode: 'PRO'}), {...technology, modes: [{mode: 'STANDARD'}]}).ready, false);
     assert.equal(evaluate(order(), null).ready, false);
     for (const status of ['loading', 'refreshing', 'empty', 'error']) {
         assert.equal(evaluate(order({paper: null}), technology, status).ready, false);

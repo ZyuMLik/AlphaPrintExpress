@@ -1,4 +1,4 @@
-import {standardDefaults} from './standard-order.mjs';
+import {proRollWidths, standardDefaults} from './standard-order.mjs';
 
 const surfaces = {GLOSSY: 'Глянец', MATTE: 'Матовая'};
 const orientations = {AS_GIVEN: 'Исходная', ROTATED_90: 'Поворот на 90°'};
@@ -46,19 +46,28 @@ export function filmWidths(material, row) {
         commercial: row.standardBasisWidthMm === row.standardProductionWidthMm ? null : row.standardBasisWidthMm};
 }
 
-export function resolveRollSelection(choices, intent) {
-    if (!intent) return {kind: 'NONE', status: 'CONFIRMED'};
-    const material = choices.find(group => group.key === intent.materialKey);
+function rollCandidate(choices, intent) {
+    const material = choices.find(group => group.key === intent?.materialKey);
     const row = material?.rows.find(candidate =>
-        candidate.thicknessMicrons === intent.thicknessMicrons && (material.special
-            ? candidate.physicalWidthMm === intent.physicalWidthMm
-            : candidate.standardProductionWidthAvailable));
-    return {kind: 'ROLL', status: row ? 'CONFIRMED' : 'UNCONFIRMED', intent, material, row};
+        candidate.thicknessMicrons === intent.thicknessMicrons
+        && (!material.special || candidate.physicalWidthMm === intent.physicalWidthMm));
+    return {material, row};
+}
+
+export function resolveRollSelection(choices, intent, manualWidth) {
+    if (!intent) return {kind: 'NONE', status: 'CONFIRMED'};
+    const {material, row} = rollCandidate(choices, intent);
+    const confirmed = row && (manualWidth === undefined
+        ? material.special || row.standardProductionWidthAvailable
+        : proRollWidths(material, row).some(width => width.value === manualWidth));
+    return {kind: 'ROLL', status: confirmed ? 'CONFIRMED' : 'UNCONFIRMED',
+        intent, material, row: confirmed ? row : undefined};
 }
 
 export function attachCapabilities(root, changed) {
     const byId = id => root.querySelector('#cv2-' + id);
     const priceLists = [...root.querySelectorAll('input[name="priceList"]')];
+    const pro = root.querySelector('input[name="mode"][value="PRO"]');
     const standard = root.querySelector('input[name="mode"][value="STANDARD"]');
     const chroma = byId('chroma');
     const finishing = [...root.querySelectorAll('[data-operation]')];
@@ -74,12 +83,14 @@ export function attachCapabilities(root, changed) {
     let filmChoices = [];
     let rollIntent = null;
     let initialAccess = true;
+    let manualWidth;
+    let allowsManualWidth = false;
     let selectedChroma = standardDefaults.chroma;
     let availableChroma;
 
     chroma.addEventListener('change', event => { selectedChroma = event.target.value; });
 
-    const laminationSelection = () => resolveRollSelection(filmChoices, rollIntent);
+    const laminationSelection = () => resolveRollSelection(filmChoices, rollIntent, manualWidth);
     roll.addEventListener('change', () => {
         rollIntent = {};
         renderFilms();
@@ -141,6 +152,7 @@ export function attachCapabilities(root, changed) {
 
     function renderFilms() {
         const {status, material, row: selectedRow} = laminationSelection();
+        const {row: intendedRow} = rollCandidate(filmChoices, rollIntent);
         const ordinary = [];
         const special = [];
         for (const group of filmChoices) {
@@ -171,7 +183,8 @@ export function attachCapabilities(root, changed) {
         const rows = material?.rows ?? [];
         thickness.replaceChildren(...rows.map((row, index) => {
             const width = filmWidths(material, row);
-            return chip(String(row.thicknessMicrons), selectedRow === row, !ready || !width.standardAvailable, () => {
+            const selectable = width.standardAvailable || (allowsManualWidth && proRollWidths(material, row).length);
+            return chip(String(row.thicknessMicrons), (allowsManualWidth ? intendedRow : selectedRow) === row, !ready || !selectable, () => {
                 rollIntent = {materialKey: material.key, label: material.label,
                     thicknessMicrons: row.thicknessMicrons, physicalWidthMm: row.physicalWidthMm};
                 renderFilms();
@@ -201,6 +214,13 @@ export function attachCapabilities(root, changed) {
 
     return {
         laminationSelection,
+        rollCandidate: () => rollCandidate(filmChoices, rollIntent),
+        setManualWidth(value, allowed) {
+            if (manualWidth === value && allowsManualWidth === allowed) return;
+            manualWidth = value;
+            allowsManualWidth = allowed;
+            renderFilms();
+        },
         chromaSelection: () => selectedChroma,
         reset() {
             selectedChroma = standardDefaults.chroma;
@@ -221,8 +241,8 @@ export function attachCapabilities(root, changed) {
             }[state.status] ?? '';
             const data = ready ? state.data : null;
             const proAllowed = data?.modes.some(item => item.mode === 'PRO');
-            byId('pro-note').textContent = !data ? '' : proAllowed
-                ? 'Интерфейс Pro ещё не подключён.' : 'Режим Pro недоступен для текущего доступа.';
+            pro.disabled = !proAllowed;
+            byId('pro-note').textContent = data && !proAllowed ? 'Режим Pro недоступен для текущего доступа.' : '';
             standard.disabled = !data?.modes.some(item => item.mode === 'STANDARD');
             if (initialAccess && data) {
                 standard.checked = !standard.disabled;
