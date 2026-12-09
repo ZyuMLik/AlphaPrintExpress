@@ -227,15 +227,21 @@ class CalculatorV2SecurityTest {
     void standardLayoutStartsWithoutAQuoteOrTechnologyCatalog() throws Exception {
         var response = mvc.perform(get(PAGE)).andExpect(status().isOk()).andReturn().getResponse();
         var html = response.getContentAsString(StandardCharsets.UTF_8);
+        var proSheetField = " data-pro-field=\"sheetMm\"";
+        var proIntervalField = " data-pro-field=\"intervalMm\"";
         assertThat(html).containsSubsequence("Изделие", "Бумага", "Рассчитать", "Ламинация", "Постпечатка", "Результат")
                 .contains("type=\"submit\" disabled", "value=\"POUCH\" disabled", "cv2-paper-popover",
                         "cv2-paper-densities", "cv2-film-thickness", "cv2-stepper", "Заказ ещё не рассчитан.", "cv2-chroma",
                         "data-paper-url=\"/api/calculator/v2/paper-positions\"",
                         "data-capabilities-url=\"/api/calculator/v2/capabilities\"",
                         "src=\"/js/calculator/v2/setup.mjs\"",
+                        proSheetField, proIntervalField,
                         "Стоимость заказа\">—</output>", "Масса тиража, г\">—</output>",
                         "Раскладка изделий", "Детализация стоимости", "Для клиента", "Для производства")
-                .doesNotContain("102 ₽", "120 ₽", "155,25 г", "Меловка TITAN", "Демо:", "sheetMm", "intervalMm");
+                .doesNotContain("102 ₽", "120 ₽", "155,25 г", "Меловка TITAN", "Демо:")
+                .doesNotContainPattern("<input\\b(?=[^>]*\\sdata-pro-input\\b)[^>]*\\svalue\\s*=\\s*(?:\"[^\"]+\"|'[^']+'|[^\\s\"'>]+)");
+        assertThat(html.replace(proSheetField, "").replace(proIntervalField, ""))
+                .doesNotContain("sheetMm", "intervalMm");
         mvc.perform(get("/css/calculator/calculator-v2.css")).andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/css"));
         for (String file : List.of("setup", "references", "paper-picker", "capabilities", "standard-form", "standard-order")) {
