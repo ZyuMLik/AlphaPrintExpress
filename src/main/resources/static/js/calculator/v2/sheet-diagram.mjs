@@ -9,10 +9,13 @@ function fits(start, span, limit) {
 
 function geometry(order, {layout, lamination}) {
     const {sheetMm, productMm} = order;
-    const scale = Math.min(194 / Number(sheetMm.width), 220 / Number(sheetMm.height));
+    const displayRotated = Number(sheetMm.height) > Number(sheetMm.width);
+    const maxWidth = displayRotated ? 220 : 194;
+    const maxHeight = displayRotated ? 194 : 220;
+    const scale = Math.min(maxWidth / Number(sheetMm.width), maxHeight / Number(sheetMm.height));
     const mm = value => Number(value) * scale;
     const sheet = {width: mm(sheetMm.width), height: mm(sheetMm.height)};
-    if (!fits(0, sheet.width, 194) || !fits(0, sheet.height, 220)
+    if (!fits(0, sheet.width, maxWidth) || !fits(0, sheet.height, maxHeight)
         || Math.min(sheet.width, sheet.height) < 1) return null;
 
     const {columns, rows, firstProductXMm, firstProductYMm, columnStepMm, rowStepMm, productOrientation} = layout;
@@ -42,7 +45,7 @@ function geometry(order, {layout, lamination}) {
             : {x: 0, y: start, width: sheet.width, height: span};
     }
     const simplified = rows > Math.floor(maxPieces / columns) || Math.min(width, height) < 2;
-    return {sheet, band, x, y, width, height, dx, dy, spanX, spanY, columns, rows, simplified};
+    return {sheet, band, x, y, width, height, dx, dy, spanX, spanY, columns, rows, simplified, displayRotated};
 }
 
 const diagramStatus = {
@@ -76,26 +79,31 @@ export function attachSheetDiagram(figure, format) {
         svg.toggleAttribute('hidden', !drawing);
         if (!drawing) {
             svg.replaceChildren();
+            svg.toggleAttribute('data-visual-rotation', false);
             caption.hidden = false;
             caption.textContent = plan?.status === 'PLANNED' ? 'Геометрию нельзя отобразить в масштабе.'
                 : order ? 'План выбранного варианта недоступен.' : diagramStatus[phase] ?? diagramStatus.error;
             return;
         }
 
-        const {sheet, band, x, y, width, height, dx, dy, spanX, spanY, columns, rows, simplified} = drawing;
-        const left = 31 + (194 - sheet.width) / 2;
-        const top = 34 + Math.max(0, (90 - sheet.height) / 2);
-        const right = left + sheet.width;
-        const bottom = top + sheet.height;
-        const centerX = left + sheet.width / 2;
-        const centerY = top + sheet.height / 2;
+        const {sheet, band, x, y, width, height, dx, dy, spanX, spanY, columns, rows, simplified, displayRotated} = drawing;
+        const shown = displayRotated ? {width: sheet.height, height: sheet.width} : sheet;
+        const left = 28 + (220 - shown.width) / 2;
+        const top = 34 + Math.max(0, (94 - shown.height) / 2);
+        const right = left + shown.width;
+        const bottom = top + shown.height;
+        const centerX = left + shown.width / 2;
+        const centerY = top + shown.height / 2;
         const commercial = plan.basis === 'COMMERCIAL';
         const title = commercial ? 'Коммерческая раскладка чистовых изделий' : 'Производственная раскладка чистовых изделий';
         const elements = [node('title', {id: 'cv2-sheet-title'}, title),
-            node('rect', {x: left, y: top, ...sheet, class: 'cv2-sheet-outline'})];
+            node('rect', {x: left, y: top, ...shown, class: 'cv2-sheet-outline'})];
 
-        const rect = ({x, y, width, height}, className) =>
-            node('rect', {x: left + x, y: top + y, width, height, class: className});
+        const rect = ({x, y, width, height}, className) => {
+            const box = displayRotated ? {x: sheet.height - y - height, y: x, width: height, height: width}
+                : {x, y, width, height};
+            return node('rect', {...box, x: left + box.x, y: top + box.y, class: className});
+        };
         if (band) elements.push(rect(band, 'cv2-sheet-film'));
         if (simplified) {
             elements.push(rect({x, y, width: spanX, height: spanY}, 'cv2-sheet-grid-area'));
@@ -109,13 +117,15 @@ export function attachSheetDiagram(figure, format) {
 
         elements.push(node('path', {class: 'cv2-dimension-line',
             d: `M${left} ${top - 12}v8m0 -4H${right}m0 -4v8M${left - 9} ${top}h8m-4 0V${bottom}m-4 0h8`}),
-        node('text', {x: centerX, y: top - 13}, dimension(order.sheetMm.width, 'Ширина')),
-        node('text', {x: -centerY, y: left - 11, transform: 'rotate(-90)'}, dimension(order.sheetMm.height, 'Высота')));
-        svg.setAttribute('viewBox', `0 0 232 ${Math.max(158, bottom + 6)}`);
+        node('text', {x: centerX, y: top - 13}, dimension(displayRotated ? order.sheetMm.height : order.sheetMm.width, displayRotated ? 'Высота' : 'Ширина')),
+        node('text', {x: -centerY, y: left - 11, transform: 'rotate(-90)'}, dimension(displayRotated ? order.sheetMm.width : order.sheetMm.height, displayRotated ? 'Ширина' : 'Высота')));
+        svg.setAttribute('viewBox', `0 0 254 ${Math.max(142, bottom + 6)}`);
+        svg.toggleAttribute('data-visual-rotation', displayRotated);
         svg.replaceChildren(...elements);
         const details = [commercial && (band ? 'Коммерческий вариант с условным рулоном' : 'Коммерческий вариант'),
-            simplified && 'Упрощённая схема сетки', band && 'Пунктир — полоса плёнки'].filter(Boolean);
+            simplified && 'Упрощённая схема сетки', displayRotated && 'Схема повёрнута', band && 'Пунктир — полоса плёнки'].filter(Boolean);
         caption.textContent = details.join('. ');
-        caption.hidden = details.length === 0;
+        caption.hidden = false;
+        if (!details.length) caption.textContent = 'Схема чистовых мест';
     };
 }

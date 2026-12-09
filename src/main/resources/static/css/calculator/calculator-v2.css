@@ -1,19 +1,19 @@
 .ape-calculator-v2 {
-    --cv2-blue: var(--bs-primary, #0d6efd);
+    --cv2-blue: #245ca8;
     --cv2-ink: var(--bs-primary-text-emphasis, #052c65);
-    --cv2-selected: var(--bs-primary-bg-subtle, #cfe2ff);
-    --cv2-selected-border: var(--bs-primary-border-subtle, #9ec5fe);
+    --cv2-selected: #eaf2fc;
+    --cv2-selected-border: #9ab7d9;
     --cv2-border: #d7e0eb;
     --cv2-secondary: #53647a;
     --cv2-surface: #fff;
     --cv2-background: #f1f5fa;
-    --cv2-quote: #3a6189;
-    --cv2-quote-card: #365b83;
-    --cv2-quote-selected: #40688f;
+    --cv2-quote: #375878;
+    --cv2-quote-card: #345372;
+    --cv2-quote-selected: #486887;
     --cv2-quote-border: #dceaff;
     max-inline-size: 95rem;
     margin-inline: auto;
-    padding: 1rem clamp(.625rem, 2vw, 1.5rem) 1.5rem;
+    padding: .625rem clamp(.625rem, 2vw, 1.125rem) 1rem;
     background: var(--cv2-background);
     color: #172a40;
     font: .875rem/1.4 var(--bs-body-font-family, system-ui, sans-serif);
@@ -51,7 +51,7 @@
 
 .ape-calculator-v2 .cv2-toolbar {
     gap: .5rem 1rem;
-    margin-block-end: .75rem;
+    margin-block-end: .5rem;
 }
 
 .ape-calculator-v2 .cv2-toolbar-group legend {
@@ -64,7 +64,7 @@
 .ape-calculator-v2 .cv2-layout,
 .ape-calculator-v2 .cv2-order {
     display: grid;
-    gap: .75rem;
+    gap: .625rem;
     align-items: start;
     min-inline-size: 0;
 }
@@ -86,7 +86,7 @@
 }
 
 .ape-calculator-v2 .cv2-section {
-    padding: .6875rem .8125rem;
+    padding: .5rem .625rem;
 }
 
 .ape-calculator-v2 .cv2-section + .cv2-section {
@@ -118,7 +118,7 @@
 .ape-calculator-v2 button:focus-visible,
 .ape-calculator-v2 input:focus-visible,
 .ape-calculator-v2 summary:focus-visible,
-.ape-calculator-v2 label:has(input:focus-visible) > span {
+.ape-calculator-v2 label:has(input[type="radio"]:focus-visible) > span {
     outline: 2px solid var(--cv2-blue);
     outline-offset: 2px;
 }
@@ -365,20 +365,15 @@
 .ape-calculator-v2 .cv2-operations {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: .5rem;
-    margin-block-start: .625rem;
+    gap: .2rem .375rem;
+    margin-block-start: .375rem;
 }
 
 .ape-calculator-v2 .cv2-operation {
     min-inline-size: 0;
-    padding: .3125rem;
+    padding: .1875rem .25rem;
     border: 1px solid transparent;
     border-radius: .375rem;
-}
-
-.ape-calculator-v2 .cv2-operation:focus-within {
-    border-color: var(--cv2-selected-border);
-    background: #eef5ff;
 }
 
 .ape-calculator-v2 .cv2-operation-selected {
@@ -400,9 +395,12 @@
 
 .ape-calculator-v2 .cv2-numeric-error-slot {
     display: block;
-    min-block-size: 2lh;
-    margin-block-start: .25rem;
+    margin-block-start: .1875rem;
     font-size: .75rem;
+}
+
+.ape-calculator-v2 .cv2-numeric-error-slot:not(:has(.cv2-field-error:not([hidden]))) {
+    display: none;
 }
 
 .ape-calculator-v2 .cv2-numeric-error-slot .cv2-field-error {
@@ -429,7 +427,7 @@
 .ape-calculator-v2 .cv2-stepper input,
 .ape-calculator-v2 .cv2-stepper button {
     inline-size: 1.75rem;
-    block-size: 1.875rem;
+    block-size: 1.625rem;
     padding: 0;
     border: 1px solid var(--cv2-border);
     text-align: center;
@@ -448,7 +446,7 @@
     flex: 1 1 10rem;
     align-items: center;
     gap: .375rem;
-    padding: .4375rem .625rem;
+    padding: .375rem .625rem;
     border: 1px solid var(--cv2-blue);
     border-radius: .375rem;
     background: var(--cv2-blue);
@@ -481,6 +479,19 @@
     border-radius: .5625rem .5625rem 0 0;
     background: var(--cv2-quote);
     color: #fff;
+}
+
+.ape-calculator-v2 .cv2-quote-heading {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: .125rem .5rem;
+    margin-block-end: .125rem;
+}
+
+.ape-calculator-v2 .cv2-quote-heading h2 {
+    margin: 0;
 }
 
 .ape-calculator-v2 .cv2-price-line,
@@ -524,7 +535,7 @@
 
 .ape-calculator-v2 .cv2-basis {
     min-inline-size: 0;
-    padding: .3125rem .375rem;
+    padding: .25rem .375rem;
     border: 1px solid #a3bfdc;
     border-radius: .4375rem;
     background: var(--cv2-quote-card);
@@ -560,7 +571,7 @@
 
 .ape-calculator-v2 .cv2-basis .cv2-basis-amount,
 .ape-calculator-v2 .cv2-mass output {
-    font-size: 1.1875rem;
+    font-size: 1.125rem;
     font-weight: 700;
 }
 
@@ -620,13 +631,14 @@
 }
 
 .ape-calculator-v2 .cv2-diagram {
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
     align-items: center;
 }
 
 .ape-calculator-v2 .cv2-sheet {
     min-inline-size: 0;
-    margin: 0;
+    inline-size: min(100%, 14rem);
+    margin: 0 auto;
     padding: .25rem;
     border: 1px solid var(--cv2-border);
     border-radius: .375rem;
@@ -734,7 +746,7 @@
 }
 
 .ape-calculator-v2 .cv2-breakdown[data-basis="COMMERCIAL"] :is(th, td):nth-child(2),
-.ape-calculator-v2 .cv2-breakdown[data-basis="PRODUCTION"] :is(th, td):nth-child(3) {
+.ape-calculator-v2 .cv2-breakdown[data-basis="PRODUCTION"] :is(th, td):last-child {
     background: var(--cv2-selected);
     color: var(--cv2-ink);
 }
@@ -833,7 +845,7 @@
 
 @media (min-width: 42.01rem) and (max-height: 49rem) {
     .ape-calculator-v2 .cv2-result .cv2-section {
-        padding-block: .5rem;
+        padding-block: .375rem;
     }
 }
 
@@ -875,19 +887,25 @@
 
 .ape-calculator-v2 .cv2-pro-parameter {
     min-inline-size: 0;
-    margin-block-start: .45rem;
-    padding: .25rem .4rem;
-    border: 1px solid var(--cv2-border);
-    border-radius: .4375rem;
+    margin: 0;
+    padding: .25rem 0;
+    border: 0;
+    border-block-start: 1px solid var(--cv2-border);
 }
 
-.ape-calculator-v2 .cv2-pro-parameter legend {
-    float: none;
-    width: auto;
-    margin: 0;
-    padding-inline: .2rem;
+.ape-calculator-v2 .cv2-pro-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: .1875rem .375rem;
+    font-weight: 600;
+}
+
+.ape-calculator-v2 .cv2-pro-row .cv2-chip {
+    padding: .125rem .375rem;
     font-size: .75rem;
-    font-weight: 650;
+    font-weight: 500;
 }
 
 .ape-calculator-v2 .cv2-pro-dimensions {
@@ -900,8 +918,7 @@
     margin-block-start: .25rem;
 }
 
-.ape-calculator-v2 .cv2-pro-parameter label,
-.ape-calculator-v2 .cv2-pro-parameter select {
+.ape-calculator-v2 .cv2-pro-parameter label {
     font-size: .75rem;
 }
 
@@ -923,11 +940,97 @@
     border: 0;
 }
 
-.ape-calculator-v2 .cv2-pro-parameter select {
-    display: block;
-    inline-size: 100%;
-    padding: .25rem;
+.ape-calculator-v2 .cv2-icon-definitions {
+    position: absolute;
+    overflow: hidden;
+}
+
+.ape-calculator-v2 .cv2-mini-icon {
+    inline-size: .875rem;
+    block-size: .875rem;
+    margin-inline-end: .1875rem;
+    vertical-align: -.125em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.ape-calculator-v2 .cv2-special-films > summary {
+    display: revert;
+    list-style-position: inside;
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+}
+
+.ape-calculator-v2 .cv2-special-films > summary[data-selected] {
+    background: var(--cv2-selected);
+    border-color: var(--cv2-selected-border);
+}
+
+.ape-calculator-v2 .cv2-special-films[open] {
+    flex-basis: 100%;
+}
+
+.ape-calculator-v2 .cv2-special-films:not([open]) > div {
+    display: none;
+}
+
+.ape-calculator-v2 .cv2-special-films > div {
+    inline-size: max-content;
+    max-inline-size: min(100%, 16rem);
+    padding: .375rem;
     border: 1px solid var(--cv2-border);
     border-radius: .375rem;
-    background: white;
+    background: var(--cv2-surface);
+    box-shadow: 0 .1875rem .75rem #17223326;
+}
+
+.ape-calculator-v2 .cv2-mass {
+    justify-content: space-between;
+}
+
+.ape-calculator-v2 .cv2-mass-components {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .125rem .75rem;
+    margin: .125rem 0;
+    color: var(--cv2-secondary);
+    font-size: .75rem;
+}
+
+.ape-calculator-v2 .cv2-mass-components div {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 .25rem;
+}
+
+.ape-calculator-v2 .cv2-mass-components dd {
+    margin: 0;
+    color: var(--cv2-ink);
+    overflow-wrap: anywhere;
+}
+
+.ape-calculator-v2 .cv2-technical {
+    color: var(--cv2-secondary);
+    font-size: .75rem;
+}
+
+.ape-calculator-v2 .cv2-technical ul {
+    margin: .125rem 0;
+    padding-inline-start: 1rem;
+}
+
+.ape-calculator-v2 .cv2-technical summary {
+    cursor: pointer;
+}
+
+@media (min-width: 62.51rem) and (max-width: 74rem) {
+    .ape-calculator-v2 .cv2-diagram {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
 }

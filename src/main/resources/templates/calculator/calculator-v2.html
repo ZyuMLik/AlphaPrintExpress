@@ -32,6 +32,16 @@
         <p id="cv2-pro-note" class="cv2-note"></p>
     </div>
 
+    <svg class="cv2-icon-definitions" aria-hidden="true" width="0" height="0">
+        <symbol id="cv2-icon-CUTTING" viewBox="0 0 18 18"><path d="M3 3l12 12M15 3L3 15 M5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4 M13 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4"/></symbol>
+        <symbol id="cv2-icon-ROUND_CORNERS" viewBox="0 0 18 18"><path d="M3 14V7a4 4 0 0 1 4-4h7v11Z"/></symbol>
+        <symbol id="cv2-icon-BADGE_HOLE" viewBox="0 0 18 18"><path d="M3 5h12v9H3z M7 8h4"/></symbol>
+        <symbol id="cv2-icon-CREASING" viewBox="0 0 18 18"><path d="M3 3h12v12H3z M9 4v10"/></symbol>
+        <symbol id="cv2-icon-FOLDING" viewBox="0 0 18 18"><path d="M3 4h7l5 5v5H3z M10 4v5h5"/></symbol>
+        <symbol id="cv2-icon-PERFORATION" viewBox="0 0 18 18"><path d="M3 3h12v12H3z M9 4v2m0 2v2m0 2v2"/></symbol>
+        <symbol id="cv2-icon-DRILLING" viewBox="0 0 18 18"><path d="M3 3h12v12H3z M7 9a2 2 0 1 0 4 0 2 2 0 0 0-4 0"/></symbol>
+        <symbol id="cv2-icon-copy" viewBox="0 0 18 18"><path d="M6 6h9v9H6z M3 12V3h9"/></symbol>
+    </svg>
     <div class="cv2-layout">
         <form class="cv2-order" id="cv2-order" autocomplete="off" method="post" aria-label="Параметры заказа">
             <div class="cv2-panel">
@@ -148,9 +158,9 @@
                 <section class="cv2-section" aria-labelledby="cv2-finishing-heading">
                     <h2 id="cv2-finishing-heading">Постпечатка</h2>
                     <div class="cv2-checks">
-                        <label data-operation><input name="CUTTING" type="checkbox" disabled> <span data-operation-label>Резка</span></label>
-                        <label data-operation><input name="ROUND_CORNERS" type="checkbox" disabled> <span data-operation-label>Скругление углов</span></label>
-                        <label data-operation><input name="BADGE_HOLE" type="checkbox" disabled> <span data-operation-label>Отверстие под бейдж</span></label>
+                        <label data-operation><input name="CUTTING" type="checkbox" disabled> <svg class="cv2-mini-icon" aria-hidden="true"><use href="#cv2-icon-CUTTING"/></svg><span data-operation-label>Резка</span></label>
+                        <label data-operation><input name="ROUND_CORNERS" type="checkbox" disabled> <svg class="cv2-mini-icon" aria-hidden="true"><use href="#cv2-icon-ROUND_CORNERS"/></svg><span data-operation-label>Скругление углов</span></label>
+                        <label data-operation><input name="BADGE_HOLE" type="checkbox" disabled> <svg class="cv2-mini-icon" aria-hidden="true"><use href="#cv2-icon-BADGE_HOLE"/></svg><span data-operation-label>Отверстие под бейдж</span></label>
                     </div>
                     <div class="cv2-operations">
                         <div class="cv2-operation" data-operation th:each="operation : ${ {
@@ -158,7 +168,7 @@
                                 {'FOLDING', 'Фальцовка', 'сгибов'},
                                 {'PERFORATION', 'Перфорация', 'линий'},
                                 {'DRILLING', 'Сверление', 'отверстий'}} }">
-                            <label th:for="${'cv2-' + operation[0]}"><span data-operation-label th:text="${operation[1]}"></span>
+                            <label th:for="${'cv2-' + operation[0]}"><svg class="cv2-mini-icon" aria-hidden="true"><use th:attr="href=${'#cv2-icon-' + operation[0]}"/></svg><span data-operation-label th:text="${operation[1]}"></span>
                                 <small th:text="${operation[2]}"></small></label>
                             <div class="cv2-stepper">
                                 <button type="button" disabled data-step="down" th:aria-label="${operation[1] + ': уменьшить количество'}">−</button>
@@ -172,45 +182,72 @@
                 <section class="cv2-section" id="cv2-pro-settings" aria-labelledby="cv2-pro-heading" hidden>
                     <div class="cv2-reference-head">
                         <h2 id="cv2-pro-heading">Настройки Pro</h2>
-                        <button class="cv2-reload" type="button" data-pro-reset disabled>Вернуть все параметры в авто</button>
+                        <button class="cv2-reload" type="button" data-pro-reset disabled>Всё в авто</button>
                     </div>
                     <fieldset class="cv2-pro-parameter" data-pro-field="sheetMm">
-                        <legend>Печатный лист</legend>
-                        <button class="cv2-chip" type="button" data-pro-toggle aria-label="Ручной печатный лист" aria-pressed="false">Авто</button>
-                        <div class="cv2-pro-values cv2-pro-dimensions" data-pro-values hidden>
-                            <label>Ширина <span class="cv2-pro-number"><input type="text" inputmode="decimal" data-pro-input><span>мм</span></span></label>
-                            <label>Высота <span class="cv2-pro-number"><input type="text" inputmode="decimal" data-pro-input><span>мм</span></span></label>
+                        <legend class="visually-hidden">Печатный лист</legend>
+                        <div class="cv2-pro-row">
+                            <span aria-hidden="true">Печатный лист</span>
+                            <div class="cv2-chips">
+                                <button class="cv2-chip" type="button" data-pro-auto aria-label="Печатный лист, авто" aria-pressed="true">Авто</button>
+                                <button class="cv2-chip" type="button" data-pro-toggle aria-label="Печатный лист, вручную" aria-pressed="false">Вручную</button>
+                            </div>
+                        </div>
+                        <div class="cv2-pro-dimensions" data-pro-values hidden>
+                            <label class="cv2-pro-number"><input type="text" inputmode="decimal" aria-label="Ширина печатного листа, мм" data-pro-input><span>мм</span></label>
+                            <label class="cv2-pro-number"><input type="text" inputmode="decimal" aria-label="Высота печатного листа, мм" data-pro-input><span>мм</span></label>
                         </div>
                         <p id="cv2-pro-error-sheet" class="cv2-field-error" data-pro-error hidden></p>
+
                     </fieldset>
                     <fieldset class="cv2-pro-parameter" data-pro-field="intervalMm">
-                        <legend>Интервал</legend>
-                        <button class="cv2-chip" type="button" data-pro-toggle aria-label="Ручной интервал" aria-pressed="false">Авто</button>
+                        <legend class="visually-hidden">Интервал</legend>
+                        <div class="cv2-pro-row">
+                            <span aria-hidden="true">Интервал</span>
+                            <div class="cv2-chips">
+                                <button class="cv2-chip" type="button" data-pro-auto aria-label="Интервал, авто" aria-pressed="true">Авто</button>
+                                <button class="cv2-chip" type="button" data-pro-toggle aria-label="Интервал, вручную" aria-pressed="false">Вручную</button>
+                            </div>
+                        </div>
                         <label class="cv2-pro-number" data-pro-values hidden><input type="text" inputmode="decimal" aria-label="Интервал между изделиями, мм" data-pro-input><span>мм</span></label>
                         <p id="cv2-pro-error-interval" class="cv2-field-error" data-pro-error hidden></p>
+
                     </fieldset>
                     <fieldset class="cv2-pro-parameter" data-pro-field="productOrientation">
-                        <legend>Ориентация изделия</legend>
-                        <button class="cv2-chip" type="button" data-pro-toggle aria-label="Ручная ориентация изделия" aria-pressed="false">Авто</button>
-                        <select aria-label="Ориентация изделия" data-pro-values data-pro-input hidden></select>
+                        <legend class="visually-hidden">Ориентация изделия</legend>
+                        <div class="cv2-pro-row">
+                            <span aria-hidden="true">Ориентация изделия</span>
+                            <div class="cv2-chips" data-pro-choices></div>
+                        </div>
                         <p id="cv2-pro-error-orientation" class="cv2-field-error" data-pro-error hidden></p>
+
                     </fieldset>
                     <fieldset class="cv2-pro-parameter" data-pro-field="rollWidthMm">
-                        <legend>Ширина рулона</legend>
-                        <button class="cv2-chip" type="button" data-pro-toggle aria-label="Ручная ширина рулона" aria-pressed="false">Авто</button>
-                        <select aria-label="Ширина рулона" data-pro-values data-pro-input hidden></select>
+                        <legend class="visually-hidden">Ширина рулона</legend>
+                        <div class="cv2-pro-row">
+                            <span aria-hidden="true">Ширина рулона</span>
+                            <div class="cv2-chips" data-pro-choices></div>
+                        </div>
                         <p id="cv2-pro-error-roll" class="cv2-field-error" data-pro-error hidden></p>
+                        <p class="cv2-note" id="cv2-pro-roll-note" data-pro-note></p>
                     </fieldset>
                     <fieldset class="cv2-pro-parameter" data-pro-field="longSheetMultiplier">
-                        <legend>Коэффициент листа</legend>
-                        <button class="cv2-chip" type="button" data-pro-toggle aria-label="Ручной коэффициент листа" aria-pressed="false">Авто</button>
+                        <legend class="visually-hidden">Коэффициент листа</legend>
+                        <div class="cv2-pro-row">
+                            <span aria-hidden="true">Коэффициент листа</span>
+                            <div class="cv2-chips">
+                                <button class="cv2-chip" type="button" data-pro-auto aria-label="Коэффициент листа, авто" aria-pressed="true">Авто</button>
+                                <button class="cv2-chip" type="button" data-pro-toggle aria-label="Коэффициент листа, вручную" aria-pressed="false">Вручную</button>
+                            </div>
+                        </div>
                         <label class="cv2-pro-number" data-pro-values hidden><input type="text" inputmode="decimal" aria-label="Коэффициент длинного листа" data-pro-input><span>×</span></label>
                         <p id="cv2-pro-error-multiplier" class="cv2-field-error" data-pro-error hidden></p>
+
                     </fieldset>
                 </section>
                 <section class="cv2-section" id="cv2-technology" hidden>
                     <details>
-                        <summary>Печатный лист и интервал автоматически</summary>
+                        <summary>Правила автовыбора</summary>
                         <dl class="cv2-specs cv2-technology-values" id="cv2-technology-values"></dl>
                     </details>
                 </section>
@@ -219,13 +256,15 @@
 
         <aside class="cv2-panel cv2-result" aria-labelledby="cv2-result-heading">
             <section class="cv2-section cv2-quote">
-                <h2 id="cv2-result-heading">Результат</h2>
-                <p class="cv2-note" id="cv2-result-status" role="status">Заказ ещё не рассчитан.</p>
+                <div class="cv2-quote-heading">
+                    <h2 id="cv2-result-heading">Результат</h2>
+                    <p class="cv2-note" id="cv2-result-status" role="status">Заказ ещё не рассчитан.</p>
+                </div>
                 <div class="cv2-price-line">
                     <div><div class="cv2-price-label" id="cv2-price-label">Выбранная стоимость</div><output id="cv2-total" class="cv2-total" aria-label="Стоимость заказа">—</output></div>
                     <output id="cv2-unit-price" class="cv2-unit-price" aria-label="Цена изделия">— ₽/шт.</output>
                 </div>
-                <div class="cv2-bases" role="group" aria-label="Основание цены">
+                <div class="cv2-bases" id="cv2-bases" hidden role="group" aria-label="Основание цены">
                     <button class="cv2-basis" id="cv2-commercial" type="button" aria-pressed="false" disabled>
                         <strong>Коммерческий</strong><span class="cv2-basis-amount">—</span>
                         <span data-plan></span><span data-roll></span><span data-coefficient></span><span data-reference></span>
@@ -235,6 +274,7 @@
                         <span data-plan></span><span data-roll></span><span data-coefficient></span><span data-reference></span>
                     </button>
                 </div>
+                <p class="cv2-note" id="cv2-single-plan" hidden></p>
             </section>
             <p class="cv2-warning" id="cv2-roll-warning" role="status" hidden></p>
             <section class="cv2-price-inversion" id="cv2-price-inversion" aria-labelledby="cv2-price-inversion-heading" hidden>
@@ -262,16 +302,22 @@
                         <div><dt>Печатный лист</dt><dd id="cv2-spec-sheet">—</dd></div>
                         <div><dt>На листе</dt><dd id="cv2-spec-capacity">—</dd></div>
                         <div><dt>Листов</dt><dd id="cv2-spec-sheets">—</dd></div>
-                        <div><dt>Сетка</dt><dd id="cv2-spec-grid">—</dd></div>
-                        <div hidden><dt>Изделие на листе</dt><dd id="cv2-spec-product"></dd></div>
+                        <div><dt>Сетка X × Y</dt><dd id="cv2-spec-grid">—</dd></div>
                         <div><dt>Интервал</dt><dd id="cv2-spec-interval">—</dd></div>
+                    </dl>
+                </div>
+                <details class="cv2-technical" id="cv2-plan-details" hidden>
+                    <summary>Технические подробности</summary>
+                    <dl class="cv2-specs">
+                        <div hidden><dt>Изделие на листе</dt><dd id="cv2-spec-product"></dd></div>
                         <div hidden><dt>Ориентация изделия</dt><dd id="cv2-spec-product-orientation"></dd></div>
                         <div hidden><dt>Подача листа</dt><dd id="cv2-spec-feed-orientation"></dd></div>
                         <div hidden><dt>Подача в ламинатор</dt><dd id="cv2-spec-lamination-feed"></dd></div>
                         <div hidden><dt>Полоса ламинации</dt><dd id="cv2-spec-band"></dd></div>
                         <div hidden><dt>Коэффициент листа</dt><dd id="cv2-spec-multiplier"></dd></div>
                     </dl>
-                </div>
+                    <ul id="cv2-compatibility-diagnostics" hidden></ul>
+                </details>
             </section>
 
             <section class="cv2-section" aria-labelledby="cv2-mass-heading">
@@ -279,7 +325,7 @@
                     <h2 id="cv2-mass-heading">Масса тиража</h2>
                     <output id="cv2-mass" aria-label="Масса тиража, г">—</output>
                 </div>
-                <dl class="cv2-specs" id="cv2-mass-components" hidden>
+                <dl class="cv2-mass-components" id="cv2-mass-components" hidden>
                     <div><dt>Бумага</dt><dd id="cv2-paper-mass"></dd></div>
                     <div><dt>Ламинат</dt><dd id="cv2-laminate-mass"></dd></div>
                 </dl>
@@ -289,7 +335,7 @@
                 <details>
                     <summary>Детализация стоимости</summary>
                     <table class="cv2-breakdown" id="cv2-breakdown-table" aria-label="Детализация стоимости">
-                        <thead><tr><th scope="col">Операция</th><th scope="col">Коммерч.</th><th scope="col">Произв.</th></tr></thead>
+                        <thead><tr><th scope="col">Операция</th><th scope="col" id="cv2-breakdown-commercial">Коммерч.</th><th scope="col">Произв.</th></tr></thead>
                         <tbody id="cv2-breakdown"></tbody>
                     </table>
                 </details>
@@ -298,10 +344,10 @@
                 <h2 id="cv2-copy-heading">Копировать результат</h2>
                 <div class="cv2-copy">
                     <button class="cv2-button" id="cv2-copy-client" type="button" disabled>
-                        <span>Для клиента</span><small id="cv2-copy-client-hint">После расчёта</small>
+                        <span><svg class="cv2-mini-icon" aria-hidden="true"><use href="#cv2-icon-copy"/></svg> Для клиента</span><small id="cv2-copy-client-hint">После расчёта</small>
                     </button>
                     <button class="cv2-button" id="cv2-copy-production" type="button" disabled>
-                        <span>Для производства</span><small id="cv2-copy-production-hint">После расчёта</small>
+                        <span><svg class="cv2-mini-icon" aria-hidden="true"><use href="#cv2-icon-copy"/></svg> Для производства</span><small id="cv2-copy-production-hint">После расчёта</small>
                     </button>
                 </div>
                 <p class="cv2-note" id="cv2-copy-status" role="status"></p>

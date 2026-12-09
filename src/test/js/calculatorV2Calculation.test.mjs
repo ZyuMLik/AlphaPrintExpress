@@ -556,7 +556,7 @@ test('draw the current confirmed layout and clear it across request states', () 
 
     render({phase: 'result', response: result});
     assert.equal(svg.attributes.has('hidden'), false);
-    assert.deepEqual(svg.children.filter(node => node.tagName === 'text').map(node => node.textContent), ['324 мм', '487 мм']);
+    assert.deepEqual(svg.children.filter(node => node.tagName === 'text').map(node => node.textContent), ['487 мм', '324 мм']);
     assert.equal(elements('cv2-sheet-piece').length, 27);
     assert.equal(elements('cv2-sheet-film').length, 1);
     assert.equal(specs('product'), '90 × 50 мм');
@@ -564,8 +564,12 @@ test('draw the current confirmed layout and clear it across request states', () 
     assert.equal(specs('interval'), '2,5 мм (автовыбор)');
     const piece = elements('cv2-sheet-piece')[0].attributes;
     const sheet = elements('cv2-sheet-outline')[0].attributes;
-    assert.ok(Math.abs(piece.get('width') / piece.get('height') - 90 / 50) < 1e-10);
-    assert.ok(Math.abs(sheet.get('width') / sheet.get('height') - 324 / 487) < 1e-10);
+    assert.ok(Math.abs(piece.get('width') / piece.get('height') - 50 / 90) < 1e-10);
+    assert.ok(Math.abs(sheet.get('width') / sheet.get('height') - 487 / 324) < 1e-10);
+    assert.equal(svg.attributes.has('data-visual-rotation'), true);
+    const film = elements('cv2-sheet-film')[0].attributes;
+    assert.equal(film.get('width'), sheet.get('width'));
+    assert.ok(Math.abs(film.get('height') / sheet.get('height') - 305 / 324) < 1e-10);
 
     render({phase: 'result', response: result}, 'COMMERCIAL');
     assert.equal(elements('cv2-sheet-piece').length, 30);
@@ -812,5 +816,83 @@ test('explain cost inversion exactly in either view and clear it for normal, par
         render({phase});
         assert.equal(note.hidden, true, phase);
         assert.deepEqual(text(), ['', '', '']);
+    }
+});
+
+test('only an inapplicable commercial variant is collapsed and compatibility notes stay in details', () => {
+    const root = new Element();
+    root.ownerDocument = {createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag)};
+    const byId = id => root.querySelector('#cv2-' + id);
+    const render = attachCalculationResult(root, () => {});
+    const compatibility = {code: 'COMPATIBILITY_LAYOUT', level: 'WARNING', message: 'Профиль совместимости'};
+    const important = {code: 'SRA3_SHEET_OVERRIDE', level: 'WARNING', message: 'Проверьте размер листа'};
+    const result = {...fixture, diagnostics: [compatibility, important]};
+    render({phase: 'result', response: result});
+    assert.equal(byId('bases').hidden, true);
+    assert.equal(byId('single-plan').hidden, false);
+    assert.equal(byId('breakdown-commercial').hidden, true);
+    assert.ok(byId('breakdown').children.every(row => row.children.length === 2));
+    assert.deepEqual(byId('result-diagnostics').children.map(row => row.textContent), [important.message]);
+    assert.deepEqual(byId('compatibility-diagnostics').children.map(row => row.textContent), [compatibility.message]);
+
+    const commercial = {...result.commercial, status: 'NO_PLAN'};
+    render({phase: 'result', response: {...result, commercial}});
+    assert.equal(byId('bases').hidden, false);
+    assert.equal(byId('single-plan').hidden, true);
+    assert.equal(byId('breakdown-commercial').hidden, false);
+    assert.ok(byId('breakdown').children.every(row => row.children.length === 3));
+});
+
+test('collapse only equivalent complete variants and share exact totals when their plans or breakdowns differ', () => {
+    const root = new Element();
+    root.ownerDocument = {createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag)};
+    const byId = id => root.querySelector('#cv2-' + id);
+    const render = attachCalculationResult(root, () => {});
+    const base = structuredClone(fixture);
+    base.production.price.details.printingMinimumSheets = {COLOR: 5};
+    base.production.price.details.laminationMinimumSheets = null;
+    base.commercial = {...structuredClone(base.production), basis: 'COMMERCIAL'};
+    base.commercial.layout.columnStepMm += '0';
+    base.commercial.price.details.totalRubles = '0.00';
+    base.commercial.price.details.pricePerProductRubles = '0.0';
+    base.commercial.diagnostics = [{code: 'COMPATIBILITY_LAYOUT', level: 'WARNING', message: 'Совместимость'}];
+    base.selection.commercialSelectable = true;
+    const displayed = (result, basis) => {
+        render({phase: 'result', response: result}, basis);
+        return {
+            cards: !byId('bases').hidden,
+            shared: byId('price-label').textContent === 'Стоимость вариантов совпадает',
+            amounts: ['production', 'commercial'].map(name => !byId(name).querySelector('.cv2-basis-amount').hidden),
+            comparison: !byId('breakdown-commercial').hidden
+        };
+    };
+    assert.deepEqual(displayed(base), {cards: false, shared: false, amounts: [true, true], comparison: false});
+    assert.equal(byId('total').textContent, '0,00 ₽');
+
+    for (const change of [
+        result => { result.commercial.layout.requiredSheets = 2; },
+        result => { result.commercial.price.details.paperRubles = '0.01'; },
+        result => { result.commercial.price.details.printingMinimumSheets.COLOR = 10; },
+        result => { delete result.commercial.price.details.laminationMinimumSheets; },
+        result => { result.commercial.diagnostics.push({code: 'SRA3_SHEET_OVERRIDE', level: 'WARNING', message: 'Формат'}); }
+    ]) {
+        const alternative = structuredClone(base);
+        change(alternative);
+        assert.deepEqual(displayed(alternative), {cards: true, shared: true, amounts: [false, false], comparison: true});
+        assert.deepEqual(displayed(alternative, 'COMMERCIAL'),
+            {cards: true, shared: true, amounts: [false, false], comparison: true});
+        assert.equal(byId('total').textContent, '0,00 ₽');
+        assert.equal(byId('breakdown-table').attributes.get('data-basis'), 'COMMERCIAL');
+    }
+
+    for (const change of [
+        result => { result.commercial.price.details.totalRubles = '0.000000000000000001'; },
+        result => { result.commercial.price.details.pricePerProductRubles = '0.000000000000000001'; },
+        result => { result.selection.commercialSelectable = false; },
+        result => { result.mass.total = {status: 'DATA_UNAVAILABLE', reasons: ['MISSING_AREAL_DENSITY']}; }
+    ]) {
+        const separate = structuredClone(base);
+        change(separate);
+        assert.deepEqual(displayed(separate), {cards: true, shared: false, amounts: [true, true], comparison: true});
     }
 });

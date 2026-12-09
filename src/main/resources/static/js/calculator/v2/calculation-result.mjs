@@ -85,6 +85,48 @@ function collectDiagnostics(result) {
         result.commercial.diagnostics, result.commercial.price.diagnostics, result.mass.diagnostics].flat();
 }
 
+function decimalKey(value) {
+    const key = value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value;
+    return key === '-0' ? '0' : key;
+}
+
+function sameDecimal(left, right) {
+    return decimal(left) && decimal(right) && decimalKey(left) === decimalKey(right);
+}
+
+function sameProjection(left, right) {
+    if (left === right || sameDecimal(left, right)) return true;
+    if (!left || !right || typeof left !== 'object' || typeof right !== 'object'
+        || Array.isArray(left) !== Array.isArray(right)) return false;
+    const keys = Object.keys(left);
+    return keys.length === Object.keys(right).length && keys.every(key =>
+        Object.hasOwn(right, key) && sameProjection(left[key], right[key]));
+}
+
+const isCompatibility = item => item.code === 'COMPATIBILITY_LAYOUT' && item.level === 'WARNING';
+
+function pricePresentation(result, partial) {
+    if (!result || result.commercial.status === 'NOT_APPLICABLE') return 'single';
+    const {commercial, production, selection, diagnostics} = result;
+    if (partial || !selection.productionSelectable || !selection.commercialSelectable
+        || production.status !== 'PLANNED' || commercial.status !== 'PLANNED'
+        || !production.layout || !commercial.layout) return 'separate';
+    const actual = production.price.details;
+    const alternate = commercial.price.details;
+    if (!sameDecimal(actual?.totalRubles, alternate?.totalRubles)
+        || !sameDecimal(actual?.pricePerProductRubles, alternate?.pricePerProductRubles)) return 'separate';
+
+    // Both branches share order dimensions and interval. Compare their complete projections and rate tiers.
+    const tiersPresent = [actual, alternate].every(details =>
+        Object.hasOwn(details, 'printingMinimumSheets') && Object.hasOwn(details, 'laminationMinimumSheets'));
+    return tiersPresent && !diagnostics.some(issue => issue.code === 'COMMERCIAL_ASSUMPTION')
+        && sameProjection(production.layout, commercial.layout)
+        && sameProjection(production.lamination ?? null, commercial.lamination ?? null)
+        && sameProjection(production.price, commercial.price)
+        && sameProjection(production.diagnostics.filter(item => !isCompatibility(item)),
+            commercial.diagnostics.filter(item => !isCompatibility(item))) ? 'single' : 'shared';
+}
+
 export function attachCalculationResult(root, selectBasis) {
     const byId = id => root.querySelector('#cv2-' + id);
     const status = byId('result-status');
@@ -101,14 +143,16 @@ export function attachCalculationResult(root, selectBasis) {
         card.addEventListener('click', () => selectBasis(basis));
     }
 
-    function renderBranch(result, basis, selectedBasis, reference) {
+    function renderBranch(result, basis, selectedBasis, reference, sharedPrice) {
         const card = cards[basis];
         const branch = result?.[basis.toLowerCase()];
         card.disabled = !canViewBasis(result, basis);
         card.setAttribute('aria-pressed', String(Boolean(result && selectedBasis === basis)));
         const price = branch?.price.details;
         const layout = branch?.layout;
-        card.querySelector('.cv2-basis-amount').textContent = price
+        const amount = card.querySelector('.cv2-basis-amount');
+        amount.hidden = sharedPrice;
+        amount.textContent = sharedPrice ? '' : price
             ? money(price.totalRubles) + ' · ' + money(price.pricePerProductRubles) + '/шт.'
             : branch?.status === 'NOT_APPLICABLE' ? 'Не применяется' : branch ? 'Цена недоступна' : dash;
         card.querySelector('[data-plan]').textContent = layout
@@ -121,7 +165,8 @@ export function attachCalculationResult(root, selectBasis) {
         card.querySelector('[data-reference]').textContent = reference ? 'Справочный вариант' : '';
     }
 
-    function renderBreakdown(commercial, production) {
+    function renderBreakdown(commercial, production, hasCommercial) {
+        byId('breakdown-commercial').hidden = !hasCommercial;
         const keys = Object.keys(operations).filter(key =>
             commercial?.finishingRubles[key] != null || production?.finishingRubles[key] != null);
         const lines = [
@@ -137,7 +182,7 @@ export function attachCalculationResult(root, selectBasis) {
             const title = element('th');
             title.scope = 'row';
             title.textContent = label;
-            row.append(title, ...values.map(value => {
+            row.append(title, ...(hasCommercial ? values : values.slice(1)).map(value => {
                 const cell = element('td');
                 cell.textContent = money(value);
                 return cell;
@@ -214,11 +259,25 @@ export function attachCalculationResult(root, selectBasis) {
         const selectable = commercial ? result?.selection.commercialSelectable : result?.selection.productionSelectable;
         const price = selectable ? plan.price.details : null;
         const referenceSelected = commercial && reference;
-        byId('price-label').textContent = referenceSelected ? 'Справочный вариант' : 'Выбранная стоимость';
-        byId('total').textContent = money(price?.totalRubles);
-        byId('unit-price').textContent = price ? money(price.pricePerProductRubles) + '/шт.' : dash;
-        renderBranch(result, 'COMMERCIAL', basis, reference);
-        renderBranch(result, 'PRODUCTION', basis, false);
+        const presentation = pricePresentation(result, partial);
+        const sharedPrice = presentation === 'shared';
+        const shownPrice = sharedPrice ? result.production.price.details : price;
+        byId('price-label').textContent = sharedPrice ? 'Стоимость вариантов совпадает'
+            : referenceSelected ? 'Справочный вариант' : 'Выбранная стоимость';
+        byId('total').textContent = money(shownPrice?.totalRubles);
+        byId('unit-price').textContent = shownPrice ? money(shownPrice.pricePerProductRubles) + '/шт.' : dash;
+        renderBranch(result, 'COMMERCIAL', basis, reference, sharedPrice);
+        renderBranch(result, 'PRODUCTION', basis, false, sharedPrice);
+        const hasCommercial = presentation !== 'single';
+        byId('bases').hidden = !hasCommercial;
+        const single = byId('single-plan');
+        single.hidden = !result || hasCommercial;
+        const productionLayout = result?.production.layout;
+        const actualWidth = result?.production.lamination?.rollWidthMm;
+        single.textContent = productionLayout ? productionLayout.requiredSheets + ' лист. · '
+            + productionLayout.capacity + ' шт./лист'
+            + (actualWidth == null ? '' : ' · рулон ' + local(actualWidth) + ' мм')
+            : 'Производственный план недоступен.';
         renderPriceNote(result);
 
         const difference = result?.diagnostics.find(item => item.code === 'COMMERCIAL_ASSUMPTION');
@@ -226,14 +285,25 @@ export function attachCalculationResult(root, selectBasis) {
         const widths = difference?.parameters;
         warning.textContent = difference ? difference.message + (decimal(widths.ASSUMED_WIDTH_MM) && decimal(widths.ACTUAL_WIDTH_MM)
             ? ' ' + local(widths.ASSUMED_WIDTH_MM) + ' / ' + local(widths.ACTUAL_WIDTH_MM) + ' мм.' : '') : '';
-        const messages = new Set(labels.map(item => (Object.hasOwn(variantNames, item.priceBasis)
-            ? variantNames[item.priceBasis] + ' вариант. ' : '') + item.message));
-        list.hidden = !messages.size;
-        list.replaceChildren(...[...messages].map(message => {
-            const row = element('li');
-            row.textContent = message;
-            return row;
-        }));
+        function diagnosticRows(items) {
+            const messages = new Set(items.map(item => (Object.hasOwn(variantNames, item.priceBasis)
+                ? variantNames[item.priceBasis] + ' вариант. ' : '') + item.message));
+            return [...messages].map(message => {
+                const row = element('li');
+                row.textContent = message;
+                return row;
+            });
+        }
+        const mainRows = diagnosticRows(labels.filter(item => !isCompatibility(item)));
+        const technicalRows = diagnosticRows(labels.filter(isCompatibility));
+        list.hidden = !mainRows.length;
+        list.replaceChildren(...mainRows);
+        const technical = byId('compatibility-diagnostics');
+        technical.hidden = !technicalRows.length;
+        technical.replaceChildren(...technicalRows);
+        const planDetails = byId('plan-details');
+        planDetails.hidden = !plan?.layout && !technicalRows.length;
+        if (!result) planDetails.open = false;
         const basisLabel = byId('layout-basis');
         basisLabel.hidden = !result;
         basisLabel.textContent = result ? variantNames[basis] + (referenceSelected ? ' · справочно' : '') : '';
@@ -244,6 +314,6 @@ export function attachCalculationResult(root, selectBasis) {
         byId('paper-mass').textContent = result ? massText(result.mass.paper) : '';
         byId('laminate-mass').textContent = result ? massText(result.mass.laminate) : '';
         breakdownTable.setAttribute('data-basis', result ? basis : '');
-        renderBreakdown(result?.commercial.price.details, result?.production.price.details);
+        renderBreakdown(result?.commercial.price.details, result?.production.price.details, hasCommercial);
     };
 }

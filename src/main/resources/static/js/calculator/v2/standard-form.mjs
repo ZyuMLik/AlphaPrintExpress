@@ -118,7 +118,7 @@ export function attachStandardForm(root, paper, capabilities, calculation) {
             if (visible) target.setAttribute('aria-invalid', 'true');
             else target.removeAttribute('aria-invalid');
         }
-        const text = evaluated.ready ? 'Заказ готов к расчёту.'
+        const text = evaluated.ready ? ''
             : settling ? 'Загрузка справочников…'
             : paperStatus === 'error' || technologyStatus === 'error' ? 'Повторите загрузку недоступного справочника.'
             : submitted ? 'Проверьте указанные поля заказа.' : 'Заполните параметры заказа.';
@@ -153,7 +153,11 @@ export function attachStandardForm(root, paper, capabilities, calculation) {
 
     root.addEventListener('input', event => {
         if (event.target === width || event.target === height) otherFormat = false;
-        if (event.target.matches('input[type="text"]')) refresh();
+        if (event.target.matches('input[type="text"]')) {
+            // Publish numeric errors as the value changes, before a pointer click can trigger blur.
+            touched.add(event.target);
+            refresh();
+        }
     });
     root.addEventListener('change', event => {
         if (event.target.name === 'mode') {
@@ -173,10 +177,20 @@ export function attachStandardForm(root, paper, capabilities, calculation) {
         if (event.detail > 1 && lastClickRevision === revision) event.preventDefault();
         lastClickRevision = revision;
     });
-    form.addEventListener('keydown', event => {
-        if (event.key === 'Enter' && event.repeat && !event.target.closest('#cv2-paper-picker')) {
-            event.preventDefault();
-        }
+    root.addEventListener('keydown', event => {
+        const target = event.target;
+        if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing
+            || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+            || target.form !== form || target.disabled || target.closest('details')) return;
+
+        const choice = target.matches('input[type="radio"], input[type="checkbox"]');
+        const pressed = target.matches('button.cv2-chip[aria-pressed="true"]');
+        if (!choice && !pressed && !target.matches('input[type="text"], button[type="submit"]')) return;
+
+        event.preventDefault();
+        if (event.repeat) return;
+        if (choice && !target.checked) target.click();
+        else form.requestSubmit(calculate);
     });
     form.addEventListener('submit', event => {
         event.preventDefault();

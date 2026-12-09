@@ -46,6 +46,23 @@ export function filmWidths(material, row) {
         commercial: samePositiveDecimal(row.standardBasisWidthMm, row.standardProductionWidthMm) ? null : row.standardBasisWidthMm};
 }
 
+function selectableThickness(material, row, allowsManualWidth) {
+    return filmWidths(material, row).standardAvailable || (allowsManualWidth && proRollWidths(material, row).length > 0);
+}
+
+export function selectFilmIntent(material, previous, allowsManualWidth) {
+    if (!material) return {};
+    const intent = {materialKey: material.key, label: material.label};
+    const available = material.rows.filter(row => selectableThickness(material, row, allowsManualWidth));
+    const retained = available.filter(row => row.thicknessMicrons === previous?.thicknessMicrons);
+    const smallest = Math.min(...available.map(row => row.thicknessMicrons));
+    const matching = retained.length ? retained : available.filter(row => row.thicknessMicrons === smallest);
+    const row = matching.length > 1 ? matching.find(candidate =>
+        material.key === previous?.materialKey && samePositiveDecimal(candidate.physicalWidthMm, previous.physicalWidthMm))
+        : matching[0];
+    return row ? {...intent, thicknessMicrons: row.thicknessMicrons, physicalWidthMm: row.physicalWidthMm} : intent;
+}
+
 function rollCandidate(choices, intent) {
     const material = choices.find(group => group.key === intent?.materialKey);
     const row = material?.rows.find(candidate =>
@@ -82,6 +99,7 @@ export function attachCapabilities(root, changed) {
     let ready = false;
     let filmChoices = [];
     let rollIntent = null;
+    let preferredMaterial;
     let initialAccess = true;
     let manualWidth;
     let allowsManualWidth = false;
@@ -90,9 +108,30 @@ export function attachCapabilities(root, changed) {
 
     chroma.addEventListener('change', event => { selectedChroma = event.target.value; });
 
+    function closeOtherFilms(menu, restoreFocus = false) {
+        if (!menu) return;
+        menu.open = false;
+        if (restoreFocus) menu.querySelector('summary').focus({preventScroll: true});
+    }
+
+    root.ownerDocument.addEventListener('click', event => {
+        const menu = materials.querySelector('details[open]');
+        if (menu && !menu.contains(event.target)) closeOtherFilms(menu);
+    });
+    materials.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        const menu = event.target.closest('details[open]');
+        if (!menu) return;
+        event.preventDefault();
+        event.stopPropagation();
+        closeOtherFilms(menu, true);
+    });
+
     const laminationSelection = () => resolveRollSelection(filmChoices, rollIntent, manualWidth);
     roll.addEventListener('change', () => {
-        rollIntent = {};
+        const material = filmChoices.find(group => group.key === (preferredMaterial ?? 'ordinary:MATTE'));
+        rollIntent = selectFilmIntent(material, undefined, allowsManualWidth);
+        if (material) preferredMaterial = material.key;
         renderFilms();
     });
     noRoll.addEventListener('change', () => {
@@ -153,38 +192,48 @@ export function attachCapabilities(root, changed) {
     function renderFilms() {
         const {status, material, row: selectedRow} = laminationSelection();
         const {row: intendedRow} = rollCandidate(filmChoices, rollIntent);
-        const ordinary = [];
-        const special = [];
-        for (const group of filmChoices) {
-            (group.special ? special : ordinary).push(chip(group.label, group === material, !ready, () => {
+        const primary = [];
+        const other = [];
+        const isOther = group => group.special && group.key !== 'special:silk-feel';
+        const groups = [...filmChoices].sort((a, b) => Number(a.special) - Number(b.special)
+            || Number(isOther(a)) - Number(isOther(b)) || Number(a.key.endsWith(':MATTE')) - Number(b.key.endsWith(':MATTE')));
+        for (const group of groups) {
+            const specialOption = isOther(group);
+            (specialOption ? other : primary).push(chip(group.label, group === material, !ready, () => {
                 if (rollIntent?.materialKey !== group.key) {
-                    rollIntent = {materialKey: group.key, label: group.label};
+                    rollIntent = selectFilmIntent(group, rollIntent, allowsManualWidth);
                 }
+                preferredMaterial = group.key;
+                closeOtherFilms(materials.querySelector('details[open]'));
                 renderFilms();
-                const groupButtons = group.special ? materials.querySelector('details').querySelectorAll('button')
-                    : materials.querySelectorAll(':scope > button');
-                [...groupButtons].find(button => button.getAttribute('aria-pressed') === 'true')
-                    ?.focus({preventScroll: true});
                 changed();
+                materials.querySelector(specialOption ? 'summary' : 'button[aria-pressed="true"]')
+                    ?.focus({preventScroll: true});
             }));
         }
         const open = materials.querySelector('details')?.open;
-        materials.replaceChildren(...ordinary);
-        if (special.length) {
+        materials.replaceChildren(...primary);
+        if (other.length) {
             const group = element('details', '', 'cv2-special-films');
-            group.open = Boolean(open || material?.special);
-            group.append(element('summary', 'Специальные материалы'));
+            group.open = Boolean(open);
+            const selectedOther = material && isOther(material);
+            const summary = element('summary', selectedOther ? 'Другая — ' + material.label : 'Другая', 'cv2-chip');
+            if (selectedOther) {
+                summary.setAttribute('data-selected', '');
+            }
+            group.append(summary);
             const list = element('div', '', 'cv2-chips');
-            list.append(...special);
+            list.append(...other);
             group.append(list);
             materials.append(group);
         }
 
         const rows = material?.rows ?? [];
         thickness.replaceChildren(...rows.map((row, index) => {
-            const width = filmWidths(material, row);
-            const selectable = width.standardAvailable || (allowsManualWidth && proRollWidths(material, row).length);
-            return chip(String(row.thicknessMicrons), (allowsManualWidth ? intendedRow : selectedRow) === row, !ready || !selectable, () => {
+            const selectable = selectableThickness(material, row, allowsManualWidth);
+            const label = rows.filter(other => other.thicknessMicrons === row.thicknessMicrons).length > 1
+                ? row.thicknessMicrons + ' · ' + mm(row.physicalWidthMm) : String(row.thicknessMicrons);
+            return chip(label, (allowsManualWidth ? intendedRow : selectedRow) === row, !ready || !selectable, () => {
                 rollIntent = {materialKey: material.key, label: material.label,
                     thicknessMicrons: row.thicknessMicrons, physicalWidthMm: row.physicalWidthMm};
                 renderFilms();
@@ -195,8 +244,7 @@ export function attachCapabilities(root, changed) {
         if (selectedRow && material) {
             const width = filmWidths(material, selectedRow);
             const parts = ['Физические рулоны: ' + width.physical.map(mm).join(', ') + '.'];
-            if (width.production) parts.push('Для производства в Standard: ' + mm(width.production) + '.');
-            if (width.commercial) parts.push('Условная коммерческая ширина: ' + mm(width.commercial) + '.');
+            if (width.commercial && width.standardAvailable) parts.push('Условно: ' + mm(width.commercial) + '.');
             if (width.tariffMappingMissing) parts.push('Тарифное соответствие материала уточняется.');
             filmInfo.textContent = parts.join(' ');
         } else if (status === 'UNCONFIRMED' && rollIntent.label &&
@@ -227,6 +275,7 @@ export function attachCapabilities(root, changed) {
             if (availableChroma) renderChroma(availableChroma);
             else chroma.querySelectorAll('input').forEach(input => { input.checked = false; });
             rollIntent = null;
+            preferredMaterial = undefined;
             noRoll.checked = true;
             const special = materials.querySelector('details');
             if (special) special.open = false;
@@ -264,7 +313,7 @@ export function attachCapabilities(root, changed) {
                 ? (catalogMessages[data.lamination.catalogStatus] ||
                     (!filmChoices.length ? 'Подходящих вариантов рулонной ламинации нет.' : ''))
                 : '';
-            byId('roll-sides').textContent = data && filmChoices.length ? 'Сторон ламинации: ' + data.lamination.sides : '';
+            byId('roll-sides').textContent = data && filmChoices.length ? 'Двусторонняя, рулонная' : '';
             renderFilms();
 
             technology.hidden = !data;

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createProSettings} from '../../main/resources/static/js/calculator/v2/pro-settings.mjs';
 import {evaluateStandardOrder, proRollWidths} from '../../main/resources/static/js/calculator/v2/standard-order.mjs';
-import {resolveRollSelection, rollChoices} from '../../main/resources/static/js/calculator/v2/capabilities.mjs';
+import {resolveRollSelection, rollChoices, selectFilmIntent} from '../../main/resources/static/js/calculator/v2/capabilities.mjs';
 
 const manualOverrides = ['sheetMm', 'intervalMm', 'productOrientation', 'rollWidthMm', 'longSheetMultiplier'];
 const tech = {
@@ -156,4 +156,30 @@ test('effective Pro values can seed another setting after the Standard seed is i
     state.set('sheetMm', {width: '324', height: '650'});
     state.activate('intervalMm', {}, {order: {intervalMm: '2.5'}});
     assert.equal(state.manual().intervalMm, '2.5');
+});
+
+test('explicit film choices use the smallest available gauge or retain a compatible gauge', () => {
+    const [matteMaterial, silk] = choices;
+    assert.equal(selectFilmIntent(matteMaterial, undefined, false).thicknessMicrons, 32);
+    assert.equal(selectFilmIntent(matteMaterial, matte(125), false).thicknessMicrons, 125);
+    assert.equal(selectFilmIntent(silk, matte(125), false).thicknessMicrons, 28);
+    assert.equal(selectFilmIntent(matteMaterial, selectFilmIntent(silk, undefined, false), false).thicknessMicrons, 32);
+    const limited = {...matteMaterial, rows: [{...matte32, standardProductionWidthAvailable: false}, matte125]};
+    assert.equal(selectFilmIntent(limited, undefined, false).thicknessMicrons, 125);
+    assert.equal(selectFilmIntent(limited, undefined, true).thicknessMicrons, 32);
+    const ambiguous = {...silk, rows: [special, {...special, physicalWidthMm: '312'}]};
+    assert.equal(selectFilmIntent(ambiguous, undefined, false).thicknessMicrons, undefined);
+    assert.equal(selectFilmIntent(ambiguous, selectFilmIntent(silk, undefined, false), false).physicalWidthMm, '330');
+});
+
+test('direct orientation and width overrides disappear independently on Auto', () => {
+    const state = createProSettings();
+    state.set('productOrientation', 'ROTATED_90');
+    state.set('rollWidthMm', '330.00');
+    const before = evaluate(order({manual: state.manual(), lamination: choice(matte(125), '330.00')}));
+    assert.deepEqual(before.command.overrides, {productOrientation: 'ROTATED_90', rollWidthMm: '330.00'});
+    state.automatic('productOrientation');
+    assert.deepEqual(evaluate(order({manual: state.manual()})).command.overrides, {rollWidthMm: '330.00'});
+    state.automatic('rollWidthMm');
+    assert.equal(evaluate(order({manual: state.manual()})).command.overrides, undefined);
 });
