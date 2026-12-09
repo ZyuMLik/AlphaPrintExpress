@@ -745,6 +745,16 @@
     overflow-wrap: anywhere;
 }
 
+.ape-calculator-v2 .cv2-copy-fallback {
+    margin-block-start: .375rem;
+}
+
+.ape-calculator-v2 .cv2-copy-fallback textarea {
+    display: block;
+    inline-size: 100%;
+    font: inherit;
+}
+
 .ape-calculator-v2 [hidden],
 .ape-calculator-v2 .cv2-note:empty {
     display: none !important;

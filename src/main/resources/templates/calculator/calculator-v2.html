@@ -297,8 +297,17 @@
             <section class="cv2-section" aria-labelledby="cv2-copy-heading">
                 <h2 id="cv2-copy-heading">Копировать результат</h2>
                 <div class="cv2-copy">
-                    <button class="cv2-button" type="button" disabled><span>Для клиента</span><small>Цена и параметры</small></button>
-                    <button class="cv2-button" type="button" disabled><span>Для производства</span><small>Листы и раскладка</small></button>
+                    <button class="cv2-button" id="cv2-copy-client" type="button" disabled>
+                        <span>Для клиента</span><small id="cv2-copy-client-hint">После расчёта</small>
+                    </button>
+                    <button class="cv2-button" id="cv2-copy-production" type="button" disabled>
+                        <span>Для производства</span><small id="cv2-copy-production-hint">После расчёта</small>
+                    </button>
+                </div>
+                <p class="cv2-note" id="cv2-copy-status" role="status"></p>
+                <div class="cv2-copy-fallback" id="cv2-copy-fallback" hidden>
+                    <label for="cv2-copy-manual">Текст для ручного копирования</label>
+                    <textarea id="cv2-copy-manual" rows="8" readonly></textarea>
                 </div>
             </section>
         </aside>

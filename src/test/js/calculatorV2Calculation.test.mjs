@@ -790,6 +790,11 @@ test('explain cost inversion exactly in either view and clear it for normal, par
     assert.equal(note.hidden, false);
     assert.deepEqual(text(), ['Производственный вариант дешевле коммерческого на 0,000000000000000001 ₽.',
         'Коммерческий — 50 печ. лист.', 'Производственный — 60 печ. лист.']);
+    const noMass = quote();
+    noMass.mass.total = {status: 'DATA_UNAVAILABLE', reasons: ['MISSING_AREAL_DENSITY']};
+    render({phase: 'result', response: noMass});
+    assert.equal(note.hidden, false);
+    assert.deepEqual(text(), expected);
     const equalSheets = quote();
     equalSheets.production.layout.requiredSheets = 50;
     const partial = quote();

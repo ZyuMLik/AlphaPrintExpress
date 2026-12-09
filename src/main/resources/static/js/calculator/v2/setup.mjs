@@ -5,6 +5,7 @@ import {attachStandardForm} from './standard-form.mjs';
 import {createCalculation} from './calculation.mjs';
 import {createCalculationClient} from './calculation-client.mjs';
 import {attachCalculationResult} from './calculation-result.mjs';
+import {attachOrderCopy} from './order-copy.mjs';
 
 const root = document.querySelector('.ape-calculator-v2');
 const changed = () => form.refresh();
@@ -16,7 +17,11 @@ const client = createCalculationClient({
     csrfToken: document.querySelector('meta[name="_csrf"]')?.content
 });
 const renderResult = attachCalculationResult(root, basis => calculation.selectBasis(basis));
-const calculation = createCalculation(client, renderResult, () => reloadCapabilities());
+const renderCopy = attachOrderCopy(root);
+const calculation = createCalculation(client, (state, basis, command) => {
+    renderResult(state, basis);
+    renderCopy(state.response, basis, command);
+}, () => reloadCapabilities());
 const form = attachStandardForm(root, paper, capabilities, calculation);
 
 function connect(name, url, classify, view) {

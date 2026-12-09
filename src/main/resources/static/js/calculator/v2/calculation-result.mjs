@@ -3,12 +3,12 @@ import {canViewBasis} from './calculation.mjs';
 import {attachSheetDiagram} from './sheet-diagram.mjs';
 
 const dash = '—';
-function local(value) {
+export function local(value) {
     const [whole, fraction = ''] = value.split('.');
     const significant = fraction.replace(/0+$/, '');
     return significant ? whole + ',' + significant : whole;
 }
-function money(value) {
+export function money(value) {
     if (value == null) return dash;
     const [whole, fraction = ''] = value.split('.');
     return whole + ',' + fraction.padEnd(2, '0') + ' ₽';
@@ -26,8 +26,8 @@ function positivePriceDifference(commercial, production) {
 
 const variantNames = {PRODUCTION: 'Производственный', COMMERCIAL: 'Коммерческий'};
 const parameterSources = {AUTOMATIC: 'автовыбор', MANUAL: 'вручную'};
-const orientations = {AS_GIVEN: 'исходная', ROTATED_90: 'поворот 90°'};
-const operations = {
+export const orientations = {AS_GIVEN: 'исходная', ROTATED_90: 'поворот 90°'};
+export const operations = {
     CUTTING: 'Резка', ROUND_CORNERS: 'Скругление углов', BADGE_HOLE: 'Отверстие под бейдж',
     CREASING: 'Биговка', FOLDING: 'Фальцовка', PERFORATION: 'Перфорация', DRILLING: 'Сверление'
 };
@@ -219,7 +219,7 @@ export function attachCalculationResult(root, selectBasis) {
         byId('unit-price').textContent = price ? money(price.pricePerProductRubles) + '/шт.' : dash;
         renderBranch(result, 'COMMERCIAL', basis, reference);
         renderBranch(result, 'PRODUCTION', basis, false);
-        renderPriceNote(partial ? undefined : result);
+        renderPriceNote(result);
 
         const difference = result?.diagnostics.find(item => item.code === 'COMMERCIAL_ASSUMPTION');
         warning.hidden = !difference;

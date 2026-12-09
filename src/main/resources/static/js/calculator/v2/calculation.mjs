@@ -9,13 +9,15 @@ export function createCalculation(client, render, reloadCapabilities) {
     let active;
     let phase = 'idle';
     let lastResponse;
+    let lastCommand;
     let basis = 'PRODUCTION';
 
-    function show(state) {
+    function show(state, command) {
         phase = state.phase;
         lastResponse = state.response;
+        lastCommand = command;
         basis = 'PRODUCTION';
-        render(state, basis);
+        render(state, basis, lastCommand);
     }
 
     function update(next, reset = false) {
@@ -38,8 +40,9 @@ export function createCalculation(client, render, reloadCapabilities) {
         active = request;
         show({phase: 'pending'});
         try {
-            const response = await client.calculate(command, signal);
-            if (current()) show({phase: 'result', response});
+            const sent = structuredClone(command);
+            const response = await client.calculate(sent, signal);
+            if (current()) show({phase: 'result', response}, sent);
         } catch (error) {
             if (!current()) return;
             if (error.kind !== 'csrf') {
@@ -64,7 +67,7 @@ export function createCalculation(client, render, reloadCapabilities) {
     function selectBasis(next) {
         if (next === basis || !canViewBasis(lastResponse, next)) return;
         basis = next;
-        render({phase, response: lastResponse}, basis);
+        render({phase, response: lastResponse}, basis, lastCommand);
     }
 
     return {update, submit, selectBasis, currentResponse: () => lastResponse};
