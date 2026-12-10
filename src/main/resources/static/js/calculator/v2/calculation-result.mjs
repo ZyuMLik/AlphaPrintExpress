@@ -8,10 +8,32 @@ export function local(value) {
     const significant = fraction.replace(/0+$/, '');
     return significant ? whole + ',' + significant : whole;
 }
+export function groupInteger(value) {
+    const digits = String(value);
+    const sign = digits.startsWith('-') ? 1 : 0;
+    const first = sign + ((digits.length - sign) % 3 || 3);
+    return digits.slice(0, first) + digits.slice(first).replace(/\d{3}/g, '\u00a0$&');
+}
+
 export function money(value) {
     if (value == null) return dash;
     const [whole, fraction = ''] = value.split('.');
-    return whole + ',' + fraction.padEnd(2, '0') + ' ₽';
+    return groupInteger(whole) + ',' + fraction.padEnd(2, '0') + ' ₽';
+}
+
+export function formatMass(value) {
+    const negative = value.startsWith('-');
+    const [grams, fractionalGrams = ''] = (negative ? value.slice(1) : value).split('.');
+    // Choose the unit before rounding. For kilograms, move the decimal point three places left.
+    const kilograms = grams.length > 3;
+    const whole = kilograms ? grams.slice(0, -3) : grams;
+    const fraction = kilograms ? grams.slice(-3) + fractionalGrams : fractionalGrams;
+    const hundredths = BigInt(whole + fraction.slice(0, 2).padEnd(2, '0'))
+        + ((fraction[2] ?? '0') >= '5' ? 1n : 0n);
+    if (!negative && hundredths === 0n && /[1-9]/.test(fraction)) return '<\u00a00,01\u00a0г';
+    const digits = hundredths.toString().padStart(3, '0');
+    const amount = local(digits.slice(0, -2) + '.' + digits.slice(-2)).replace(/^\d+/, groupInteger);
+    return (negative && hundredths !== 0n ? '-' : '') + amount + '\u00a0' + (kilograms ? 'кг' : 'г');
 }
 
 function positivePriceDifference(commercial, production) {
@@ -21,7 +43,8 @@ function positivePriceDifference(commercial, production) {
     const difference = estimate - actual;
     if (difference <= 0n) return null;
     const digits = difference.toString().padStart(scale + 1, '0');
-    return scale === 0 ? digits : local(digits.slice(0, -scale) + '.' + digits.slice(-scale));
+    const amount = scale === 0 ? digits : local(digits.slice(0, -scale) + '.' + digits.slice(-scale));
+    return amount.replace(/^\d+/, groupInteger);
 }
 
 const variantNames = {PRODUCTION: 'Производственный', COMMERCIAL: 'Коммерческий'};
@@ -67,8 +90,8 @@ const errorText = {
 function massText(measurement) {
     if (measurement == null) return 'Нет данных';
     switch (measurement.status) {
-        case 'CONFIRMED': return local(measurement.grams) + ' г';
-        case 'ESTIMATED': return local(measurement.grams) + ' г (оценка)';
+        case 'CONFIRMED': return formatMass(measurement.grams);
+        case 'ESTIMATED': return formatMass(measurement.grams) + ' (оценка)';
         case 'NOT_APPLICABLE': return 'Не применяется';
         default: {
             const reasons = measurement.reasons.map(reason => massReasons[reason]).filter(Boolean);
@@ -132,6 +155,8 @@ export function attachCalculationResult(root, selectBasis) {
     const status = byId('result-status');
     const warning = byId('roll-warning');
     const priceNote = byId('price-inversion');
+    const mass = byId('mass');
+    mass.setAttribute('aria-label', 'Масса тиража');
     const list = byId('result-diagnostics');
     const breakdown = byId('breakdown');
     const breakdownTable = byId('breakdown-table');
@@ -156,7 +181,7 @@ export function attachCalculationResult(root, selectBasis) {
             ? money(price.totalRubles) + ' · ' + money(price.pricePerProductRubles) + '/шт.'
             : branch?.status === 'NOT_APPLICABLE' ? 'Не применяется' : branch ? 'Цена недоступна' : dash;
         card.querySelector('[data-plan]').textContent = layout
-            ? layout.requiredSheets + ' лист. · ' + layout.capacity + ' шт./лист'
+            ? groupInteger(layout.requiredSheets) + ' лист. · ' + groupInteger(layout.capacity) + ' шт./лист'
             : branch?.status === 'NO_PLAN' ? 'План недоступен' : '';
         const width = branch?.lamination?.rollWidthMm;
         card.querySelector('[data-roll]').textContent = width == null ? '' :
@@ -208,7 +233,7 @@ export function attachCalculationResult(root, selectBasis) {
         const compareMultipliers = commercialMultiplier != null && productionMultiplier != null
             && local(commercialMultiplier) !== local(productionMultiplier);
         const listLine = (id, label, sheets, multiplier) => {
-            byId(id).textContent = difference == null ? '' : label + ' — ' + sheets
+            byId(id).textContent = difference == null ? '' : label + ' — ' + groupInteger(sheets)
                 + ' печ. лист.' + (compareMultipliers ? ', коэффициент ×' + local(multiplier) : '');
         };
         listLine('price-inversion-commercial', 'Коммерческий', commercialSheets, commercialMultiplier);
@@ -229,9 +254,9 @@ export function attachCalculationResult(root, selectBasis) {
         set('sheet', order ? local(order.sheetMm.width) + ' × ' + local(order.sheetMm.height)
             + ' мм (' + parameterSources[order.sheetSource] + ')' : null);
         set('interval', order ? local(order.intervalMm) + ' мм (' + parameterSources[order.intervalSource] + ')' : null);
-        set('capacity', layout?.capacity);
-        set('sheets', layout?.requiredSheets);
-        set('grid', layout ? layout.columns + ' × ' + layout.rows : null);
+        set('capacity', layout ? groupInteger(layout.capacity) : null);
+        set('sheets', layout ? groupInteger(layout.requiredSheets) : null);
+        set('grid', layout ? groupInteger(layout.columns) + ' × ' + groupInteger(layout.rows) : null);
         const product = order?.productMm;
         const rotated = layout?.productOrientation === 'ROTATED_90';
         optional('product', layout ? local(rotated ? product.height : product.width)
@@ -252,6 +277,7 @@ export function attachCalculationResult(root, selectBasis) {
             || ['DATA_UNAVAILABLE', 'INVALID_INPUT'].includes(result.mass.total.status)
             || labels.some(item => item.level === 'ERROR'));
         status.textContent = result ? (partial ? 'Частичный результат.' : 'Расчёт выполнен.')
+            + ' Тираж ' + groupInteger(result.order.quantity) + ' шт.'
             : error ? errorText[error.kind] ?? httpText[error.status] ?? 'Не удалось выполнить расчёт.' : statusText[phase];
         const commercial = basis === 'COMMERCIAL';
         const reference = result?.commercial.status === 'PLANNED' && !result.selection.commercialSelectable;
@@ -274,8 +300,8 @@ export function attachCalculationResult(root, selectBasis) {
         single.hidden = !result || hasCommercial;
         const productionLayout = result?.production.layout;
         const actualWidth = result?.production.lamination?.rollWidthMm;
-        single.textContent = productionLayout ? productionLayout.requiredSheets + ' лист. · '
-            + productionLayout.capacity + ' шт./лист'
+        single.textContent = productionLayout ? groupInteger(productionLayout.requiredSheets) + ' лист. · '
+            + groupInteger(productionLayout.capacity) + ' шт./лист'
             + (actualWidth == null ? '' : ' · рулон ' + local(actualWidth) + ' мм')
             : 'Производственный план недоступен.';
         renderPriceNote(result);
@@ -309,7 +335,7 @@ export function attachCalculationResult(root, selectBasis) {
         basisLabel.textContent = result ? variantNames[basis] + (referenceSelected ? ' · справочно' : '') : '';
         renderPlan(result?.order, plan);
         renderDiagram(phase, result?.order, plan);
-        byId('mass').textContent = result ? massText(result.mass.total) : dash;
+        mass.textContent = result ? massText(result.mass.total) : dash;
         byId('mass-components').hidden = !result;
         byId('paper-mass').textContent = result ? massText(result.mass.paper) : '';
         byId('laminate-mass').textContent = result ? massText(result.mass.laminate) : '';

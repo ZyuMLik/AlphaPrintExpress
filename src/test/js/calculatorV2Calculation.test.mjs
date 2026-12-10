@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createCalculation} from '../../main/resources/static/js/calculator/v2/calculation.mjs';
 import {createCalculationClient} from '../../main/resources/static/js/calculator/v2/calculation-client.mjs';
-import {attachCalculationResult} from '../../main/resources/static/js/calculator/v2/calculation-result.mjs';
+import {attachCalculationResult, formatMass, money} from '../../main/resources/static/js/calculator/v2/calculation-result.mjs';
 
 const dimensions = {width: '210', height: '297'};
 const command = {productMm: dimensions, quantity: 2, chroma: '0+0', priceBasis: 'PRODUCTION', mode: 'STANDARD'};
@@ -276,17 +276,17 @@ test('render exact zero, precision, estimated and partial mass without inserting
     const render = attachCalculationResult(root);
     render({phase: 'result', response: fixture});
     assert.equal(byId('total').textContent, '0,00 ₽');
-    assert.equal(byId('spec-capacity').textContent, '10000000200000001');
-    assert.equal(byId('mass').textContent, '37,422 г');
+    assert.equal(byId('spec-capacity').textContent, '10\u00a0000\u00a0000\u00a0200\u00a0000\u00a0001');
+    assert.equal(byId('mass').textContent, '37,42\u00a0г');
     const partial = {...fixture, production: {...fixture.production, price: unpriced},
         selection: {...fixture.selection, productionSelectable: false, selectedTotalRubles: null},
         mass: {...fixture.mass, total: {status: 'ESTIMATED', grams: '37.422', reasons: []}}};
     const verified = await client(() => json(partial)).calculate(command, signal());
     render({phase: 'result', response: verified});
-    assert.equal(byId('result-status').textContent, 'Частичный результат.');
+    assert.equal(byId('result-status').textContent, 'Частичный результат. Тираж 2 шт.');
     assert.equal(byId('total').textContent, '—');
-    assert.equal(byId('spec-capacity').textContent, '10000000200000001');
-    assert.equal(byId('mass').textContent, '37,422 г (оценка)');
+    assert.equal(byId('spec-capacity').textContent, '10\u00a0000\u00a0000\u00a0200\u00a0000\u00a0001');
+    assert.equal(byId('mass').textContent, '37,42\u00a0г (оценка)');
     assert.deepEqual(byId('result-diagnostics').children.map(node => node.textContent), [notice.message]);
     render({phase: 'stale'});
     assert.equal(byId('spec-capacity').textContent, '—');
@@ -609,7 +609,7 @@ test('draw an extreme grid with a bounded SVG while retaining exact text', () =>
     render({phase: 'result', response: extreme});
     assert.ok(svg.children.length < 10);
     assert.equal(svg.children.filter(node => node.attributes.get('class') === 'cv2-sheet-grid-area').length, 1);
-    assert.equal(root.querySelector('#cv2-spec-capacity').textContent, '10000000200000001');
+    assert.equal(root.querySelector('#cv2-spec-capacity').textContent, '10\u00a0000\u00a0000\u00a0200\u00a0000\u00a0001');
     assert.equal(root.querySelector('#cv2-spec-interval').textContent, '0 мм (вручную)');
     assert.match(figure.querySelector('figcaption').textContent, /Упрощённая схема/);
     const offSheet = {...extreme.production.layout, firstProductXMm: '108'};
@@ -841,6 +841,92 @@ test('only an inapplicable commercial variant is collapsed and compatibility not
     assert.equal(byId('single-plan').hidden, true);
     assert.equal(byId('breakdown-commercial').hidden, false);
     assert.ok(byId('breakdown').children.every(row => row.children.length === 3));
+});
+
+test('group exact money and preserve the decimal digits, zero and unavailable prices', () => {
+    const groups = ['987', ...Array(110).fill('123')];
+    for (const [value, expected] of [
+        ['999.9', '999,90 ₽'], ['1000', '1\u00a0000,00 ₽'], ['56700.00', '56\u00a0700,00 ₽'],
+        ['125000.00', '125\u00a0000,00 ₽'], ['1234567.80', '1\u00a0234\u00a0567,80 ₽'],
+        ['9007199254740993.0002', '9\u00a0007\u00a0199\u00a0254\u00a0740\u00a0993,0002 ₽'],
+        [groups.join('') + '.01', groups.join('\u00a0') + ',01 ₽'],
+        ['0', '0,00 ₽'], [null, '—']
+    ]) assert.equal(money(value), expected);
+});
+
+test('group the quote, both cards, breakdown, price note and counts without changing server values', () => {
+    const result = structuredClone(rollQuote);
+    result.order.quantity = 56700;
+    result.production.layout = {...result.production.layout, requiredSheets: 2100};
+    result.commercial.layout = {...result.commercial.layout, requiredSheets: 1890};
+    result.commercial.price = {...result.commercial.price, details: {...result.commercial.price.details,
+        totalRubles: '1234567.80', pricePerProductRubles: '1249.5', paperRubles: '54321.125'}};
+    result.production.price = {...result.production.price, details: {...result.production.price.details,
+        totalRubles: '125000.00', pricePerProductRubles: '1000'}};
+    Object.assign(result.selection, {commercialSelectable: true, selectedTotalRubles: '125000.00'});
+    const original = structuredClone(result);
+    const root = new Element();
+    root.ownerDocument = {createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag)};
+    const byId = id => root.querySelector('#cv2-' + id);
+    const render = attachCalculationResult(root);
+    const state = {phase: 'result', response: result};
+    render(state, 'PRODUCTION');
+    assert.equal(byId('total').textContent, '125\u00a0000,00 ₽');
+    assert.equal(byId('unit-price').textContent, '1\u00a0000,00 ₽/шт.');
+    assert.equal(byId('spec-sheets').textContent, '2\u00a0100');
+    assert.match(byId('result-status').textContent, /Тираж 56\u00a0700 шт\./);
+    assert.equal(byId('production').querySelector('.cv2-basis-amount').textContent,
+        '125\u00a0000,00 ₽ · 1\u00a0000,00 ₽/шт.');
+    assert.equal(byId('commercial').querySelector('.cv2-basis-amount').textContent,
+        '1\u00a0234\u00a0567,80 ₽ · 1\u00a0249,50 ₽/шт.');
+    assert.equal(byId('breakdown').children[0].children[1].textContent, '54\u00a0321,125 ₽');
+    assert.match(byId('price-inversion-difference').textContent, /на 1\u00a0109\u00a0567,8 ₽\./);
+    assert.match(byId('price-inversion-commercial').textContent, /1\u00a0890 печ\. лист\./);
+    render(state, 'COMMERCIAL');
+    assert.equal(byId('total').textContent, '1\u00a0234\u00a0567,80 ₽');
+    assert.equal(byId('spec-sheets').textContent, '1\u00a0890');
+    assert.deepEqual(result, original);
+});
+
+test('choose the mass unit before decimal rounding, including values beyond Number precision', () => {
+    const groups = ['987', ...Array(110).fill('123')];
+    for (const [grams, localized] of [
+        ['0', '0 г'], ['0.0000', '0 г'], ['0.00499', '< 0,01 г'], ['0.005', '0,01 г'],
+        ['24.997896', '25 г'], ['37.422', '37,42 г'], ['155.25', '155,25 г'], ['999.25', '999,25 г'],
+        ['999.994', '999,99 г'], ['999.999', '1 000 г'], ['999.9999999999999999999', '1 000 г'],
+        ['1000', '1 кг'], ['1000.0000000000000000001', '1 кг'], ['1001', '1 кг'],
+        ['1004.9999999999999999999', '1 кг'], ['1005', '1,01 кг'],
+        ['1550', '1,55 кг'], ['24750', '24,75 кг'], ['125000', '125 кг'], ['1234567', '1 234,57 кг'],
+        [groups.join('') + '005', groups.join(' ') + ',01 кг']
+    ]) assert.equal(formatMass(grams), localized.replaceAll(' ', '\u00a0'), grams);
+});
+
+test('display independently rounded mass components and distinguish tiny, zero, and unavailable measurements', () => {
+    const root = new Element();
+    root.ownerDocument = {createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag)};
+    const byId = id => root.querySelector('#cv2-' + id);
+    const render = attachCalculationResult(root);
+    const result = structuredClone(fixture);
+    const measure = (grams, status = 'CONFIRMED') => ({grams, status, reasons: []});
+    for (const [paper, laminate, total] of [
+        [[measure('24.997896'), '25\u00a0г'], [measure('81'), '81\u00a0г'],
+            [measure('105.997896', 'ESTIMATED'), '106\u00a0г (оценка)']],
+        [[measure('999.999'), '1\u00a0000\u00a0г'], [measure('1005.001', 'ESTIMATED'), '1,01\u00a0кг (оценка)'],
+            [measure('2005', 'ESTIMATED'), '2,01\u00a0кг (оценка)']],
+        [[measure('0.00000000000000000001'), '<\u00a00,01\u00a0г'], [measure('0.0000'), '0\u00a0г'],
+            [measure('0.00000000000000000001', 'ESTIMATED'), '<\u00a00,01\u00a0г (оценка)']],
+        [[measure('1005'), '1,01\u00a0кг'], [{status: 'DATA_UNAVAILABLE', reasons: ['MISSING_AREAL_DENSITY']},
+            'Недоступна (поверхностная плотность плёнки неизвестна)'],
+            [{status: 'DATA_UNAVAILABLE', reasons: []}, 'Недоступна']]
+    ]) {
+        Object.assign(result.mass, {paper: paper[0], laminate: laminate[0], total: total[0]});
+        const original = structuredClone(result.mass);
+        render({phase: 'result', response: result});
+        assert.deepEqual(['paper-mass', 'laminate-mass', 'mass'].map(id => byId(id).textContent),
+            [paper[1], laminate[1], total[1]]);
+        assert.deepEqual(result.mass, original);
+    }
+    assert.equal(byId('mass').attributes.get('aria-label'), 'Масса тиража');
 });
 
 test('collapse only equivalent complete variants and share exact totals when their plans or breakdowns differ', () => {

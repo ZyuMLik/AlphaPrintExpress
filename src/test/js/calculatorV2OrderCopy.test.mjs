@@ -33,7 +33,7 @@ test('customer receives the selected exact prices, production always receives th
     assert.doesNotMatch(estimated.client, /Печатных|раскладка|305|330|коэффициент|STANDARD|Предупреждение/);
     assert.equal(estimated.production, actual.production);
     for (const expected of ['колонок 3, рядов 9','27 шт./лист','Печатных листов — 3','Интервал — 2,5 мм',
-        'Фактический рулон — 305 мм','155,25 г (оценка)','Проверьте формат бумаги.']) {
+        'Фактический рулон — 305 мм','155,25\u00a0г (оценка)','Проверьте формат бумаги.']) {
         assert.ok(actual.production.includes(expected), expected);
     }
     assert.doesNotMatch(actual.production, /330|₽|коэффициент/);
@@ -54,11 +54,33 @@ test('formats Pro, Agency, no printing, no laminate, exact capacity and zero pri
     assert.match(zero.client, /Стоимость тиража — 0,00 ₽/);
     assert.doesNotMatch(zero.client, /AGENCY|Агентск/);
     assert.match(zero.production, /324 × 650,000000000000000001 мм/);
-    assert.match(zero.production, /10000000200000001 шт.\/лист/);
+    assert.match(zero.production, /10\u00a0000\u00a0000\u00a0200\u00a0000\u00a0001 шт.\/лист/);
     assert.match(zero.production, /Интервал — 0 мм/);
     assert.doesNotMatch(zero.production, /масса/);
     response.production.price = price('9007199254740993.0001', '9007199254740993.0002');
-    assert.match(copyTexts(response, 'PRODUCTION', order).client, /9007199254740993,0002 ₽/);
+    assert.match(copyTexts(response, 'PRODUCTION', order).client, /9\u00a0007\u00a0199\u00a0254\u00a0740\u00a0993,0002 ₽/);
+});
+
+test('copied prices, quantities and production mass use the displayed precision', () => {
+    const response = structuredClone(fixture);
+    response.order.quantity = 56700;
+    response.production.layout.requiredSheets = 2100;
+    response.production.price = price('1000', '56700000');
+    response.commercial.price = price('999.9', '56694330');
+    response.mass.total = {status: 'ESTIMATED', grams: '24.997896'};
+    const actual = copyTexts(response, 'PRODUCTION', command);
+    assert.match(actual.client, /56\u00a0700 шт\./);
+    assert.match(actual.client, /Цена изделия — 1\u00a0000,00 ₽\nСтоимость тиража — 56\u00a0700\u00a0000,00 ₽$/);
+    assert.match(actual.production, /Печатных листов — 2\u00a0100\n/);
+    assert.match(actual.production, /Расчётная масса тиража — 25\u00a0г \(оценка\)/);
+    const commercial = copyTexts(response, 'COMMERCIAL', command);
+    assert.match(commercial.client, /Цена изделия — 999,90 ₽\nСтоимость тиража — 56\u00a0694\u00a0330,00 ₽$/);
+    assert.equal(commercial.production, actual.production);
+    response.mass.total = {status: 'CONFIRMED', grams: '0.00001'};
+    assert.match(copyTexts(response, 'PRODUCTION', command).production, /<\u00a00,01\u00a0г/);
+    response.mass.total = {status: 'ESTIMATED', grams: '1005'};
+    assert.match(copyTexts(response, 'PRODUCTION', command).production, /1,01\u00a0кг \(оценка\)/);
+    assert.equal(response.mass.total.grams, '1005');
 });
 
 test('copy availability keeps reference prices, missing price and unknown production profile separate', () => {

@@ -1,4 +1,4 @@
-import {local, money, operations, orientations} from './calculation-result.mjs';
+import {formatMass, groupInteger, local, money, operations, orientations} from './calculation-result.mjs';
 import {detectProductFormat} from './standard-order.mjs';
 
 const dimensions = ({width, height}) => local(width) + ' × ' + local(height) + ' мм';
@@ -21,7 +21,7 @@ function orderLines({productMm, quantity, chroma}, {paper, lamination, operation
     const selected = Object.entries(operations).filter(([code]) => selectedOperations[code] > 0)
         .map(([code, label]) => binaryOperations.has(code) ? label : label + ' — ' + selectedOperations[code] + ' на изделие');
     return [
-        name + ' · ' + dimensions(productMm) + ' · ' + quantity + ' шт.',
+        name + ' · ' + dimensions(productMm) + ' · ' + groupInteger(quantity) + ' шт.',
         'Бумага — ' + paper.expectedName + ', ' + paper.expectedDensityGsm + ' г/м²',
         chroma === '0+0' ? 'Без печати (0+0)' : 'Цветность ' + chroma,
         laminationText(lamination),
@@ -40,15 +40,15 @@ function productionText({order, production, mass, diagnostics}, lines) {
         ...lines,
         'Печатный лист — ' + dimensions(order.sheetMm),
         'Ориентация изделия — ' + orientations[layout.productOrientation],
-        'Сетка — колонок ' + layout.columns + ', рядов ' + layout.rows,
-        'Вместимость — ' + layout.capacity + ' шт./лист',
-        'Печатных листов — ' + layout.requiredSheets,
+        'Сетка — колонок ' + groupInteger(layout.columns) + ', рядов ' + groupInteger(layout.rows),
+        'Вместимость — ' + groupInteger(layout.capacity) + ' шт./лист',
+        'Печатных листов — ' + groupInteger(layout.requiredSheets),
         'Интервал — ' + local(order.intervalMm) + ' мм',
         'Подача при раскрое — ' + orientations[layout.feedOrientation],
         ...(lamination ? ['Фактический рулон — ' + local(lamination.rollWidthMm) + ' мм',
             'Подача в ламинатор — ' + orientations[lamination.feedOrientation]] : []),
         ...(['ESTIMATED', 'CONFIRMED'].includes(total.status)
-            ? ['Расчётная масса тиража — ' + local(total.grams) + ' г' + (total.status === 'ESTIMATED' ? ' (оценка)' : '')] : []),
+            ? ['Расчётная масса тиража — ' + formatMass(total.grams) + (total.status === 'ESTIMATED' ? ' (оценка)' : '')] : []),
         ...warnings.map(message => 'Предупреждение — ' + message)
     ].join('\n');
 }
