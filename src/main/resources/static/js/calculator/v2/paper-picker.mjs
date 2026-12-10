@@ -92,6 +92,7 @@ export function attachPaperPicker(root, changed) {
     let defaultPending = true;
     let matches = [];
     let active = -1;
+    let returnedFromSelection = false;
 
     function select(next, focusGroup, index) {
         defaultPending = false;
@@ -188,8 +189,13 @@ export function attachPaperPicker(root, changed) {
         if (!ready || !match) return;
         select(choosePaperMaterial(match.material, match.matchedDensity, choice.density));
         close(true);
+        returnedFromSelection = true;
     }
 
+    // Enter submits while focus is still here from a selection. Tab and native activation restore the opener.
+    const clearSelectionFocus = () => { returnedFromSelection = false; };
+    trigger.addEventListener('blur', clearSelectionFocus);
+    trigger.addEventListener('click', clearSelectionFocus);
     picker.addEventListener('toggle', () => {
         search.setAttribute('aria-expanded', String(picker.open));
         if (picker.open) {
@@ -208,6 +214,7 @@ export function attachPaperPicker(root, changed) {
             event.preventDefault();
             if (!matches.length) return;
             if (event.key === 'Enter') {
+                if (event.repeat) return;
                 applyMatch(active >= 0 ? active : matches.length === 1 ? 0 : -1);
             } else {
                 const next = event.key === 'ArrowDown' ? Math.min(active + 1, matches.length - 1)
@@ -222,6 +229,7 @@ export function attachPaperPicker(root, changed) {
 
     return {
         reset() {
+            clearSelectionFocus();
             close(false);
             search.value = '';
             highlight(-1);
@@ -261,6 +269,9 @@ export function attachPaperPicker(root, changed) {
         selection() {
             return ready && choice.key ? {positionKey: choice.key, expectedName: choice.name,
                 expectedDensityGsm: choice.density} : null;
+        },
+        isSelectionEnterTarget(target) {
+            return target === trigger && !picker.open && returnedFromSelection;
         }
     };
 }

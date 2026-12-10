@@ -180,12 +180,13 @@ export function attachStandardForm(root, paper, capabilities, calculation) {
     root.addEventListener('keydown', event => {
         const target = event.target;
         if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing
-            || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
-            || target.form !== form || target.disabled || target.closest('details')) return;
+            || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
 
+        const paperSelection = paper.isSelectionEnterTarget(target);
+        if (!paperSelection && (target.form !== form || target.disabled || target.closest('details'))) return;
         const choice = target.matches('input[type="radio"], input[type="checkbox"]');
         const pressed = target.matches('button.cv2-chip[aria-pressed="true"]');
-        if (!choice && !pressed && !target.matches('input[type="text"], button[type="submit"]')) return;
+        if (!paperSelection && !choice && !pressed && !target.matches('input[type="text"], button[type="submit"]')) return;
 
         event.preventDefault();
         if (event.repeat) return;
