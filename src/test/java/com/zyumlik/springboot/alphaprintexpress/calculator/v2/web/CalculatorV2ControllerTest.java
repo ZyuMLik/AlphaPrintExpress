@@ -77,6 +77,7 @@ class CalculatorV2ControllerTest {
             """;
     private static final String FILM = "{\"kind\":\"ORDINARY\",\"surface\":\"MATTE\",\"thicknessMicrons\":125}";
     private static final String NO_FILM = "{\"kind\":\"NONE\"}";
+    private static final String SILVER_FILM_PAPER = "С/к плёнка мат серебро";
     private static CalculatorTechnologySnapshot approved;
 
     private final ObjectMapper json = new ObjectMapper();
@@ -132,6 +133,7 @@ class CalculatorV2ControllerTest {
     @ParameterizedTest
     @CsvSource({"Color Copy/Colotech,200", "Color Copy/Colotech,300",
             "С/к плёнка белая и прозрачная,200", "С/к плёнка белая и прозрачная,300",
+            SILVER_FILM_PAPER + ",200", SILVER_FILM_PAPER + ",300",
             "Пластик белый Синк,200", "Пластик белый Синк,300",
             "Пластик прозрачный Кернау,200", "Пластик прозрачный Кернау,300"})
     void automaticSra3UsesExactTariffNameAtEveryDensity(String name, int density) throws Exception {
@@ -144,7 +146,8 @@ class CalculatorV2ControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Мелованная", "Color Copy/Colotech тест"})
+    @ValueSource(strings = {"Мелованная", "Color Copy/Colotech тест", "Самоклеящаяся бумага",
+            SILVER_FILM_PAPER + " тест"})
     void ordinaryPaperAndSimilarNamesKeepTheStandardSheetDespiteAnSra3Label(String name) throws Exception {
         usePaper(name, 300, "SRA3");
         var result = quote(unprintedCards(name, 300, 1000));
@@ -211,18 +214,20 @@ class CalculatorV2ControllerTest {
     @CsvSource({"320,450,false", "450.0,320.00,false", "324,487,true", "324,650,true"})
     void proPreservesManualDimensionsAndWarnsOnlyOnAnotherFormat(String width, String height, boolean warning)
             throws Exception {
-        usePaper("Пластик прозрачный Кернау", 300, "A3");
-        var result = quote(manualSheet(unprintedCards("Пластик прозрачный Кернау", 300, 1000), width, height));
+        usePaper(SILVER_FILM_PAPER, 300, "A3");
+        var result = quote(manualSheet(unprintedCards(SILVER_FILM_PAPER, 300, 1000), width, height));
         assertSheet(result, width, height, "MANUAL", "2.5", "AUTOMATIC");
         assertText(result, "/production/price/status", "AVAILABLE");
         assertSra3Warning(result, warning);
         if (height.equals("650")) assertDecimalText(result, "/production/price/details/longSheetMultiplier", "2");
     }
 
-    @Test
-    void proUsesSra3AutomaticallyWithEitherAutomaticOrManualInterval() throws Exception {
-        usePaper("С/к плёнка белая и прозрачная", 300, "A3");
-        var body = pro(unprintedCards("С/к плёнка белая и прозрачная", 300, 1000));
+    @ParameterizedTest
+    @ValueSource(strings = {"Color Copy/Colotech", "С/к плёнка белая и прозрачная", SILVER_FILM_PAPER,
+            "Пластик белый Синк", "Пластик прозрачный Кернау"})
+    void proUsesSra3AutomaticallyWithEitherAutomaticOrManualInterval(String name) throws Exception {
+        usePaper(name, 300, "A3");
+        var body = pro(unprintedCards(name, 300, 1000));
         var automatic = quote(body);
         assertSheet(automatic, "320", "450", "AUTOMATIC", "2.5", "AUTOMATIC");
         assertSra3Warning(automatic, false);
@@ -606,15 +611,78 @@ class CalculatorV2ControllerTest {
     }
 
     @Test
-    void missingTariffAndUnknownSpecialAliasPreserveConfirmedPaperAndGeometry() throws Exception {
+    void missingPrintTariffPreservesConfirmedPaperAndGeometry() throws Exception {
         when(printing.findAll()).thenReturn(List.of());
         var missing = quote(CARDS);
         assertCodes(missing.at("/production/price/diagnostics"), "MISSING_RATE", "DATA_UNAVAILABLE");
         assertGrams(missing, "/mass/paper", "81", "CONFIRMED");
-        var special = quote(CARDS.replace(FILM, "{\"kind\":\"SPECIAL\",\"materialKey\":\"silk-feel\",\"thicknessMicrons\":28}"));
-        assertText(special, "/production/status", "PLANNED");
-        assertCodes(special.at("/production/price/diagnostics"), "MISSING_SETTING", "MISSING_RATE");
-        assertGrams(special, "/mass/laminate", "16.632", "ESTIMATED");
+        assertText(missing, "/production/status", "PLANNED");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"silk-feel,Рулонная Silk Feel,28", "silk-feel-ultra-bond,Рулонная Silk Feel Ultra Bond,42",
+            "holographic,Рулонная голографическая,28"})
+    void specialFilmUsesExactTariffInBothPriceLists(String key, String name, int thickness) throws Exception {
+        when(standardFilm.findAll()).thenReturn(List.of(filmRow(31, name, thickness, 17)));
+        var agency = new PriceOfLaminationAgency();
+        agency.setId(42);
+        agency.setName(name);
+        agency.setMicrons(thickness);
+        agency.setCirculationUpTo1(13);
+        when(agencyFilm.findAll()).thenReturn(List.of(agency));
+
+        var command = specialFilmCards(key, thickness);
+        var standard = quote(command);
+        var agent = quote(command.replace("\"priceList\":\"STANDARD\"", "\"priceList\":\"AGENCY\""));
+        assertSpecialFilmPlan(standard);
+        assertSpecialFilmPlan(agent);
+        assertDecimalText(standard, "/production/price/details/laminationRubles", "34");
+        assertDecimalText(agent, "/production/price/details/laminationRubles", "26");
+        verify(standardFilm).findAll();
+        verify(agencyFilm).findAll();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void missingOrConflictingSpecialTariffKeepsPlanWithoutSubstitution(boolean conflicting) throws Exception {
+        var rows = new ArrayList<>(List.of(filmRow(31, "Матовая рулонная", 28, 17),
+                filmRow(32, "Рулонная голографическая", 28, 23),
+                filmRow(33, "Рулонная Silk Feel", 42, 29),
+                filmRow(34, "Рулонная Silk Feel ", 28, 31)));
+        if (conflicting) {
+            rows.add(filmRow(35, "Рулонная Silk Feel", 28, 37));
+            rows.add(filmRow(36, "Рулонная Silk Feel", 28, 41));
+        }
+        when(standardFilm.findAll()).thenReturn(rows);
+
+        var result = quote(specialFilmCards("silk-feel", 28));
+        assertSpecialFilmPlan(result);
+        assertText(result, "/production/price/status", "UNAVAILABLE");
+        assertCodes(result.at("/production/price/diagnostics"),
+                conflicting ? "AMBIGUOUS_RATE" : "MISSING_RATE", "DATA_UNAVAILABLE");
+        assertTrue(result.at("/selection/selectedTotalRubles").isNull());
+        assertGrams(result, "/mass/paper", "81", "CONFIRMED");
+        assertGrams(result, "/mass/laminate", "16.632", "ESTIMATED");
+    }
+
+    private static String specialFilmCards(String key, int thickness) {
+        return CARDS.replace(FILM, """
+                {"kind":"SPECIAL","materialKey":"%s","thicknessMicrons":%d}""".formatted(key, thickness));
+    }
+
+    private static void assertSpecialFilmPlan(JsonNode result) {
+        assertText(result, "/production/status", "PLANNED");
+        assertText(result, "/production/lamination/rollWidthMm", "330");
+        assertText(result, "/commercial/status", "NOT_APPLICABLE");
+    }
+
+    private static PriceOfLamination filmRow(int id, String name, int thickness, int rate) {
+        var row = new PriceOfLamination();
+        row.setId(id);
+        row.setName(name);
+        row.setMicrons(thickness);
+        row.setCirculationUpTo1(rate);
+        return row;
     }
 
     @Test

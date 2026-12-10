@@ -23,12 +23,18 @@ public record CalculatorTechnologyProperties(
         @DefaultValue("APPROVED") CatalogState catalogState,
         Map<String, MaterialDetails> materialDetails,
         Map<String, String> specialFilmTariffNames,
-        @DefaultValue({"Color Copy/Colotech", "С/к плёнка белая и прозрачная",
+        @DefaultValue({"Color Copy/Colotech", "С/к плёнка белая и прозрачная", "С/к плёнка мат серебро",
                 "Пластик белый Синк", "Пластик прозрачный Кернау"}) Set<String> sra3MaterialNames) {
+
+    private static final Map<String, String> DEFAULT_SPECIAL_FILM_TARIFF_NAMES = Map.of(
+            "silk-feel", "Рулонная Silk Feel",
+            "silk-feel-ultra-bond", "Рулонная Silk Feel Ultra Bond",
+            "holographic", "Рулонная голографическая");
 
     public CalculatorTechnologyProperties {
         materialDetails = materialDetails == null ? Map.of() : Map.copyOf(materialDetails);
-        specialFilmTariffNames = specialFilmTariffNames == null ? Map.of() : Map.copyOf(specialFilmTariffNames);
+        specialFilmTariffNames = specialFilmTariffNames == null
+                ? DEFAULT_SPECIAL_FILM_TARIFF_NAMES : Map.copyOf(specialFilmTariffNames);
         if (filmDensityGramsPerCubicCentimetre == null || filmDensityGramsPerCubicCentimetre.signum() <= 0) {
             throw new IllegalArgumentException("filmDensityGramsPerCubicCentimetre must be positive");
         }

@@ -84,6 +84,11 @@ class CalculatorTechnologyConfigurationTest {
                     Set.copyOf(snapshot.specialWidths().values()));
             assertEquals(special.keySet(), snapshot.specialWidths().keySet().stream()
                     .map(film -> film.specialMaterialKey().orElseThrow()).collect(Collectors.toSet()));
+            assertEquals(Map.of("silk-feel", "Рулонная Silk Feel",
+                            "silk-feel-ultra-bond", "Рулонная Silk Feel Ultra Bond",
+                            "holographic", "Рулонная голографическая"),
+                    snapshot.specialFilmTariffNames().entrySet().stream().collect(Collectors.toMap(
+                            entry -> entry.getKey().specialMaterialKey().orElseThrow(), Map.Entry::getValue)));
             assertEquals(15, catalog.size());
             assertTrue(catalog.stream().allMatch(row -> row.material().lengthMetres().isEmpty()
                     && row.material().manufacturer().isEmpty() && row.material().supplier().isEmpty()));
@@ -150,6 +155,7 @@ class CalculatorTechnologyConfigurationTest {
     @Test
     void exactSra3MaterialNamesAreConfigurableThroughTheTechnologySnapshot() {
         CONTEXT.run(context -> assertEquals(Set.of("Color Copy/Colotech", "С/к плёнка белая и прозрачная",
+                        "С/к плёнка мат серебро",
                 "Пластик белый Синк", "Пластик прозрачный Кернау"),
                 context.getBean(CalculatorTechnologySource.class).snapshot().sra3MaterialNames()));
         CONTEXT.withPropertyValues(PREFIX + "sra3-material-names[0]=Синтетический материал")
@@ -211,10 +217,10 @@ class CalculatorTechnologyConfigurationTest {
 
     @Test
     void specialFilmCanBePlannedWithoutAFabricatedTariffAlias() {
-        CONTEXT.run(context -> {
+        CONTEXT.withPropertyValues(PREFIX + "special-film-tariff-names.holographic=Синтетическое точное имя").run(context -> {
             var snapshot = context.getBean(CalculatorTechnologySource.class).snapshot();
-            assertTrue(snapshot.specialFilmTariffNames().isEmpty());
             snapshot.specialWidths().forEach((film, widths) -> {
+                if (film.specialMaterialKey().orElseThrow().equals("holographic")) return;
                 var lamination = snapshot.laminationFor(film, PricingEngine.Mode.STANDARD, Optional.empty());
                 assertEquals(widths, lamination.widths());
                 var settings = snapshot.pricingSettings(PricingEngine.Mode.STANDARD, Optional.empty());
@@ -241,6 +247,7 @@ class CalculatorTechnologyConfigurationTest {
                     var snapshot = context.getBean(CalculatorTechnologySource.class).snapshot();
                     assertEquals(1, snapshot.specialFilmTariffNames().size());
                     var film = snapshot.specialFilmTariffNames().keySet().iterator().next();
+                    assertEquals(Optional.of("silk-feel"), film.specialMaterialKey());
                     var selection = snapshot.pricingSettings(PricingEngine.Mode.PRO, Optional.of(d("1")))
                             .resolveFilmTariff(film).orElseThrow();
                     assertEquals(new TariffContext.FilmSelection("Синтетическое точное имя", 28), selection);

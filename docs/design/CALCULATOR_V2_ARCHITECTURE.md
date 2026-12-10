@@ -218,9 +218,9 @@ Core подтверждает соответствие раскладки пер
 
 `CalculatorTechnologySource` предоставляет неизменяемый `CalculatorTechnologySnapshot`. Spring связывает свойства `ape.calculator-v2.technology` с типизированным `CalculatorTechnologyProperties` и проверяет настройки при запуске. Приложение получает снимок один раз на заказ, вычисляет подачу по физическому листу через `technologyFor(sheet)` и передаёт тот же экземпляр `Technology` обеим веткам. Профили геометрии и длинного листа переиспользуют утверждённые значения Core. После проверки доступа `laminationFor(film, mode, requestedWidthMm)` разрешает политику ширин и допускает ручную ширину только в Pro. Для тонкой обычной плёнки явные 305 мм передаются через разрешённую политику ширин. Прежний конструктор с тремя аргументами продолжает использовать базовую политику.
 
-Настройки включают `default-sheet-width-mm` и `default-sheet-height-mm` для основного листа, `long-sheet-width-mm` и `long-sheet-height-mm` для длинного листа, а также `standard-cut-interval-mm`, `business-card-cut-interval-mm`, `nominal-bleed-mm`, `feed-policy` и `film-density-grams-per-cubic-centimetre`. `catalog-state` различает `APPROVED`, `UNKNOWN` и `EMPTY`. `material-details.<внутренний-ключ>` может уточнять длину, производителя, поставщика, название или артикул и плотность с указанием источника и статуса. `special-film-tariff-names.<внутренний-ключ>` задаёт точное имя из прайса. Без подтверждённых строк эти соответствия остаются пустыми. Повреждённая конфигурация останавливает запуск. Источник можно заменить серверной реализацией редактируемого справочника без изменений Core.
+Настройки включают `default-sheet-width-mm` и `default-sheet-height-mm` для основного листа, `long-sheet-width-mm` и `long-sheet-height-mm` для длинного листа, а также `standard-cut-interval-mm`, `business-card-cut-interval-mm`, `nominal-bleed-mm`, `feed-policy` и `film-density-grams-per-cubic-centimetre`. `catalog-state` различает `APPROVED`, `UNKNOWN` и `EMPTY`. `material-details.<внутренний-ключ>` может уточнять длину, производителя, поставщика, название или артикул и плотность с указанием источника и статуса. `special-film-tariff-names.<внутренний-ключ>` задаёт точное имя из прайса. По умолчанию заданы подтверждённые имена для обоих прайсов: `silk-feel` — `Рулонная Silk Feel` (28 мкм), `silk-feel-ultra-bond` — `Рулонная Silk Feel Ultra Bond` (42 мкм), `holographic` — `Рулонная голографическая` (28 мкм). Явно заданная карта заменяет карту по умолчанию целиком. Если в карте нет материала или в прайсе отсутствует однозначная строка с его именем и толщиной, цена недоступна с соответствующей диагностикой. Повреждённая конфигурация останавливает запуск. Источник можно заменить серверной реализацией редактируемого справочника без изменений Core.
 
-`ape.calculator-v2.technology.sra3-material-names` задаёт набор полных тарифных названий для листа 320×450 мм. Точные значения по умолчанию получены из локальных шаблонов [Calculator 1.0 для листовых изделий](../../src/main/resources/templates/calculator/calculator-prices.html) и [калькулятора брошюр](../../src/main/resources/templates/calculator/calculator-prices-brochures.html). В обоих используются `Color Copy/Colotech`, `С/к плёнка белая и прозрачная`, `Пластик белый Синк` и `Пластик прозрачный Кернау`. Отдельное тарифное имя `С/к плёнка` и остальные разновидности плёнки и пластика требуют сверки с актуальным прайсом. Настройка заменяет набор целиком, например через индексированные свойства `sra3-material-names[0]` и `sra3-material-names[1]`. Сопоставление учитывает регистр и полную строку. Плотность и историческая метка формата на профиль не влияют.
+`ape.calculator-v2.technology.sra3-material-names` задаёт набор полных тарифных названий для листа 320×450 мм. Точные значения по умолчанию получены из локальных шаблонов [Calculator 1.0 для листовых изделий](../../src/main/resources/templates/calculator/calculator-prices.html) и [калькулятора брошюр](../../src/main/resources/templates/calculator/calculator-prices-brochures.html). В обоих используются `Color Copy/Colotech`, `С/к плёнка белая и прозрачная`, `Пластик белый Синк` и `Пластик прозрачный Кернау`. По итогам сверки 8.1 в набор добавлено точное имя `С/к плёнка мат серебро`. Самоклеящаяся бумага использует обычный профиль. Отдельное тарифное имя `С/к плёнка` и остальные разновидности вне подтверждённого набора требуют отдельного подтверждения. Настройка заменяет набор целиком, например через индексированные свойства `sra3-material-names[0]` и `sra3-material-names[1]`. Сопоставление учитывает регистр и полную строку. Плотность и историческая метка формата на профиль не влияют.
 
 `CalculatorAccessPolicy` отдельно проверяет доступ к Pro и агентскому прайсу и права на ручную ширину рулона, принудительную ориентацию изделия, ручной коэффициент длинного листа, ручной формат листа (`MANUAL_SHEET_SIZE`) и ручной интервал (`MANUAL_CUT_INTERVAL`). Публичная политика допускает их для всех посетителей. Проверка запроса отдельно ограничивает переопределения режимом Pro. Сервер передаёт подтверждённого principal или отсутствие аутентификации. Значение режима в запросе не предоставляет полномочий. Политику можно заменить серверной реализацией. Политика подключена к `CalculatorOrderService` на этапе 6.6.6.3, действия для ручного листа и интервала добавлены на этапе 7.2.3.2.
 
@@ -472,21 +472,21 @@ Core подтверждает соответствие раскладки пер
         "name": "Голографическая",
         "thicknessMicrons": 28,
         "physicalWidthMm": "330",
-        "tariffMappingStatus": "NOT_CONFIGURED"
+        "tariffMappingStatus": "CONFIGURED"
       },
       {
         "materialKey": "silk-feel",
         "name": "Silk Feel",
         "thicknessMicrons": 28,
         "physicalWidthMm": "330",
-        "tariffMappingStatus": "NOT_CONFIGURED"
+        "tariffMappingStatus": "CONFIGURED"
       },
       {
         "materialKey": "silk-feel-ultra-bond",
         "name": "Silk Feel Ultra Bond",
         "thicknessMicrons": 42,
         "physicalWidthMm": "330",
-        "tariffMappingStatus": "NOT_CONFIGURED"
+        "tariffMappingStatus": "CONFIGURED"
       }
     ]
   },

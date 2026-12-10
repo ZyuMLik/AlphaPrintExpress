@@ -563,8 +563,8 @@ class CalculatorOrderServiceTest {
     @ValueSource(booleans = {false, true})
     void specialFilmUsesExactTrustedAliasOrPreservesPhysicalResultWithoutIt(boolean mapped) {
         var fixtures = new Fixtures();
-        var context = mapped ? CONTEXT.withPropertyValues(PREFIX + "special-film-tariff-names.silk-feel=" + SPECIAL_ALIAS)
-                : CONTEXT;
+        var context = CONTEXT.withPropertyValues(PREFIX + (mapped ? "special-film-tariff-names.silk-feel=" + SPECIAL_ALIAS
+                : "special-film-tariff-names.holographic=Synthetic holographic alias"));
         context.run(application -> fixtures.technology = application.getBean(CalculatorTechnologySource.class).snapshot());
         var input = cardCommand();
         input.lamination = SILK;
@@ -607,6 +607,8 @@ class CalculatorOrderServiceTest {
     @Test
     void specialFilmKeepsIndependentAliasAndReadDiagnostics() {
         var fixtures = new Fixtures();
+        CONTEXT.withPropertyValues(PREFIX + "special-film-tariff-names.holographic=Synthetic holographic alias")
+                .run(context -> fixtures.technology = context.getBean(CalculatorTechnologySource.class).snapshot());
         var input = cardCommand();
         input.lamination = SILK;
         var failure = new CalculationIssue(RATE_READ_FAILED, Optional.of("tariffs"), Map.of());

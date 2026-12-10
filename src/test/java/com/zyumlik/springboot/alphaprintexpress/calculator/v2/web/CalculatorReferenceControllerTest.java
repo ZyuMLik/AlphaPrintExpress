@@ -251,7 +251,7 @@ class CalculatorReferenceControllerTest {
         assertEquals(List.of("holographic", "silk-feel", "silk-feel-ultra-bond"), values(special, "materialKey"));
         assertEquals(List.of("Голографическая", "Silk Feel", "Silk Feel Ultra Bond"), values(special, "name"));
         assertEquals(List.of("330", "330", "330"), values(special, "physicalWidthMm"));
-        assertEquals(List.of("NOT_CONFIGURED", "NOT_CONFIGURED", "NOT_CONFIGURED"), values(special, "tariffMappingStatus"));
+        assertEquals(List.of("CONFIGURED", "CONFIGURED", "CONFIGURED"), values(special, "tariffMappingStatus"));
         assertEquals(42, special.get(2).get("thicknessMicrons").intValue());
         assertEquals(List.of("CUTTING", "ROUND_CORNERS", "BADGE_HOLE", "CREASING", "FOLDING", "PERFORATION", "DRILLING"),
                 values(result.get("finishingOperations"), "operation"));
