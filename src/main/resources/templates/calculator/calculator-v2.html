@@ -3,13 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <title>Калькулятор 2.0 — АльфаПринт Экспресс</title>
-    <th:block th:replace="~{blocks :: bootstrap}"></th:block>
+    <th:block th:replace="~{blocks :: pageMetadata}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/papers-v2.css}">
+    <link rel="stylesheet" th:href="@{/css/seasonal-winter.css}">
     <link rel="stylesheet" th:href="@{/css/calculator/calculator-v2.css}">
+    <script defer th:src="@{/js/papers-v2/seasonal-winter.js}"></script>
+    <script defer th:src="@{/js/papers-v2/ui.js}"></script>
     <script defer th:src="@{/js/request-feedback.js}" th:attr="data-login-url=@{/login},data-session-url=@{/api/session-context}"></script>
     <script type="module" th:src="@{/js/calculator/v2/setup.mjs}"></script>
 </head>
-<body>
-<th:block th:insert="~{blocks :: header}"></th:block>
+<body class="calculator-v2-page" data-theme="base">
+<div class="pv2-app">
+    <header th:replace="~{navigation :: header('v2')}"></header>
+</div>
 <main class="ape-calculator-v2"
       th:attr="data-paper-url=@{/api/calculator/v2/paper-positions},data-capabilities-url=@{/api/calculator/v2/capabilities},
                data-calculate-url=@{/api/calculator/v2/calculate},data-session-url=@{/api/session-context}">

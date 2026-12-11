@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+<header class="pv2-nav" th:fragment="header(section)">
+  <button class="pv2-menu-toggle" id="menuToggle" type="button" hidden aria-label="Меню" aria-controls="sectionLinks" aria-expanded="false">
+    <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span>Меню</span>
+  </button>
+  <nav class="pv2-links" id="sectionLinks" aria-label="Разделы">
+    <a class="pv2-navlink" th:href="${paperNavigationPath != null} ? @{${paperNavigationPath}} : @{/papers}" th:attr="aria-current=${section == 'papers'} ? 'page' : null">
+      <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 10 5-10 5L2 7 12 2Z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg> <span>Бумага</span>
+    </a>
+    <a class="pv2-navlink" th:href="@{/prices}">
+      <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6m10-6v6M3 10h18"/></svg> <span>Прайсы</span>
+    </a>
+    <details class="pv2-nav-dropdown">
+      <summary class="pv2-navlink" th:classappend="${section == 'v2'} ? 'pv2-nav-current' : null">
+        <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M7 6h10M8 11h2m4 0h2M8 15h2m4 0h2M8 19h2m4 0h2"/></svg> <span>Калькулятор</span> <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+      </summary>
+      <ul class="pv2-nav-panel">
+        <th:block th:replace="~{navigation :: calculators(${section}, null)}"></th:block>
+      </ul>
+    </details>
+    <a class="pv2-navlink" th:href="@{/aboutCompany}">
+      <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7h.01"/></svg> <span>О компании</span>
+    </a>
+  </nav>
+  <div class="pv2-navright">
+    <a class="pv2-brand-logo" th:href="${paperBrandPath != null} ? @{${paperBrandPath}} : @{/}">
+      <img th:src="@{/img/papers-v2/ape-logo.svg}" alt="Альфа Принт Экспресс">
+    </a>
+    <span class="pv2-brand-divider" aria-hidden="true"></span>
+    <details class="pv2-nav-dropdown pv2-account-menu">
+      <summary class="pv2-login-button">
+        <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 22v-3c0-7 16-7 16 0v3"/></svg>
+        <span sec:authorize="isAnonymous()">Вход</span>
+        <span sec:authorize="isAuthenticated()" sec:authentication="name">Пользователь</span>
+        <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+      </summary>
+      <ul class="pv2-nav-panel">
+        <li sec:authorize="isAnonymous()"><a th:href="@{/login}">Войти</a></li>
+        <li sec:authorize="isAnonymous()"><a th:href="@{/addUser}">Регистрация</a></li>
+        <li sec:authorize="hasAuthority('ROLE_SUPER_ADMIN')"><a th:href="@{/adminPanel}">Админка</a></li>
+        <li sec:authorize="isAuthenticated()">
+          <form th:action="@{/logout}" method="post"><button type="submit">Выйти</button></form>
+        </li>
+      </ul>
+    </details>
+  </div>
+</header>
+
+<th:block th:fragment="calculators(section, linkClass)">
+  <li><a th:href="@{/calculator/v2}" th:class="${linkClass}"
+         th:classappend="${linkClass != null and section == 'v2'} ? 'active' : null"
+         th:attr="aria-current=${section == 'v2'} ? 'page' : null">Калькулятор 2.0</a></li>
+  <li><a th:href="@{/calculatorPrices}" th:class="${linkClass}"
+         th:classappend="${linkClass != null and section == 'classic'} ? 'active' : null"
+         th:attr="aria-current=${section == 'classic'} ? 'page' : null">Классический калькулятор (1.0)</a></li>
+  <li><a th:href="@{/calculatorCutting}" th:class="${linkClass}">Калькулятор резки</a></li>
+  <li><a th:href="@{/plotterCircles}" th:class="${linkClass}">Калькулятор резки плоттером</a></li>
+  <li><a th:href="@{/calculatorPricesBrochures}" th:class="${linkClass}">Калькулятор цен на брошюры</a></li>
+</th:block>
+</body>
+</html>

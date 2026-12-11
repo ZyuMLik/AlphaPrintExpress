@@ -23,16 +23,12 @@
 <!--                <li><a href="/calculatorCutting" class="nav-link px-2 link-secondary">Калькулятор</a></li>-->
                 <li>
 
-                        <a class="nav-link dropdown-toggle link-secondary" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <a class="nav-link dropdown-toggle link-secondary" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false"
+                           th:classappend="${activeCalculator != null} ? 'active' : null">
                             Калькулятор
                         </a>
                         <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="/calculatorCutting">Калькулятор резки</a></li>
-                            <li><a class="dropdown-item" href="/plotterCircles">Калькулятор резки плоттером</a></li>
-                            <li><a class="dropdown-item" href="/calculatorPrices">Калькулятор цен</a></li>
-                            <li><a class="dropdown-item" href="/calculatorPricesBrochures">Калькулятор цен на брошюры</a></li>
-
-
+                            <th:block th:replace="~{navigation :: calculators(${activeCalculator}, 'dropdown-item')}"></th:block>
                         </ul>
 
                 </li>
@@ -90,13 +86,17 @@
 
 
 <th:block th:fragment="bootstrap">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta th:if="${_csrf != null}" name="_csrf" th:content="${_csrf.token}">
-    <meta th:if="${_csrf != null}" name="_csrf_header" th:content="${_csrf.headerName}">
+    <th:block th:replace="~{blocks :: pageMetadata}"></th:block>
     <link href="/css/bootstrap.css" rel="stylesheet" type="text/css">
     <script defer src="/js/bootstrap.bundle.min.js"></script>
     <link href="/css/blocks.css" rel="stylesheet" type="text/css">
     <script defer src="/js/blocks.js"></script>
+</th:block>
+
+<th:block th:fragment="pageMetadata">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta th:if="${_csrf != null}" name="_csrf" th:content="${_csrf.token}">
+    <meta th:if="${_csrf != null}" name="_csrf_header" th:content="${_csrf.headerName}">
 
     <link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png">

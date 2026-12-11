@@ -83,7 +83,7 @@ class PapersV2RenderingTest {
                 "src=\"/img/papers-v2/shakti-professor-full.png\"",
                 "href=\"/login\"", "href=\"/addUser\"", "href=\"/prices\"", "href=\"/aboutCompany\"",
                 "href=\"/calculatorCutting\"", "href=\"/plotterCircles\"",
-                "href=\"/calculatorPrices\"", "href=\"/calculatorPricesBrochures\"",
+                "href=\"/calculator/v2\"", "href=\"/calculatorPrices\"", "href=\"/calculatorPricesBrochures\"",
                 "href=\"/papersKrilova\"", "href=\"/papersMarksa\"",
                 "action=\"/searchPapers\"", "name=\"sort\" value=\"1\"",
                 "aria-labelledby=\"shaktiTitle\"", "Факт от Шакти", "Профессор Шакти",
@@ -97,6 +97,8 @@ class PapersV2RenderingTest {
                 .doesNotContain("action=\"/logout\"", "href=\"/adminPanel\"",
                         "/css/bootstrap.css", "/js/blocks.js", "th:fragment=", "th:each=",
                         "shakti-lab/");
+        assertThat(html).contains("href=\"/papers\" aria-current=\"page\"")
+                .containsSubsequence("href=\"/calculator/v2\"", "href=\"/calculatorPrices\"");
         mvc.perform(head("/papers")).andExpect(status().isOk());
     }
 

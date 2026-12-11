@@ -18,10 +18,11 @@ const client = createCalculationClient({
 });
 const renderResult = attachCalculationResult(root, basis => calculation.selectBasis(basis));
 const renderCopy = attachOrderCopy(root);
+const calculateButton = root.querySelector('.cv2-calculate');
 const calculation = createCalculation(client, (state, basis, command) => {
     renderResult(state, basis);
     renderCopy(state.response, basis, command);
-}, () => reloadCapabilities());
+}, () => reloadCapabilities(), ready => calculateButton.toggleAttribute('data-ready-cue', ready));
 const form = attachStandardForm(root, paper, capabilities, calculation);
 
 function connect(name, url, classify, view) {

@@ -236,9 +236,13 @@ class CalculatorPricesRenderingTest {
     }
 
     private MvcResult openCalculator() throws Exception {
-        return mvc.perform(get("/calculatorPrices"))
+        var page = mvc.perform(get("/calculatorPrices"))
                 .andExpect(status().isOk()).andExpect(view().name("calculator/calculator-prices"))
                 .andReturn();
+        assertThat(page.getResponse().getContentAsString())
+                .containsSubsequence("href=\"/calculator/v2\"", "href=\"/calculatorPrices\"")
+                .containsPattern("<a(?=[^>]*href=\"/calculatorPrices\")(?=[^>]*aria-current=\"page\")[^>]*>");
+        return page;
     }
 
     private static MockHttpServletRequestBuilder form() {

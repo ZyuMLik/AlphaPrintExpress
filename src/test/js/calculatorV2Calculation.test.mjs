@@ -45,6 +45,35 @@ function lifecycle(fetchResponse) {
 }
 const submit = (calculation, revision, input = command) => calculation.update({command: input, revision});
 
+test('the readiness cue is offered once per order and once after a result becomes stale', async () => {
+    const response = deferred();
+    const cue = [];
+    const calculation = createCalculation(client(() => response.promise), () => {}, () => {},
+        ready => cue.push(ready));
+    calculation.update(null);
+    assert.ok(!cue.includes(true));
+
+    submit(calculation, 1);
+    submit(calculation, 2, {...command, quantity: 3});
+    assert.deepEqual(cue, [true]);
+    calculation.update(null);
+    assert.equal(cue.at(-1), false);
+    submit(calculation, 3);
+    assert.equal(cue.filter(Boolean).length, 1);
+
+    const pending = calculation.submit();
+    assert.equal(cue.at(-1), false);
+    response.resolve(json(fixture));
+    await pending;
+    assert.equal(cue.at(-1), false);
+
+    calculation.update(null);
+    submit(calculation, 4);
+    submit(calculation, 5, {...command, quantity: 4});
+    assert.equal(cue.at(-1), true);
+    assert.equal(cue.filter(Boolean).length, 2);
+});
+
 test('one POST for a ready revision in flight, no initialization POST or POST without a command', async () => {
     const response = deferred();
     let calls = 0;

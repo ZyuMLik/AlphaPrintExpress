@@ -196,14 +196,29 @@ class CalculatorV2SecurityTest {
     @ValueSource(booleans = {false, true})
     void publicGetAndHeadRenderAndReadThroughTheRealChain(boolean authenticated) throws Exception {
         var session = authenticated ? login() : new MockHttpSession();
-        mvc.perform(get(PAGE).session(session)).andExpect(status().isOk())
+        var page = mvc.perform(get(PAGE).session(session)).andExpect(status().isOk())
                 .andExpect(view().name("calculator/calculator-v2"))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
                 .andExpect(content().string(containsString("<h1>Калькулятор 2.0</h1>")))
                 .andExpect(content().string(containsString("name=\"_csrf\"")))
                 .andExpect(content().string(containsString("name=\"_csrf_header\"")))
-                .andExpect(content().string(containsString("src=\"/img/logoAPE.svg\"")))
-                .andExpect(content().string(containsString("href=\"/css/calculator/calculator-v2.css\"")));
+                .andExpect(content().string(containsString("src=\"/img/papers-v2/ape-logo.svg\"")))
+                .andExpect(content().string(containsString("href=\"/css/calculator/calculator-v2.css\"")))
+                .andReturn();
+        String html = page.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html).contains("class=\"calculator-v2-page\" data-theme=\"base\"", "class=\"pv2-app\"",
+                        "href=\"/css/papers-v2.css\"", "href=\"/css/seasonal-winter.css\"",
+                        "src=\"/js/papers-v2/seasonal-winter.js\"")
+                .containsSubsequence("href=\"/calculator/v2\" aria-current=\"page\"",
+                        "href=\"/calculatorPrices\"", "href=\"/calculatorCutting\"", "href=\"/plotterCircles\"",
+                        "href=\"/calculatorPricesBrochures\"")
+                .doesNotContain("href=\"/adminPanel\"", "href=\"/papers\" aria-current=\"page\"",
+                        "/css/bootstrap.css", "id=\"stockScroll\"", "class=\"pv2-fact\"");
+        if (authenticated) {
+            assertThat(html).contains("calculator-user", "action=\"/logout\"").doesNotContain("href=\"/login\"");
+        } else {
+            assertThat(html).contains("href=\"/login\"", "href=\"/addUser\"").doesNotContain("action=\"/logout\"");
+        }
         verifyNoInteractions(service, technology, transactions, papers);
         mvc.perform(get(CAPS).session(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.modes[*].mode", hasItems("STANDARD", "PRO")))
@@ -247,7 +262,7 @@ class CalculatorV2SecurityTest {
         for (String file : List.of("setup", "references", "paper-picker", "capabilities", "standard-form", "standard-order")) {
             mvc.perform(get("/js/calculator/v2/" + file + ".mjs")).andExpect(status().isOk());
         }
-        mvc.perform(get("/img/logoAPE.svg")).andExpect(status().isOk())
+        mvc.perform(get("/img/papers-v2/ape-logo.svg")).andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("image/svg+xml"));
         verifyNoCalculationReads();
     }

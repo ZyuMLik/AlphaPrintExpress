@@ -4,20 +4,27 @@ export function canViewBasis(response, basis) {
 }
 
 /** A request may publish only while it owns both the active slot and the current order revision. */
-export function createCalculation(client, render, reloadCapabilities) {
+export function createCalculation(client, render, reloadCapabilities, renderReadyCue) {
     let submission;
     let active;
     let phase = 'idle';
     let lastResponse;
     let lastCommand;
     let basis = 'PRODUCTION';
+    let cueOffered = false;
 
-    function show(state, command) {
+    function show(state, command, reset = false) {
         phase = state.phase;
         lastResponse = state.response;
         lastCommand = command;
         basis = 'PRODUCTION';
         render(state, basis, lastCommand);
+        if (reset || phase === 'result') cueOffered = false;
+        if (!submission || (phase !== 'idle' && phase !== 'stale')) renderReadyCue?.(false);
+        else if (!cueOffered) {
+            cueOffered = true;
+            renderReadyCue?.(true);
+        }
     }
 
     function update(next, reset = false) {
@@ -26,7 +33,7 @@ export function createCalculation(client, render, reloadCapabilities) {
         if (!changed && !reset) return;
         active?.controller.abort();
         active = undefined;
-        if (reset) show({phase: 'idle'});
+        if (reset) show({phase: 'idle'}, undefined, true);
         else if (['pending', 'result', 'stale'].includes(phase)) show({phase: 'stale'});
         else if (phase !== 'session') show({phase: 'idle'});
     }

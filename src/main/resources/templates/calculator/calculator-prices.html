@@ -12,7 +12,9 @@
 
 </head>
 <body>
-<th:block th:insert="~{blocks :: header}" ></th:block>
+<th:block th:with="activeCalculator='classic'">
+    <header th:replace="~{blocks :: header}"></header>
+</th:block>
 
 <div class="container ">
     <div class="row justify-content-center">
