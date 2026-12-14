@@ -4,6 +4,7 @@ import com.zyumlik.springboot.alphaprintexpress.model.*;
 import com.zyumlik.springboot.alphaprintexpress.service.PricesService.PricesService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -27,6 +28,9 @@ public class PricesController {
     @Autowired
     private PricesService<PricesForEnvelopes> envelopesPricesService;
 
+    @Value("${ape.prices.envelopes.enabled:false}")
+    private boolean envelopesEnabled;
+
     @Autowired
     private PricesService<PriceOfLamination> laminationPricesService;
 
@@ -41,7 +45,6 @@ public class PricesController {
 
         List<PriceOfPrinting> priceOfPrintings = printingPricesService.getAllPrice();
         List<PaperPrices> paperPrices = paperPricesService.getAllPrice();
-        List<PricesForEnvelopes> pricesForEnvelopes = envelopesPricesService.getAllPrice();
         List<PriceOfLamination> priceOfLaminations = laminationPricesService.getAllPrice();
         List<PriceOfLaminationAgency> priceOfLaminationAgency = laminationAgencyPricesService.getAllPrice();
         List<PostPrintingProcessing> postPrintingProcessings = postPrintingProcessingPricesService.getAllPrice();
@@ -50,7 +53,10 @@ public class PricesController {
         model.addAttribute("allPaperPricesRight"
                 , paperPrices.subList(paperPrices.size()/2, paperPrices.size()));
         model.addAttribute("allPriceOfPrinting", priceOfPrintings);
-        model.addAttribute("allPricesForEnvelopes", pricesForEnvelopes);
+        model.addAttribute("envelopesEnabled", envelopesEnabled);
+        if (envelopesEnabled) {
+            model.addAttribute("allPricesForEnvelopes", envelopesPricesService.getAllPrice());
+        }
         model.addAttribute("allPriceOfLaminations", priceOfLaminations);
         model.addAttribute("allPriceOfLaminationsAgency", priceOfLaminationAgency);
         model.addAttribute("allPostPrintingProcessingsLeft"

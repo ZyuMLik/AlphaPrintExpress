@@ -13,7 +13,10 @@ import com.zyumlik.springboot.alphaprintexpress.service.PricesService.PricesServ
 import jakarta.persistence.EntityManagerFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.regex.Pattern;
 import javax.sql.DataSource;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,9 +24,12 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
@@ -38,6 +44,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @Import(SecurityConfig.class)
 class PricesRenderingTest {
+    private static final String ENVELOPE_HEADING = "<b> КОНВЕРТЫ </b>";
+    private static final String ENVELOPE_NOTE = "Стоимость указана за конверт";
+    private static final String ENVELOPE_ADD = "window.location.href = 'addPricesForEnvelopes'";
+    private static final String ENVELOPE_EDIT = "action=\"pricesForEnvelopesEditing\"";
+
     @Autowired MockMvc mvc;
     @Autowired ApplicationContext context;
     @MockBean UserRepository userRepository;
@@ -54,10 +65,17 @@ class PricesRenderingTest {
         assertThat(context.getBeanNamesForType(DataSource.class)).isEmpty();
         assertThat(context.getBeanNamesForType(EntityManagerFactory.class)).isEmpty();
 
-        // The printing section reads two entries by index.
-        when(printingPrices.getAllPrice()).thenReturn(List.of(new PriceOfPrinting(), new PriceOfPrinting()));
-        when(paperPrices.getAllPrice()).thenReturn(List.of());
-        when(envelopePrices.getAllPrice()).thenReturn(List.of());
+        var printing = new PriceOfPrinting();
+        printing.setChroma("Пробная цветность");
+        printing.setCirculationUpTo1(39);
+        when(printingPrices.getAllPrice()).thenReturn(List.of(printing, new PriceOfPrinting()));
+
+        var paper = new PaperPrices();
+        paper.setName("Пробная дизайнерская бумага");
+        paper.setDensity(300);
+        paper.setFormat("SRA3");
+        paper.setPrice(18);
+        when(paperPrices.getAllPrice()).thenReturn(List.of(paper));
 
         var lamination = new PriceOfLamination();
         lamination.setName("Ламинация " + value);
@@ -81,7 +99,11 @@ class PricesRenderingTest {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
         String escaped = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        assertEnvelopesHidden(html);
         assertThat(html).doesNotContain(value)
+                .containsPattern("<td>Пробная цветность</td>\\s*<td>39</td>")
+                .containsPattern("<td>Пробная дизайнерская бумага</td>\\s*<td>300</td>"
+                        + "\\s*<td>SRA3</td>\\s*<td>18</td>")
                 .contains("<td>Ламинация " + escaped + "</td>",
                         "<td>Ламинация РА " + escaped + "</td>")
                 .containsPattern("<td><b>32</b></td>\\s*<td>51</td>")
@@ -92,6 +114,67 @@ class PricesRenderingTest {
                         + escaped + "</span></td>")
                 .contains("<td>12.5</td>", "<td>27.5</td>");
         mvc.perform(head("/prices")).andExpect(status().isOk());
+        verifyNoInteractions(envelopePrices);
+    }
+
+    @Test
+    @WithAccount(roles = "ADMIN")
+    void envelopesAreHiddenByDefaultForAdmin() throws Exception {
+        when(printingPrices.getAllPrice()).thenReturn(List.of(new PriceOfPrinting(), new PriceOfPrinting()));
+
+        String html = mvc.perform(get("/prices"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertEnvelopesHidden(html);
+        verifyNoInteractions(envelopePrices);
+    }
+
+    private static void assertEnvelopesHidden(String html) {
+        assertThat(html.contains(ENVELOPE_HEADING)).as("Envelope heading is absent").isFalse();
+        assertThat(html.contains(ENVELOPE_NOTE)).as("Envelope pricing note is absent").isFalse();
+        assertThat(html.contains(ENVELOPE_ADD)).as("Envelope add button is absent").isFalse();
+        assertThat(html.contains(ENVELOPE_EDIT)).as("Envelope edit form is absent").isFalse();
+    }
+
+    @Nested
+    @TestPropertySource(properties = "ape.prices.envelopes.enabled=true")
+    class EnvelopesEnabled {
+        @Autowired MockMvc enabledMvc;
+        @Autowired UserRepository enabledUserRepository;
+        @Autowired PricesService<PriceOfPrinting> enabledPrintingPrices;
+        @Autowired PricesService<PricesForEnvelopes> enabledEnvelopePrices;
+
+        @ParameterizedTest
+        @ValueSource(booleans = {false, true})
+        void rendersEnvelopePricesWithActionsReservedForAdmin(boolean admin) throws Exception {
+            when(enabledPrintingPrices.getAllPrice())
+                    .thenReturn(List.of(new PriceOfPrinting(), new PriceOfPrinting()));
+            var envelope = new PricesForEnvelopes();
+            envelope.setId(42);
+            envelope.setName("Пробный конверт");
+            envelope.setDensity(80);
+            envelope.setFormat("C5");
+            envelope.setPrice(25);
+            when(enabledEnvelopePrices.getAllPrice()).thenReturn(List.of(envelope));
+
+            var request = get("/prices");
+            if (admin) {
+                request.with(TestAccounts.login(enabledUserRepository, "ADMIN"));
+            }
+            String html = enabledMvc.perform(request)
+                    .andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+            assertThat(html.contains(ENVELOPE_HEADING)).as("Envelope heading is present").isTrue();
+            assertThat(html.contains(ENVELOPE_NOTE)).as("Envelope pricing note is present").isTrue();
+            assertThat(Pattern.compile("<td>Пробный конверт</td>\\s*<td>80</td>"
+                    + "\\s*<td>C5</td>\\s*<td>25</td>").matcher(html).find())
+                    .as("Envelope row contains its name, density, format and price").isTrue();
+            assertThat(html.contains(ENVELOPE_ADD)).as("Envelope add button visibility").isEqualTo(admin);
+            assertThat(html.contains(ENVELOPE_EDIT)).as("Envelope edit form visibility").isEqualTo(admin);
+            verify(enabledEnvelopePrices).getAllPrice();
+        }
     }
 
     private static PostPrintingProcessing processing(String name, String serviceType, double price) {

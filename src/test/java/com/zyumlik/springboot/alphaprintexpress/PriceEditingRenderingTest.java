@@ -17,6 +17,7 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint;
@@ -31,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -78,6 +80,20 @@ class PriceEditingRenderingTest {
                 .andExpect(status().isOk()).andExpect(view().name("prices/" + form.template()))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
         assertSafeForm(html, form, form.title("Изменение цены на "));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/addPricesForEnvelopes", "/pricesForEnvelopesEditing"})
+    void directEnvelopeFormRequiresAdminWhileSectionIsHidden(String path) throws Exception {
+        mvc.perform(get(path).param("priceID", "42").with(anonymous())).andExpect(status().isFound())
+                .andExpect(redirectedUrl("http://localhost/login"));
+        mvc.perform(get(path).param("priceID", "42").with(TestAccounts.login(userRepository, "USER")))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(envelopePrices);
+
+        stubExistingRecords();
+        mvc.perform(get(path).param("priceID", "42").with(TestAccounts.login(userRepository, "ADMIN")))
+                .andExpect(status().isOk()).andExpect(view().name("prices/prices-for-envelopes-editing"));
     }
 
     @ParameterizedTest(name = "{0}")
