@@ -1,8 +1,10 @@
 package com.zyumlik.springboot.alphaprintexpress.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.web.CalculatorReferenceController;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.web.CalculatorV2Controller;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.web.CalculatorV2PageController;
+import com.zyumlik.springboot.alphaprintexpress.controller.REST.AgencyLaminationTariffController;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperEditorController;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.SessionContextController;
 import com.zyumlik.springboot.alphaprintexpress.service.MyUserDetailService;
@@ -40,6 +42,8 @@ import org.springframework.security.web.util.matcher.DispatcherTypeRequestMatche
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
@@ -67,7 +71,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
             com.zyumlik.springboot.alphaprintexpress.repository.UserRepository repository,
-            PaperWritePolicy paperWrites) throws Exception {
+            PaperWritePolicy paperWrites, ObjectMapper json) throws Exception {
         if (paperWrites.protectedEnabled()) {
             http.authorizeHttpRequests(auth -> auth
                     .requestMatchers(HttpMethod.GET, PaperEditorController.PATH + "/*/delete-preview").hasAuthority("ROLE_SUPER_ADMIN")
@@ -82,6 +86,8 @@ public class SecurityConfig {
         }
         var calculateV2 = PathPatternRequestMatcher.withDefaults()
                 .matcher(HttpMethod.POST, CalculatorV2Controller.PATH);
+        var editAgencyTariff = PathPatternRequestMatcher.withDefaults()
+                .matcher(HttpMethod.PUT, AgencyLaminationTariffController.PATH + "/{id}");
         var csrfTokens = new CsrfTokenRequestHandler() {
             private final XorCsrfTokenRequestAttributeHandler delegate = new XorCsrfTokenRequestAttributeHandler();
 
@@ -101,7 +107,16 @@ public class SecurityConfig {
         var denied = new AccessDeniedHandlerImpl();
         return http.csrf(csrf -> csrf.csrfTokenRequestHandler(csrfTokens))
                 .exceptionHandling(errors -> errors.accessDeniedHandler((request, response, failure) -> {
-                    if (failure instanceof CsrfException) response.setHeader("X-APE-Request-Error", "csrf");
+                    boolean csrfFailure = failure instanceof CsrfException;
+                    if (csrfFailure) response.setHeader("X-APE-Request-Error", "csrf");
+                    if (editAgencyTariff.matches(request)) {
+                        var problem = ProblemDetail.forStatus(HttpStatus.FORBIDDEN);
+                        problem.setProperty("code", csrfFailure ? "INVALID_CSRF" : "ACCESS_DENIED");
+                        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+                        json.writeValue(response.getOutputStream(), problem);
+                        return;
+                    }
                     denied.handle(request, response, failure);
                 }))
                 .addFilterBefore(new AccountLookupFailureFilter(),
@@ -181,6 +196,8 @@ public class SecurityConfig {
                                 "/postPrintingProcessingPricesEditingSave")
                         .hasAuthority("ROLE_ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/papers", "/api/plotterCircles")
+                        .hasAuthority("ROLE_ADMIN")
+                        .requestMatchers(editAgencyTariff)
                         .hasAuthority("ROLE_ADMIN")
 
                         .requestMatchers(HttpMethod.GET, "/adminPanel", "/userEditing", "/updatePaper")
