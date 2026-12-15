@@ -11,6 +11,7 @@
     <script defer th:src="@{/js/papers-v2/seasonal-winter.js}"></script>
     <script defer th:src="@{/js/papers-v2/navigation.js}"></script>
     <script defer th:src="@{/js/prices.js}"></script>
+    <script defer th:src="@{/js/prices-scroll.js}"></script>
 </head>
 <body class="prices-page" data-theme="base">
 <div class="pv2-app prices-header">
@@ -20,343 +21,334 @@
 <main class="pv2-app prices-main">
     <h1>Цифровая печать</h1>
     <p class="prices-equipment">Оборудование Konica Minolta C1085, C1060, C1052</p>
-    <p>Стоимость продукции формируется с учётом стоимости печати, материала и после печатной обработки.</p>
-    <p class="bg-info text-light text-center h4 col-4 "><b> ПОЛНОЦВЕТНАЯ ПЕЧАТЬ А3 </b></p>
-<!--    <div class="col-auto">-->
-<!--        <input sec:authorize="hasRole('ROLE_ADMIN')" type="button" value="Изменить"-->
-<!--               onclick="window.location.href = 'priceOfPrintingEditing'" />-->
-<!--    </div>-->
-    <div class="table-responsive">
-    <table class="table table-striped table-hover text-center mx-auto p-3 m-3 table-bordered">
-            <tr>
-                <th>Цветность / тираж ОТ</th>
-                <th>1</th>
-                <th>5</th>
-                <th>10</th>
-                <th>20</th>
-                <th>30</th>
-                <th>50</th>
-                <th>100</th>
-                <th>200</th>
-                <th>300</th>
-                <th>500</th>
-                <th>1000...</th>
-                <th sec:authorize="hasRole('ROLE_ADMIN')"></th>
-            </tr>
-            <tr th:object="${allPriceOfPrinting}">
-                <td th:text="*{get(0).chroma}"/>
-                <td th:text="*{get(0).circulationUpTo1}"/>
-                <td th:text="*{get(0).circulationUpTo5}"/>
-                <td th:text="*{get(0).circulationUpTo10}"/>
-                <td th:text="*{get(0).circulationUpTo20}"/>
-                <td th:text="*{get(0).circulationUpTo30}"/>
-                <td th:text="*{get(0).circulationUpTo50}"/>
-                <td th:text="*{get(0).circulationUpTo100}"/>
-                <td th:text="*{get(0).circulationUpTo200}"/>
-                <td th:text="*{get(0).circulationUpTo300}"/>
-                <td th:text="*{get(0).circulationUpTo500}"/>
-                <td th:text="*{get(0).circulationUpTo1000}"/>
-                <form th:action="@{priceOfPrintingEditing}">
-                    <td sec:authorize="hasRole('ROLE_ADMIN')">
-                        <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="*{get(0).id}" class="btn btn-secondary btn-sm">Изменить</button>
+    <p class="prices-intro">Стоимость продукции формируется с учётом стоимости печати, материала и после печатной обработки.</p>
 
-                    </td>
-                </form>
-            </tr>
-            <tr th:object="${allPriceOfPrinting}">
-                <td th:text="'4+4'"/>
-                <td th:text="*{get(0).circulationUpTo1 * 2}"/>
-                <td th:text="*{get(0).circulationUpTo5 * 2}"/>
-                <td th:text="*{get(0).circulationUpTo10 * 2}"/>
-                <td th:text="*{get(0).circulationUpTo20 * 2}"/>
-                <td th:text="*{get(0).circulationUpTo30 * 2}"/>
-                <td th:text="*{get(0).circulationUpTo50 * 2}"/>
-                <td th:text="*{get(0).circulationUpTo100 * 2}"/>
-                <td th:text="*{get(0).circulationUpTo200 * 2}"/>
-                <td th:text="*{get(0).circulationUpTo300 * 2}"/>
-                <td th:text="*{get(0).circulationUpTo500 * 2}"/>
-                <td th:text="*{get(0).circulationUpTo1000 * 2}"/>
-            </tr>
-            <tr th:object="${allPriceOfPrinting}">
-                <td th:text="'4+1'"/>
-                <td th:text="*{get(0).circulationUpTo1 + get(1).circulationUpTo1}"/>
-                <td th:text="*{get(0).circulationUpTo5 + get(1).circulationUpTo5}"/>
-                <td th:text="*{get(0).circulationUpTo10 + get(1).circulationUpTo10}"/>
-                <td th:text="*{get(0).circulationUpTo20 + get(1).circulationUpTo20}"/>
-                <td th:text="*{get(0).circulationUpTo30 + get(1).circulationUpTo30}"/>
-                <td th:text="*{get(0).circulationUpTo50 + get(1).circulationUpTo50}"/>
-                <td th:text="*{get(0).circulationUpTo100 + get(1).circulationUpTo100}"/>
-                <td th:text="*{get(0).circulationUpTo200 + get(1).circulationUpTo200}"/>
-                <td th:text="*{get(0).circulationUpTo300 + get(1).circulationUpTo300}"/>
-                <td th:text="*{get(0).circulationUpTo500 + get(1).circulationUpTo500}"/>
-                <td th:text="*{get(0).circulationUpTo1000 + get(1).circulationUpTo1000}"/>
-            </tr>
-            <tr th:object="${allPriceOfPrinting}">
-                <td th:text="*{get(1).chroma}"/>
-                <td th:text="*{get(1).circulationUpTo1}"/>
-                <td th:text="*{get(1).circulationUpTo5}"/>
-                <td th:text="*{get(1).circulationUpTo10}"/>
-                <td th:text="*{get(1).circulationUpTo20}"/>
-                <td th:text="*{get(1).circulationUpTo30}"/>
-                <td th:text="*{get(1).circulationUpTo50}"/>
-                <td th:text="*{get(1).circulationUpTo100}"/>
-                <td th:text="*{get(1).circulationUpTo200}"/>
-                <td th:text="*{get(1).circulationUpTo300}"/>
-                <td th:text="*{get(1).circulationUpTo500}"/>
-                <td th:text="*{get(1).circulationUpTo1000}"/>
-                <form th:action="@{priceOfPrintingEditing}">
-                    <td sec:authorize="hasRole('ROLE_ADMIN')">
-                        <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="*{get(1).id}" class="btn btn-secondary btn-sm">Изменить</button>
-
-                    </td>
-                </form>
-            </tr>
-            <tr th:object="${allPriceOfPrinting}">
-                <td th:text="'1+1'"/>
-                <td th:text="*{get(1).circulationUpTo1 * 2}"/>
-                <td th:text="*{get(1).circulationUpTo5 * 2}"/>
-                <td th:text="*{get(1).circulationUpTo10 * 2}"/>
-                <td th:text="*{get(1).circulationUpTo20 * 2}"/>
-                <td th:text="*{get(1).circulationUpTo30 * 2}"/>
-                <td th:text="*{get(1).circulationUpTo50 * 2}"/>
-                <td th:text="*{get(1).circulationUpTo100 * 2}"/>
-                <td th:text="*{get(1).circulationUpTo200 * 2}"/>
-                <td th:text="*{get(1).circulationUpTo300 * 2}"/>
-                <td th:text="*{get(1).circulationUpTo500 * 2}"/>
-                <td th:text="*{get(1).circulationUpTo1000 * 2}"/>
-            </tr>
-        </table>
-    </div>
-    <p>Стоимость указана в рублях за единицу, без учёта материала, до- и постпечатной обработки.</p>
-    <br>
-
-    <p class="bg-info text-light text-center h4 col-5 "><b> БУМАГА ДЛЯ ЦИФРОВОЙ ПЕЧАТИ </b></p>
-    <div class="col-auto">
-        <input sec:authorize="hasRole('ROLE_ADMIN')" type="button" value="Добавить" onclick="window.location.href = 'addPaperPrices'" />
-    </div>
-    <div class="row g-3 align-items-baseline ">
-        <div class="col-12 col-md-6">
-            <div class="table-responsive">
-    <table class="table table-striped table-hover text-center mx-auto p-3 m-3 table-bordered">
-                    <tr>
-                        <th>Наименование</th>
-                        <th>г/м2</th>
-                        <th>Формат</th>
-                        <th>Цена</th>
-                        <th sec:authorize="hasRole('ROLE_ADMIN')"></th>
-                    </tr>
-                    <tr th:each="paperPrices : ${allPaperPricesLeft}">
-                        <td th:text="${paperPrices.name}"/>
-                        <td th:text="${paperPrices.density}"/>
-                        <td th:text="${paperPrices.format}"/>
-                        <td th:text="${paperPrices.price}"/>
-                        <form th:action="@{paperPricesEditing}" sec:authorize="hasRole('ROLE_ADMIN')">
-                            <td>
-                                <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="${paperPrices.id}" class="btn btn-secondary btn-sm">Изменить</button>
-
-                            </td>
-                        </form>
-                    </tr>
-                </table>
-            </div>
-        </div>
-        <div class="col-12 col-md-6">
-            <div class="table-responsive">
-<table class="table table-striped table-hover text-center mx-auto p-3 m-3 table-bordered">
-                    <tr>
-                        <th>Наименование</th>
-                        <th>г/м2</th>
-                        <th>Формат</th>
-                        <th>Цена</th>
-                        <th sec:authorize="hasRole('ROLE_ADMIN')"></th>
-                    </tr>
-                    <tr th:each="paperPrices : ${allPaperPricesRight}">
-                        <td th:text="${paperPrices.name}"/>
-                        <td th:text="${paperPrices.density}"/>
-                        <td th:text="${paperPrices.format}"/>
-                        <td th:text="${paperPrices.price}"/>
-                        <form th:action="@{paperPricesEditing}" sec:authorize="hasRole('ROLE_ADMIN')">
-                            <td>
-                                <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="${paperPrices.id}" class="btn btn-secondary btn-sm">Изменить</button>
-
-                            </td>
-                        </form>
-                    </tr>
-                </table>
-            </div>
-
-        </div>
-
-        <p>Стоимость указана за материал в рублях за единицу, без учёта печати.<br>
-            В таблице представлен не весь ассортимент дизайнерских бумаг.<br> Подробнее у менеджеров компании.</p>
-    </div>
-    <br>
-
-    <th:block th:if="${envelopesEnabled}">
-        <p class="bg-info text-light text-center h4 col-3 "><b> КОНВЕРТЫ </b></p>
-        <div class="col-auto">
-            <input sec:authorize="hasRole('ROLE_ADMIN')" type="button" value="Добавить"
-                   onclick="window.location.href = 'addPricesForEnvelopes'" />
-        </div>
-        <div class="table-responsive">
-    <table class="table table-striped table-hover text-center mx-auto p-3 m-3 table-bordered">
-                <tr>
-                    <th>Наименование</th>
-                    <th>г/м2</th>
-                    <th>Формат</th>
-                    <th>Цена</th>
-                    <th sec:authorize="hasRole('ROLE_ADMIN')"></th>
+    <section class="prices-card" aria-labelledby="prices-printing">
+        <header class="prices-card-header">
+            <h2 id="prices-printing">Полноцветная печать А3</h2>
+        </header>
+        <div class="prices-scroll" aria-labelledby="prices-printing">
+            <table class="prices-table prices-table--rates">
+                <tr class="prices-columns">
+                    <th scope="col">Цветность / тираж ОТ</th>
+                    <th scope="col">1</th>
+                    <th scope="col">5</th>
+                    <th scope="col">10</th>
+                    <th scope="col">20</th>
+                    <th scope="col">30</th>
+                    <th scope="col">50</th>
+                    <th scope="col">100</th>
+                    <th scope="col">200</th>
+                    <th scope="col">300</th>
+                    <th scope="col">500</th>
+                    <th scope="col">1000...</th>
+                    <th scope="col" sec:authorize="hasRole('ROLE_ADMIN')"></th>
                 </tr>
-                <tr th:each="envelopesPrices : ${allPricesForEnvelopes}">
-                    <td th:text="${envelopesPrices.name}"/>
-                    <td th:text="${envelopesPrices.density}"/>
-                    <td th:text="${envelopesPrices.format}"/>
-                    <td th:text="${envelopesPrices.price}"/>
-                    <form th:action="@{pricesForEnvelopesEditing}" sec:authorize="hasRole('ROLE_ADMIN')">
-                        <td>
-                            <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="${envelopesPrices.id}" class="btn btn-secondary btn-sm">Изменить</button>
-
-                        </td>
-                    </form>
+                <tr th:object="${allPriceOfPrinting}">
+                    <td th:text="*{get(0).chroma}"></td>
+                    <td th:text="*{get(0).circulationUpTo1}"></td>
+                    <td th:text="*{get(0).circulationUpTo5}"></td>
+                    <td th:text="*{get(0).circulationUpTo10}"></td>
+                    <td th:text="*{get(0).circulationUpTo20}"></td>
+                    <td th:text="*{get(0).circulationUpTo30}"></td>
+                    <td th:text="*{get(0).circulationUpTo50}"></td>
+                    <td th:text="*{get(0).circulationUpTo100}"></td>
+                    <td th:text="*{get(0).circulationUpTo200}"></td>
+                    <td th:text="*{get(0).circulationUpTo300}"></td>
+                    <td th:text="*{get(0).circulationUpTo500}"></td>
+                    <td th:text="*{get(0).circulationUpTo1000}"></td>
+                    <td class="prices-action-cell" sec:authorize="hasRole('ROLE_ADMIN')">
+                        <form th:action="@{priceOfPrintingEditing}">
+                            <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="*{get(0).id}" class="prices-action">Изменить</button>
+                        </form>
+                    </td>
+                </tr>
+                <tr th:object="${allPriceOfPrinting}">
+                    <td th:text="'4+4'"></td>
+                    <td th:text="*{get(0).circulationUpTo1 * 2}"></td>
+                    <td th:text="*{get(0).circulationUpTo5 * 2}"></td>
+                    <td th:text="*{get(0).circulationUpTo10 * 2}"></td>
+                    <td th:text="*{get(0).circulationUpTo20 * 2}"></td>
+                    <td th:text="*{get(0).circulationUpTo30 * 2}"></td>
+                    <td th:text="*{get(0).circulationUpTo50 * 2}"></td>
+                    <td th:text="*{get(0).circulationUpTo100 * 2}"></td>
+                    <td th:text="*{get(0).circulationUpTo200 * 2}"></td>
+                    <td th:text="*{get(0).circulationUpTo300 * 2}"></td>
+                    <td th:text="*{get(0).circulationUpTo500 * 2}"></td>
+                    <td th:text="*{get(0).circulationUpTo1000 * 2}"></td>
+                </tr>
+                <tr th:object="${allPriceOfPrinting}">
+                    <td th:text="'4+1'"></td>
+                    <td th:text="*{get(0).circulationUpTo1 + get(1).circulationUpTo1}"></td>
+                    <td th:text="*{get(0).circulationUpTo5 + get(1).circulationUpTo5}"></td>
+                    <td th:text="*{get(0).circulationUpTo10 + get(1).circulationUpTo10}"></td>
+                    <td th:text="*{get(0).circulationUpTo20 + get(1).circulationUpTo20}"></td>
+                    <td th:text="*{get(0).circulationUpTo30 + get(1).circulationUpTo30}"></td>
+                    <td th:text="*{get(0).circulationUpTo50 + get(1).circulationUpTo50}"></td>
+                    <td th:text="*{get(0).circulationUpTo100 + get(1).circulationUpTo100}"></td>
+                    <td th:text="*{get(0).circulationUpTo200 + get(1).circulationUpTo200}"></td>
+                    <td th:text="*{get(0).circulationUpTo300 + get(1).circulationUpTo300}"></td>
+                    <td th:text="*{get(0).circulationUpTo500 + get(1).circulationUpTo500}"></td>
+                    <td th:text="*{get(0).circulationUpTo1000 + get(1).circulationUpTo1000}"></td>
+                </tr>
+                <tr th:object="${allPriceOfPrinting}">
+                    <td th:text="*{get(1).chroma}"></td>
+                    <td th:text="*{get(1).circulationUpTo1}"></td>
+                    <td th:text="*{get(1).circulationUpTo5}"></td>
+                    <td th:text="*{get(1).circulationUpTo10}"></td>
+                    <td th:text="*{get(1).circulationUpTo20}"></td>
+                    <td th:text="*{get(1).circulationUpTo30}"></td>
+                    <td th:text="*{get(1).circulationUpTo50}"></td>
+                    <td th:text="*{get(1).circulationUpTo100}"></td>
+                    <td th:text="*{get(1).circulationUpTo200}"></td>
+                    <td th:text="*{get(1).circulationUpTo300}"></td>
+                    <td th:text="*{get(1).circulationUpTo500}"></td>
+                    <td th:text="*{get(1).circulationUpTo1000}"></td>
+                    <td class="prices-action-cell" sec:authorize="hasRole('ROLE_ADMIN')">
+                        <form th:action="@{priceOfPrintingEditing}">
+                            <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="*{get(1).id}" class="prices-action">Изменить</button>
+                        </form>
+                    </td>
+                </tr>
+                <tr th:object="${allPriceOfPrinting}">
+                    <td th:text="'1+1'"></td>
+                    <td th:text="*{get(1).circulationUpTo1 * 2}"></td>
+                    <td th:text="*{get(1).circulationUpTo5 * 2}"></td>
+                    <td th:text="*{get(1).circulationUpTo10 * 2}"></td>
+                    <td th:text="*{get(1).circulationUpTo20 * 2}"></td>
+                    <td th:text="*{get(1).circulationUpTo30 * 2}"></td>
+                    <td th:text="*{get(1).circulationUpTo50 * 2}"></td>
+                    <td th:text="*{get(1).circulationUpTo100 * 2}"></td>
+                    <td th:text="*{get(1).circulationUpTo200 * 2}"></td>
+                    <td th:text="*{get(1).circulationUpTo300 * 2}"></td>
+                    <td th:text="*{get(1).circulationUpTo500 * 2}"></td>
+                    <td th:text="*{get(1).circulationUpTo1000 * 2}"></td>
                 </tr>
             </table>
         </div>
-        <p>Стоимость указана за конверт в рублях за единицу, без учёта печати.<br>
-        <br></p>
-    </th:block>
+        <p class="prices-scroll-hint" id="prices-printing-scroll" hidden>↔ Прокрутите таблицу, чтобы увидеть все столбцы</p>
+        <p class="prices-note">Стоимость указана в рублях за единицу, без учёта материала, до- и постпечатной обработки.</p>
+    </section>
 
-    <p class="bg-info text-light text-center h4 col-3 "><b> ЛАМИНАЦИЯ </b></p>
-    <div class="col-auto">
-        <input sec:authorize="hasRole('ROLE_ADMIN')" type="button" value="Добавить"
-               onclick="window.location.href = 'addPriceOfLamination'" />
-    </div>
-    <div class="table-responsive">
-    <table class="table table-striped table-hover text-center mx-auto p-3 m-3 table-bordered">
-            <tr class="table-header-laminations">
-                <th>Наименование / тираж ОТ</th>
-                <th>мкн</th>
-                <th>1</th>
-                <th>10</th>
-                <th>25</th>
-                <th>50</th>
-                <th>100</th>
-                <th>250</th>
-                <th>500...</th>
-                <th sec:authorize="hasRole('ROLE_ADMIN')"></th>
-            </tr>
-            <tr class="laminations" th:each="priceOfLaminations : ${allPriceOfLaminations}">
-                <td th:text="${priceOfLaminations.name}"></td>
-                <td><b th:text="${priceOfLaminations.microns}"></b></td>
-                <td th:text="${priceOfLaminations.circulationUpTo1}"/>
-                <td th:text="${priceOfLaminations.circulationUpTo10}"/>
-                <td th:text="${priceOfLaminations.circulationUpTo25}"/>
-                <td th:text="${priceOfLaminations.circulationUpTo50}"/>
-                <td th:text="${priceOfLaminations.circulationUpTo100}"/>
-                <td th:text="${priceOfLaminations.circulationUpTo250}"/>
-                <td th:text="${priceOfLaminations.circulationUpTo500}"/>
-                <form th:action="@{priceOfLaminationEditing}" sec:authorize="hasRole('ROLE_ADMIN')">
-                    <td>
-                        <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="${priceOfLaminations.id}" class="btn btn-secondary btn-sm">Изменить</button>
+    <section class="prices-card" aria-labelledby="prices-paper">
+        <header class="prices-card-header">
+            <h2 id="prices-paper">Бумага для цифровой печати</h2>
+            <input sec:authorize="hasRole('ROLE_ADMIN')" class="prices-action" type="button" value="Добавить"
+                   onclick="window.location.href = 'addPaperPrices'" />
+        </header>
+        <div class="prices-pair">
+            <div>
+                <div class="prices-scroll" aria-labelledby="prices-paper">
+                    <table class="prices-table prices-table--material">
+                        <tr class="prices-columns">
+                            <th scope="col">Наименование</th>
+                            <th scope="col">г/м2</th>
+                            <th scope="col">Формат</th>
+                            <th scope="col">Цена</th>
+                            <th scope="col" sec:authorize="hasRole('ROLE_ADMIN')"></th>
+                        </tr>
+                        <tr th:each="paperPrices : ${allPaperPricesLeft}">
+                            <td th:text="${paperPrices.name}"></td>
+                            <td th:text="${paperPrices.density}"></td>
+                            <td th:text="${paperPrices.format}"></td>
+                            <td th:text="${paperPrices.price}"></td>
+                            <td class="prices-action-cell" sec:authorize="hasRole('ROLE_ADMIN')">
+                                <form th:action="@{paperPricesEditing}">
+                                    <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="${paperPrices.id}" class="prices-action">Изменить</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+                <p class="prices-scroll-hint" id="prices-paper-1-scroll" hidden>↔ Прокрутите таблицу, чтобы увидеть все столбцы</p>
+            </div>
+            <div>
+                <div class="prices-scroll" aria-labelledby="prices-paper">
+                    <table class="prices-table prices-table--material">
+                        <tr class="prices-columns">
+                            <th scope="col">Наименование</th>
+                            <th scope="col">г/м2</th>
+                            <th scope="col">Формат</th>
+                            <th scope="col">Цена</th>
+                            <th scope="col" sec:authorize="hasRole('ROLE_ADMIN')"></th>
+                        </tr>
+                        <tr th:each="paperPrices : ${allPaperPricesRight}">
+                            <td th:text="${paperPrices.name}"></td>
+                            <td th:text="${paperPrices.density}"></td>
+                            <td th:text="${paperPrices.format}"></td>
+                            <td th:text="${paperPrices.price}"></td>
+                            <td class="prices-action-cell" sec:authorize="hasRole('ROLE_ADMIN')">
+                                <form th:action="@{paperPricesEditing}">
+                                    <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="${paperPrices.id}" class="prices-action">Изменить</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+                <p class="prices-scroll-hint" id="prices-paper-2-scroll" hidden>↔ Прокрутите таблицу, чтобы увидеть все столбцы</p>
+            </div>
+        </div>
+        <p class="prices-note">Стоимость указана за материал в рублях за единицу, без учёта печати.<br>
+            В таблице представлен не весь ассортимент дизайнерских бумаг.<br> Подробнее у менеджеров компании.</p>
+    </section>
 
+    <section class="prices-card" aria-labelledby="prices-envelopes" th:if="${envelopesEnabled}">
+        <header class="prices-card-header">
+            <h2 id="prices-envelopes">Конверты</h2>
+            <input sec:authorize="hasRole('ROLE_ADMIN')" class="prices-action" type="button" value="Добавить"
+                   onclick="window.location.href = 'addPricesForEnvelopes'" />
+        </header>
+        <div class="prices-scroll" aria-labelledby="prices-envelopes">
+            <table class="prices-table prices-table--material">
+                <tr class="prices-columns">
+                    <th scope="col">Наименование</th>
+                    <th scope="col">г/м2</th>
+                    <th scope="col">Формат</th>
+                    <th scope="col">Цена</th>
+                    <th scope="col" sec:authorize="hasRole('ROLE_ADMIN')"></th>
+                </tr>
+                <tr th:each="envelopesPrices : ${allPricesForEnvelopes}">
+                    <td th:text="${envelopesPrices.name}"></td>
+                    <td th:text="${envelopesPrices.density}"></td>
+                    <td th:text="${envelopesPrices.format}"></td>
+                    <td th:text="${envelopesPrices.price}"></td>
+                    <td class="prices-action-cell" sec:authorize="hasRole('ROLE_ADMIN')">
+                        <form th:action="@{pricesForEnvelopesEditing}">
+                            <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="${envelopesPrices.id}" class="prices-action">Изменить</button>
+                        </form>
                     </td>
-                </form>
+                </tr>
+            </table>
+        </div>
+        <p class="prices-scroll-hint" id="prices-envelopes-scroll" hidden>↔ Прокрутите таблицу, чтобы увидеть все столбцы</p>
+        <p class="prices-note">Стоимость указана за конверт в рублях за единицу, без учёта печати.</p>
+    </section>
 
-            </tr>
-        </table>
-    </div>
-    <br>
-
-    <p class="bg-info text-light text-center h4 col-3 "><b> ЛАМИНАЦИЯ для РА </b></p>
-<!--    <div class="col-auto">-->
-<!--        <input sec:authorize="hasRole('ROLE_ADMIN')" type="button" value="Добавить"-->
-<!--               onclick="window.location.href = 'addPriceOfLamination'" />-->
-<!--    </div>-->
-    <div class="table-responsive">
-    <table class="table table-striped table-hover text-center mx-auto p-3 m-3 table-bordered">
-            <tr class="table-header-laminations-agency">
-                <th>Наименование / тираж ОТ</th>
-                <th>мкн</th>
-                <th>1</th>
-                <th>10</th>
-                <th>25</th>
-                <th>50</th>
-                <th>100</th>
-                <th>250</th>
-                <th>500...</th>
-    <!--            <th sec:authorize="hasRole('ROLE_ADMIN')"></th>-->
-            </tr>
-            <tr class="laminations-agency" th:each="priceOfLaminationAgency : ${allPriceOfLaminationsAgency}">
-                <td th:text="${priceOfLaminationAgency.name}"></td>
-                <td><b th:text="${priceOfLaminationAgency.microns}"></b></td>
-                <td th:text="${priceOfLaminationAgency.circulationUpTo1}"/>
-                <td th:text="${priceOfLaminationAgency.circulationUpTo10}"/>
-                <td th:text="${priceOfLaminationAgency.circulationUpTo25}"/>
-                <td th:text="${priceOfLaminationAgency.circulationUpTo50}"/>
-                <td th:text="${priceOfLaminationAgency.circulationUpTo100}"/>
-                <td th:text="${priceOfLaminationAgency.circulationUpTo250}"/>
-                <td th:text="${priceOfLaminationAgency.circulationUpTo500}"/>
-    <!--            <form th:action="@{priceOfLaminationEditing}" sec:authorize="hasRole('ROLE_ADMIN')">-->
-    <!--                <td>-->
-    <!--                    <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="${priceOfLaminationAgency.id}" class="btn btn-secondary btn-sm">Изменить</button>-->
-
-    <!--                </td>-->
-    <!--            </form>-->
-
-            </tr>
-        </table>
-    </div>
-    <br>
-
-    <p class="bg-info text-light text-center h4 col-7 "><b> ПОСЛЕПЕЧАТНАЯ ОБРАБОТКА И ДОП. МАТЕРИАЛЫ </b></p>
-    <div class="col-auto">
-        <input sec:authorize="hasRole('ROLE_ADMIN')" type="button" value="Добавить"
-               onclick="window.location.href = 'addPostPrintingProcessingPrices'" />
-    </div>
-    <div class="row g-3 align-items-baseline">
-        <div class="col-12 col-md-6">
-            <div class="table-responsive">
-    <table class="table table-striped table-hover text-center mx-auto p-3 m-3 table-bordered ">
-                    <tr>
-                        <th class="text-start">Наименование</th>
-                        <th>Цена</th>
-                        <th sec:authorize="hasRole('ROLE_ADMIN')"></th>
-                    </tr>
-                    <tr th:each="postPrintingProcessings : ${allPostPrintingProcessingsLeft}">
-                        <td class="text-start"><b th:text="${postPrintingProcessings.name}"></b>, <span th:text="${postPrintingProcessings.serviceType}"></span></td>
-                        <td th:text="${postPrintingProcessings.price}"/>
-                        <form th:action="@{postPrintingProcessingPricesEditing}" sec:authorize="hasRole('ROLE_ADMIN')">
-                            <td>
-                                <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="${postPrintingProcessings.id}" class="btn btn-secondary btn-sm">Изменить</button>
-                            </td>
+    <section class="prices-card" aria-labelledby="prices-lamination">
+        <header class="prices-card-header">
+            <h2 id="prices-lamination">Ламинация</h2>
+            <input sec:authorize="hasRole('ROLE_ADMIN')" class="prices-action" type="button" value="Добавить"
+                   onclick="window.location.href = 'addPriceOfLamination'" />
+        </header>
+        <div class="prices-scroll" aria-labelledby="prices-lamination">
+            <table class="prices-table prices-table--rates">
+                <tr class="table-header-laminations prices-columns">
+                    <th scope="col">Наименование / тираж ОТ</th>
+                    <th scope="col">мкн</th>
+                    <th scope="col">1</th>
+                    <th scope="col">10</th>
+                    <th scope="col">25</th>
+                    <th scope="col">50</th>
+                    <th scope="col">100</th>
+                    <th scope="col">250</th>
+                    <th scope="col">500...</th>
+                    <th scope="col" sec:authorize="hasRole('ROLE_ADMIN')"></th>
+                </tr>
+                <tr class="laminations" th:each="priceOfLaminations : ${allPriceOfLaminations}">
+                    <td th:text="${priceOfLaminations.name}"></td>
+                    <td><b th:text="${priceOfLaminations.microns}"></b></td>
+                    <td th:text="${priceOfLaminations.circulationUpTo1}"></td>
+                    <td th:text="${priceOfLaminations.circulationUpTo10}"></td>
+                    <td th:text="${priceOfLaminations.circulationUpTo25}"></td>
+                    <td th:text="${priceOfLaminations.circulationUpTo50}"></td>
+                    <td th:text="${priceOfLaminations.circulationUpTo100}"></td>
+                    <td th:text="${priceOfLaminations.circulationUpTo250}"></td>
+                    <td th:text="${priceOfLaminations.circulationUpTo500}"></td>
+                    <td class="prices-action-cell" sec:authorize="hasRole('ROLE_ADMIN')">
+                        <form th:action="@{priceOfLaminationEditing}">
+                            <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="${priceOfLaminations.id}" class="prices-action">Изменить</button>
                         </form>
-                    </tr>
-                </table>
+                    </td>
+                </tr>
+            </table>
+        </div>
+        <p class="prices-scroll-hint" id="prices-lamination-scroll" hidden>↔ Прокрутите таблицу, чтобы увидеть все столбцы</p>
+    </section>
+
+    <section class="prices-card prices-card--agency" aria-labelledby="prices-agency">
+        <header class="prices-card-header">
+            <h2 id="prices-agency">Ламинация для РА</h2>
+        </header>
+        <div class="prices-scroll" aria-labelledby="prices-agency">
+            <table class="prices-table prices-table--rates">
+                <tr class="table-header-laminations-agency prices-columns">
+                    <th scope="col">Наименование / тираж ОТ</th>
+                    <th scope="col">мкн</th>
+                    <th scope="col">1</th>
+                    <th scope="col">10</th>
+                    <th scope="col">25</th>
+                    <th scope="col">50</th>
+                    <th scope="col">100</th>
+                    <th scope="col">250</th>
+                    <th scope="col">500...</th>
+                </tr>
+                <tr class="laminations-agency" th:each="priceOfLaminationAgency : ${allPriceOfLaminationsAgency}">
+                    <td th:text="${priceOfLaminationAgency.name}"></td>
+                    <td><b th:text="${priceOfLaminationAgency.microns}"></b></td>
+                    <td th:text="${priceOfLaminationAgency.circulationUpTo1}"></td>
+                    <td th:text="${priceOfLaminationAgency.circulationUpTo10}"></td>
+                    <td th:text="${priceOfLaminationAgency.circulationUpTo25}"></td>
+                    <td th:text="${priceOfLaminationAgency.circulationUpTo50}"></td>
+                    <td th:text="${priceOfLaminationAgency.circulationUpTo100}"></td>
+                    <td th:text="${priceOfLaminationAgency.circulationUpTo250}"></td>
+                    <td th:text="${priceOfLaminationAgency.circulationUpTo500}"></td>
+                </tr>
+            </table>
+        </div>
+        <p class="prices-scroll-hint" id="prices-agency-scroll" hidden>↔ Прокрутите таблицу, чтобы увидеть все столбцы</p>
+    </section>
+
+    <section class="prices-card" aria-labelledby="prices-finishing">
+        <header class="prices-card-header">
+            <h2 id="prices-finishing">Послепечатная обработка и доп. материалы</h2>
+            <input sec:authorize="hasRole('ROLE_ADMIN')" class="prices-action" type="button" value="Добавить"
+                   onclick="window.location.href = 'addPostPrintingProcessingPrices'" />
+        </header>
+        <div class="prices-pair">
+            <div>
+                <div class="prices-scroll" aria-labelledby="prices-finishing">
+                    <table class="prices-table">
+                        <tr class="prices-columns">
+                            <th scope="col" class="text-start">Наименование</th>
+                            <th scope="col">Цена</th>
+                            <th scope="col" sec:authorize="hasRole('ROLE_ADMIN')"></th>
+                        </tr>
+                        <tr th:each="postPrintingProcessings : ${allPostPrintingProcessingsLeft}">
+                            <td class="text-start"><b th:text="${postPrintingProcessings.name}"></b>, <span th:text="${postPrintingProcessings.serviceType}"></span></td>
+                            <td th:text="${postPrintingProcessings.price}"></td>
+                            <td class="prices-action-cell" sec:authorize="hasRole('ROLE_ADMIN')">
+                                <form th:action="@{postPrintingProcessingPricesEditing}">
+                                    <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="${postPrintingProcessings.id}" class="prices-action">Изменить</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+                <p class="prices-scroll-hint" id="prices-finishing-1-scroll" hidden>↔ Прокрутите таблицу, чтобы увидеть все столбцы</p>
+            </div>
+            <div>
+                <div class="prices-scroll" aria-labelledby="prices-finishing">
+                    <table class="prices-table">
+                        <tr class="prices-columns">
+                            <th scope="col" class="text-start">Наименование</th>
+                            <th scope="col">Цена</th>
+                            <th scope="col" sec:authorize="hasRole('ROLE_ADMIN')"></th>
+                        </tr>
+                        <tr th:each="postPrintingProcessings : ${allPostPrintingProcessingsRight}">
+                            <td class="text-start"><b th:text="${postPrintingProcessings.name}"></b>, <span th:text="${postPrintingProcessings.serviceType}"></span></td>
+                            <td th:text="${postPrintingProcessings.price}"></td>
+                            <td class="prices-action-cell" sec:authorize="hasRole('ROLE_ADMIN')">
+                                <form th:action="@{postPrintingProcessingPricesEditing}">
+                                    <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="${postPrintingProcessings.id}" class="prices-action">Изменить</button>
+                                </form>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+                <p class="prices-scroll-hint" id="prices-finishing-2-scroll" hidden>↔ Прокрутите таблицу, чтобы увидеть все столбцы</p>
             </div>
         </div>
-        <div class="col-12 col-md-6">
-            <div class="table-responsive">
-    <table class="table table-striped table-hover text-center mx-auto p-3 m-3 table-bordered">
-                    <tr>
-                        <th class="text-start">Наименование</th>
-                        <th>Цена</th>
-                        <th sec:authorize="hasRole('ROLE_ADMIN')"></th>
-                    </tr>
-                    <tr th:each="postPrintingProcessings : ${allPostPrintingProcessingsRight}">
-                        <td class="text-start"><b th:text="${postPrintingProcessings.name}"></b>, <span th:text="${postPrintingProcessings.serviceType}"></span></td>
-                        <td th:text="${postPrintingProcessings.price}"/>
-                        <form th:action="@{postPrintingProcessingPricesEditing}" sec:authorize="hasRole('ROLE_ADMIN')">
-                            <td>
-                                <button sec:authorize="hasRole('ROLE_ADMIN')" type="submit" th:name="priceID" th:value="${postPrintingProcessings.id}" class="btn btn-secondary btn-sm">Изменить</button>
-                            </td>
-                        </form>
-                    </tr>
-                </table>
-            </div>
-        </div>
-
-
-    </div>
-    <br>
+    </section>
 </main>
 </body>
 </html>

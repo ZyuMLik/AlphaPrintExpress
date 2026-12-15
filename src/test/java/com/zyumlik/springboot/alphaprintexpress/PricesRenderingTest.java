@@ -44,7 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @Import(SecurityConfig.class)
 class PricesRenderingTest {
-    private static final String ENVELOPE_HEADING = "<b> КОНВЕРТЫ </b>";
+    private static final String ENVELOPE_HEADING = "<h2 id=\"prices-envelopes\">Конверты</h2>";
     private static final String ENVELOPE_NOTE = "Стоимость указана за конверт";
     private static final String ENVELOPE_ADD = "window.location.href = 'addPricesForEnvelopes'";
     private static final String ENVELOPE_EDIT = "action=\"pricesForEnvelopesEditing\"";
@@ -150,14 +150,17 @@ class PricesRenderingTest {
         assertThat(List.of("/papers", "/calculator/v2", "/aboutCompany").stream()
                 .allMatch(link -> html.contains("href=\"" + link + "\""))).isTrue();
         assertThat(List.of("/css/papers-v2.css", "/css/seasonal-winter.css", "/css/prices.css",
-                        "/js/papers-v2/navigation.js", "/js/papers-v2/seasonal-winter.js", "/js/prices.js").stream()
+                        "/js/papers-v2/navigation.js", "/js/papers-v2/seasonal-winter.js", "/js/prices.js", "/js/prices-scroll.js").stream()
                 .allMatch(html::contains)).isTrue();
         assertThat(List.of("logoAPEprices.png", "sticky-top", "/js/blocks.js", "/js/papers-v2/ui.js",
                 "/js/calculator/v2/setup.mjs", "id=\"stockScroll\"").stream().noneMatch(html::contains)).isTrue();
+        assertThat(Pattern.compile("<section class=\"prices-card(?: [^\"]+)?\"").matcher(html).results().count())
+                .isEqualTo(5);
+        assertThat(Pattern.compile("<th scope=\"col\"").matcher(html).find()).isTrue();
         assertThat(html.contains("href=\"/login\"")).isEqualTo(role.equals("GUEST"));
         assertThat(html.contains("action=\"/logout\"")).isNotEqualTo(role.equals("GUEST"));
         assertThat(html.contains("window.location.href = 'addPaperPrices'")).isEqualTo(role.equals("ADMIN"));
-        assertThat(html.contains("value=\"0\" class=\"btn btn-secondary btn-sm\"")).isEqualTo(role.equals("ADMIN"));
+        assertThat(html.contains("value=\"0\" class=\"prices-action\"")).isEqualTo(role.equals("ADMIN"));
     }
 
     private static void assertEnvelopesHidden(String html) {
