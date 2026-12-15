@@ -130,6 +130,36 @@ class PricesRenderingTest {
         verifyNoInteractions(envelopePrices);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"GUEST", "USER", "ADMIN"})
+    void rendersTheSharedShellAndRoleAppropriateActions(String role) throws Exception {
+        when(printingPrices.getAllPrice()).thenReturn(List.of(new PriceOfPrinting(), new PriceOfPrinting()));
+
+        var request = get("/prices");
+        if (!role.equals("GUEST")) {
+            request.with(TestAccounts.login(userRepository, role));
+        }
+        String html = mvc.perform(request)
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(html.contains("<body class=\"prices-page\" data-theme=\"base\">")).isTrue();
+        assertThat(html.contains("<header class=\"pv2-nav\">")).isTrue();
+        assertThat(html.contains("href=\"/prices\" aria-current=\"page\"")).isTrue();
+        assertThat(html.contains("src=\"/img/papers-v2/ape-logo.svg\"")).isTrue();
+        assertThat(List.of("/papers", "/calculator/v2", "/aboutCompany").stream()
+                .allMatch(link -> html.contains("href=\"" + link + "\""))).isTrue();
+        assertThat(List.of("/css/papers-v2.css", "/css/seasonal-winter.css", "/css/prices.css",
+                        "/js/papers-v2/navigation.js", "/js/papers-v2/seasonal-winter.js", "/js/prices.js").stream()
+                .allMatch(html::contains)).isTrue();
+        assertThat(List.of("logoAPEprices.png", "sticky-top", "/js/blocks.js", "/js/papers-v2/ui.js",
+                "/js/calculator/v2/setup.mjs", "id=\"stockScroll\"").stream().noneMatch(html::contains)).isTrue();
+        assertThat(html.contains("href=\"/login\"")).isEqualTo(role.equals("GUEST"));
+        assertThat(html.contains("action=\"/logout\"")).isNotEqualTo(role.equals("GUEST"));
+        assertThat(html.contains("window.location.href = 'addPaperPrices'")).isEqualTo(role.equals("ADMIN"));
+        assertThat(html.contains("value=\"0\" class=\"btn btn-secondary btn-sm\"")).isEqualTo(role.equals("ADMIN"));
+    }
+
     private static void assertEnvelopesHidden(String html) {
         assertThat(html.contains(ENVELOPE_HEADING)).as("Envelope heading is absent").isFalse();
         assertThat(html.contains(ENVELOPE_NOTE)).as("Envelope pricing note is absent").isFalse();

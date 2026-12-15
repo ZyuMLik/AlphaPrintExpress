@@ -11,6 +11,7 @@
   <script th:if="${paperCatalogueSyncInterval != null or paperCatalogueActions == true or paperEditorEnabled == true}"
           th:src="@{/js/request-feedback.js}" th:attr="data-login-url=@{/login},data-session-url=@{/api/session-context}" defer></script>
   <script th:if="${paperCatalogueSyncInterval != null}" th:src="@{/js/papers-v2/catalogue-sync.js}" defer></script>
+  <script th:src="@{/js/papers-v2/navigation.js}" defer></script>
   <script th:src="@{/js/papers-v2/ui.js}" defer></script>
   <script id="shaktiCardModule" th:src="@{/js/papers-v2/shakti-card.mjs}" type="module"></script>
   <th:block th:if="${paperCatalogueActions == true}">

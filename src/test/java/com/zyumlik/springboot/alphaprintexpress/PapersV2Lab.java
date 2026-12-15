@@ -114,7 +114,8 @@ public class PapersV2Lab {
     @TestConfiguration(proxyBeanMethods = false)
     static class Access {
         private static final String[] READ_PATHS = {"/lab/papers-v2", "/css/papers-v2.css",
-                "/js/papers-v2/ui.js", "/img/papers-v2/**", "/favicon/favicon-32x32.png"};
+                "/js/papers-v2/navigation.js", "/js/papers-v2/ui.js",
+                "/img/papers-v2/**", "/favicon/favicon-32x32.png"};
 
         @Bean
         SecurityFilterChain papersLabSecurity(HttpSecurity http) throws Exception {

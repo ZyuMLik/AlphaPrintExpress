@@ -1,5 +1,5 @@
-/* Shared application palette. Seasonal styles can override it on either page. */
-body.papers-v2, body.calculator-v2-page {
+/* Shared application palette. Seasonal styles can override it. */
+body.papers-v2, body.calculator-v2-page, body.prices-page {
   --ape-shell-width: 1570px;
   --ape-shell-gutter: clamp(12px, 3vw, 28px);
   --text: #101f4a;
@@ -34,9 +34,9 @@ body.papers-v2, body.calculator-v2-page {
   --dialog-shadow: 0 30px 90px #14284b80;
 }
 
-:where(body.papers-v2, body.calculator-v2-page) * { box-sizing: border-box; }
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) * { box-sizing: border-box; }
 
-body.papers-v2, body.calculator-v2-page {
+body.papers-v2, body.calculator-v2-page, body.prices-page {
   margin: 0;
   min-height: 100vh;
   background: var(--page-bg);
@@ -45,8 +45,8 @@ body.papers-v2, body.calculator-v2-page {
   isolation: isolate;
 }
 
-:is(body.papers-v2, body.calculator-v2-page)::before,
-:is(body.papers-v2, body.calculator-v2-page)::after {
+:is(body.papers-v2, body.calculator-v2-page, body.prices-page)::before,
+:is(body.papers-v2, body.calculator-v2-page, body.prices-page)::after {
   content: "";
   position: fixed;
   z-index: -1;
@@ -54,7 +54,7 @@ body.papers-v2, body.calculator-v2-page {
   opacity: .44;
 }
 
-:is(body.papers-v2, body.calculator-v2-page)::before {
+:is(body.papers-v2, body.calculator-v2-page, body.prices-page)::before {
   width: min(1050px, 88vw);
   height: 380px;
   right: -100px;
@@ -64,7 +64,7 @@ body.papers-v2, body.calculator-v2-page {
   transform: rotate(-13deg);
 }
 
-:is(body.papers-v2, body.calculator-v2-page)::after {
+:is(body.papers-v2, body.calculator-v2-page, body.prices-page)::after {
   width: 105%;
   height: 240px;
   left: -12%;
@@ -73,29 +73,29 @@ body.papers-v2, body.calculator-v2-page {
   background: var(--page-decoration-bottom);
 }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-app {
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-app {
   max-width: var(--ape-shell-width);
   margin: 0 auto;
   padding: 18px var(--ape-shell-gutter) 38px;
 }
 
-:where(body.papers-v2, body.calculator-v2-page) button, :where(body.papers-v2, body.calculator-v2-page) input { font: inherit; }
-:where(body.papers-v2, body.calculator-v2-page) a { text-decoration: none; }
-:where(body.papers-v2, body.calculator-v2-page) button { cursor: pointer; }
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) button, :where(body.papers-v2, body.calculator-v2-page, body.prices-page) input { font: inherit; }
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) a { text-decoration: none; }
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) button { cursor: pointer; }
 
-:where(body.papers-v2, body.calculator-v2-page) :focus-visible {
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-icon-svg {
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-icon-svg {
   width: 22px;
   height: 22px;
   flex: none;
   stroke: currentColor;
 }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-nav {
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-nav {
   position: relative;
   z-index: 1;
   display: grid;
@@ -111,16 +111,16 @@ body.papers-v2, body.calculator-v2-page {
   padding: 7px 9px 7px 16px;
 }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-links {
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-links {
   grid-area: links;
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
 }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-navlink,
-:where(body.papers-v2, body.calculator-v2-page) .pv2-menu-toggle,
-:where(body.papers-v2, body.calculator-v2-page) .pv2-login-button {
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-navlink,
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-menu-toggle,
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-login-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -130,28 +130,28 @@ body.papers-v2, body.calculator-v2-page {
   white-space: nowrap;
 }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-navlink,
-:where(body.papers-v2, body.calculator-v2-page) .pv2-menu-toggle {
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-navlink,
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-menu-toggle {
   padding: 11px 14px;
   border: 0;
   background: transparent;
   color: var(--text);
 }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-navlink[aria-current="page"],
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-navlink[aria-current="page"],
 :where(body.calculator-v2-page) .pv2-nav-current,
-:where(body.papers-v2, body.calculator-v2-page) .pv2-navlink:hover,
-:where(body.papers-v2, body.calculator-v2-page) .pv2-menu-toggle[aria-expanded="true"] { background: var(--nav-active); }
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-navlink:hover,
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-menu-toggle[aria-expanded="true"] { background: var(--nav-active); }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-navlink .pv2-icon-svg:last-child:not(:first-child),
-:where(body.papers-v2, body.calculator-v2-page) .pv2-login-button .pv2-icon-svg:last-child { width: 17px; height: 17px; }
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-navlink .pv2-icon-svg:last-child:not(:first-child),
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-login-button .pv2-icon-svg:last-child { width: 17px; height: 17px; }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-menu-toggle {
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-menu-toggle {
   grid-area: menu;
   display: none;
 }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-navright {
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-navright {
   grid-area: account;
   display: flex;
   align-items: center;
@@ -160,12 +160,12 @@ body.papers-v2, body.calculator-v2-page {
   min-width: 0;
 }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-nav-dropdown { position: relative; }
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-nav-dropdown { position: relative; }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-nav-dropdown summary { cursor: pointer; }
-:where(body.papers-v2, body.calculator-v2-page) .pv2-nav-dropdown summary::-webkit-details-marker { display: none; }
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-nav-dropdown summary { cursor: pointer; }
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-nav-dropdown summary::-webkit-details-marker { display: none; }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-nav-panel {
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-nav-panel {
   position: absolute;
   inset-block-start: calc(100% + 6px);
   inset-inline-start: 0;
@@ -179,13 +179,18 @@ body.papers-v2, body.calculator-v2-page {
   box-shadow: var(--shadow);
 }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-account-menu .pv2-nav-panel {
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-account-menu .pv2-nav-panel {
   inset-inline-start: auto;
   inset-inline-end: 0;
+  min-inline-size: 0;
+  inline-size: max-content;
+  max-inline-size: min(24rem, calc(100vw - 2 * var(--ape-shell-gutter) - 20px));
+  max-block-size: calc(100dvh - 8rem);
+  overflow: auto;
 }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-nav-panel a,
-:where(body.papers-v2, body.calculator-v2-page) .pv2-nav-panel button {
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-nav-panel a,
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-nav-panel button {
   display: block;
   width: 100%;
   padding: 8px 12px;
@@ -196,25 +201,25 @@ body.papers-v2, body.calculator-v2-page {
   text-align: start;
 }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-nav-panel a:hover,
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-nav-panel a:hover,
 :where(body.calculator-v2-page) .pv2-nav-panel a[aria-current="page"],
-:where(body.papers-v2, body.calculator-v2-page) .pv2-nav-panel button:hover { background: var(--nav-active); }
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-nav-panel button:hover { background: var(--nav-active); }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-brand-logo img {
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-brand-logo img {
   display: block;
   width: 182px;
   height: 51px;
   object-fit: contain;
 }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-brand-divider {
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-brand-divider {
   width: 1px;
   height: 36px;
   background: var(--border);
   flex: none;
 }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-login-button {
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-login-button {
   min-height: 42px;
   padding: 9px 14px;
   border: 1px solid var(--action-border);
@@ -223,8 +228,23 @@ body.papers-v2, body.calculator-v2-page {
   font-size: 17px;
 }
 
-:where(body.papers-v2, body.calculator-v2-page) .pv2-login-button:hover,
-:where(body.papers-v2, body.calculator-v2-page) .pv2-about:hover { background: var(--action-hover); }
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-brand-logo { flex: none; }
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-account-menu { min-inline-size: 0; }
+
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-login-button span {
+  max-inline-size: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-account-name {
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-login-button:hover,
+:where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-about:hover { background: var(--action-hover); }
 
 :where(body.papers-v2) .pv2-sect {
   display: flex;
@@ -1084,16 +1104,16 @@ body.papers-v2, body.calculator-v2-page {
 }
 
 @media (max-width: 76rem) {
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-links { gap: 5px; }
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-navlink { padding: 9px 8px; font-size: 14px; }
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-navlink .pv2-icon-svg { width: 19px; height: 19px; }
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-brand-logo img { width: 155px; }
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-navright { gap: 8px; }
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-login-button { padding-inline: 9px; }
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-links { gap: 5px; }
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-navlink { padding: 9px 8px; font-size: 14px; }
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-navlink .pv2-icon-svg { width: 19px; height: 19px; }
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-brand-logo img { width: 155px; }
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-navright { gap: 8px; }
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-login-button { padding-inline: 9px; }
 }
 
 @media (max-width: 56rem) {
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-nav {
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-nav {
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas:
       "menu account"
@@ -1102,7 +1122,7 @@ body.papers-v2, body.calculator-v2-page {
     padding-inline: 9px;
   }
 
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-menu-toggle:not([hidden]) {
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-menu-toggle:not([hidden]) {
     display: inline-flex;
     gap: 6px;
     min-height: 42px;
@@ -1111,12 +1131,12 @@ body.papers-v2, body.calculator-v2-page {
     font-size: 14px;
   }
 
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-menu-toggle .pv2-icon-svg,
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-login-button .pv2-icon-svg { width: 18px; height: 18px; }
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-menu-toggle .pv2-icon-svg,
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-login-button .pv2-icon-svg { width: 18px; height: 18px; }
 
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-menu-toggle:not([hidden])[aria-expanded="false"] + .pv2-links { display: none; }
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-menu-toggle:not([hidden])[aria-expanded="false"] + .pv2-links { display: none; }
 
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-links {
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-links {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
     gap: 4px;
@@ -1125,16 +1145,19 @@ body.papers-v2, body.calculator-v2-page {
     border-top: 1px solid var(--border);
   }
 
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-navlink { justify-content: flex-start; }
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-nav-dropdown .pv2-navlink { width: 100%; }
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-brand-logo img { width: clamp(112px, 32vw, 155px); height: 43px; }
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-brand-divider, :where(body.papers-v2, body.calculator-v2-page) .pv2-login-button .pv2-icon-svg:last-child { display: none; }
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-login-button { font-size: 14px; }
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-navlink { justify-content: flex-start; }
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-nav-dropdown .pv2-navlink { width: 100%; }
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-brand-logo img { width: clamp(112px, 32vw, 155px); height: 43px; }
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-brand-divider, :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-login-button .pv2-icon-svg:last-child { display: none; }
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-login-button {
+    display: flex;
+    font-size: 14px;
+  }
 }
 
 @media (max-width: 38rem) {
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-app { padding-top: 10px; }
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-nav { min-height: 60px; border-radius: 17px; }
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-app { padding-top: 10px; }
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-nav { min-height: 60px; border-radius: 17px; }
   :where(body.papers-v2) .pv2-sect { margin: 16px 4px 14px; }
   :where(body.papers-v2) .pv2-fact {
     --portrait-width: clamp(5.5rem, 31.5vw, 8.5rem);
@@ -1166,8 +1189,8 @@ body.papers-v2, body.calculator-v2-page {
 }
 
 @media (max-width: 22rem) {
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-menu-toggle { min-width: 42px; }
-  :where(body.papers-v2, body.calculator-v2-page) .pv2-menu-toggle span { display: none; }
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-menu-toggle { min-width: 42px; }
+  :where(body.papers-v2, body.calculator-v2-page, body.prices-page) .pv2-menu-toggle span { display: none; }
 }
 
 :where(body.papers-v2) .pv2-edit-paper {
@@ -1487,7 +1510,7 @@ body.papers-v2, body.calculator-v2-page {
 
 /* APE: compact layout on wide screens */
 @media (min-width: 1440px) {
-  body.papers-v2, body.calculator-v2-page {
+  body.papers-v2, body.calculator-v2-page, body.prices-page {
     --ape-shell-width: min(90vw, 1413px);
   }
 }

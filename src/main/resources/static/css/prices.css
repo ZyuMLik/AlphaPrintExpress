@@ -1,0 +1,24 @@
+.prices-page .prices-header {
+    padding-block-end: 0;
+}
+
+.prices-page .prices-main {
+    padding-block-start: .875rem;
+}
+
+.prices-page .prices-main h1 {
+    margin-block-end: .25rem;
+    font-size: 1.35rem;
+    font-weight: 700;
+}
+
+.prices-page .prices-equipment {
+    margin-block-end: .75rem;
+    color: var(--muted);
+}
+
+@media (max-width: 575.98px) {
+    .prices-page .prices-main > .h4 {
+        width: 100%;
+    }
+}
