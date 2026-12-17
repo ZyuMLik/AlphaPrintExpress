@@ -51,6 +51,11 @@ public interface OrderCalculator {
             return lamination instanceof RollLamination roll ? roll.commercialRollWidthMm() : Optional.empty();
         }
 
+        Request withQuantity(int quantity) {
+            return new Request(layout, quantity, paperTariffPositionKey, paperDensity, chroma, lamination,
+                    operationsPerProduct, tariffs, longSheetRule, requestedPriceBasis);
+        }
+
         /** The basis is a selection of an existing result, not a change to the order being calculated. */
         boolean matchesCalculation(Request other) {
             return this == other || (tariffs == other.tariffs() && layout.equals(other.layout()) && quantity == other.quantity()
@@ -288,6 +293,19 @@ public interface OrderCalculator {
             return approval != null && approval.appliesTo(request, basis);
         }
 
+        Plan withFullQuantity(Request source, int fullQuantity) {
+            requireCompatiblePlan(source, this, Pricing.PriceBasis.PRODUCTION);
+            if (!canPriceProduction(source) || fullQuantity <= quantity
+                    || fullQuantity % layout.capacity() != 0
+                    || fullQuantity / layout.capacity() != requiredSheets) {
+                throw new IllegalArgumentException("The full yield must fill the approved production sheets");
+            }
+            var rollPass = lamination.map(pass -> new RollPass(pass.roll(), surface.orElseThrow(),
+                    pass.feedOrientation()));
+            var full = new Plan(layout, fullQuantity, requiredSheets, rollPass, productionMaterial);
+            return approval == null ? full : new Plan(approval.forFullYield(full));
+        }
+
         void requireSamePlanningContext(Plan other) {
             if (approval != null && other.approval != null && !approval.matchesContext(other.approval)) {
                 throw new IllegalArgumentException("Both approved plans must use the same order and technology snapshot");
@@ -461,7 +479,7 @@ public interface OrderCalculator {
 
     /** Each variant shares the request's tariff snapshot and retains its own plan and price outcome. */
     record Result(Request request, Variant production, Optional<Variant> commercial,
-                  Optional<CalculationIssue> rollWidthWarning) {
+                  Optional<CalculationIssue> rollWidthWarning, Optional<FullYield> fullYield) {
         public Result {
             Objects.requireNonNull(request, "request");
             Objects.requireNonNull(production, "production");
@@ -471,6 +489,9 @@ public interface OrderCalculator {
                 throw new IllegalArgumentException("The commercial outcome must match the applicable roll policy");
             }
             requireCompatibleVariant(request, production, Pricing.PriceBasis.PRODUCTION);
+            if (Objects.requireNonNull(fullYield, "fullYield").isPresent()) {
+                fullYield.orElseThrow().requireSource(request, production);
+            }
             commercial.ifPresent(value -> requireCompatibleVariant(request, value, Pricing.PriceBasis.COMMERCIAL));
             var expectedWarning = expectedRollWidthWarning(request, production, commercial);
             if (!expectedWarning.equals(rollWidthWarning)) {
@@ -494,6 +515,11 @@ public interface OrderCalculator {
             }
         }
 
+        public Result(Request request, Variant production, Optional<Variant> commercial,
+                      Optional<CalculationIssue> rollWidthWarning) {
+            this(request, production, commercial, rollWidthWarning, Optional.empty());
+        }
+
         /** Reassembles the warning from the planner's evidence when it is available. */
         public Result(Request request, Variant production, Optional<Variant> commercial) {
             this(request, production, commercial, expectedRollWidthWarning(request, production, commercial));
@@ -507,7 +533,7 @@ public interface OrderCalculator {
             var selection = new Request(request.layout(), request.quantity(), request.paperTariffPositionKey(),
                     request.paperDensity(), request.chroma(), request.lamination(), request.operationsPerProduct(),
                     request.tariffs(), request.longSheetRule(), basis);
-            return new Result(selection, production, commercial, rollWidthWarning);
+            return new Result(selection, production, commercial, rollWidthWarning, fullYield);
         }
 
         /** The selected total requires a calculable production plan and a price issued by the engine. */
@@ -525,19 +551,24 @@ public interface OrderCalculator {
 
         /** Price availability has no effect on mass. Roll mass requires a covered production grid. */
         public FinishedOrderMass.Result mass() {
-            FinishedOrderMass.Lamination lamination = new FinishedOrderMass.NoLamination();
-            if (request.lamination() instanceof RollLamination roll) {
-                if (production instanceof Planned planned) {
-                    var material = planned.plan().productionMaterial().or(roll::productionMaterial);
-                    lamination = new FinishedOrderMass.RollLamination(material);
-                } else {
-                    lamination = new FinishedOrderMass.RollLamination(roll.productionMaterial(), false);
-                }
-            }
-            var product = request.layout().product();
-            return new FinishedOrderMass().calculate(new FinishedOrderMass.Request(product.widthMm(),
-                    product.heightMm(), request.quantity(), request.paperDensity(), lamination));
+            return massFor(request, production);
         }
+    }
+
+    static FinishedOrderMass.Result massFor(Request request, Variant production) {
+        requireCompatibleVariant(request, production, Pricing.PriceBasis.PRODUCTION);
+        FinishedOrderMass.Lamination lamination = new FinishedOrderMass.NoLamination();
+        if (request.lamination() instanceof RollLamination roll) {
+            if (production instanceof Planned planned) {
+                var material = planned.plan().productionMaterial().or(roll::productionMaterial);
+                lamination = new FinishedOrderMass.RollLamination(material);
+            } else {
+                lamination = new FinishedOrderMass.RollLamination(roll.productionMaterial(), false);
+            }
+        }
+        var product = request.layout().product();
+        return new FinishedOrderMass().calculate(new FinishedOrderMass.Request(product.widthMm(),
+                product.heightMm(), request.quantity(), request.paperDensity(), lamination));
     }
 
     private static Optional<CalculationIssue> expectedRollWidthWarning(Request request, Variant production,

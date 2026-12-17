@@ -1,6 +1,13 @@
+export function selectedFullYield(response, basis) {
+    const full = response?.production.fullYield;
+    return basis === 'FULL_YIELD' && response?.production.status === 'PLANNED' && full?.status === 'CALCULATED'
+        ? full : undefined;
+}
+
 export function canViewBasis(response, basis) {
     return Boolean(response && (basis === 'PRODUCTION'
-        || (basis === 'COMMERCIAL' && response.commercial.status !== 'NOT_APPLICABLE')));
+        || (basis === 'COMMERCIAL' && response.commercial.status !== 'NOT_APPLICABLE')
+        || selectedFullYield(response, basis)));
 }
 
 /** A request may publish only while it owns both the active slot and the current order revision. */

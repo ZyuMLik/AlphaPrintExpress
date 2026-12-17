@@ -1,5 +1,5 @@
 import {decimal} from './calculation-client.mjs';
-import {canViewBasis} from './calculation.mjs';
+import {canViewBasis, selectedFullYield} from './calculation.mjs';
 import {attachSheetDiagram} from './sheet-diagram.mjs';
 
 const dash = '—';
@@ -101,11 +101,11 @@ function massText(measurement) {
     }
 }
 
-function collectDiagnostics(result) {
+function collectDiagnostics(result, measurements = result?.mass) {
     if (!result) return [];
     return [result.diagnostics.filter(item => item.code !== 'COMMERCIAL_ASSUMPTION'),
         result.production.diagnostics, result.production.price.diagnostics,
-        result.commercial.diagnostics, result.commercial.price.diagnostics, result.mass.diagnostics].flat();
+        result.commercial.diagnostics, result.commercial.price.diagnostics, measurements.diagnostics].flat();
 }
 
 function decimalKey(value) {
@@ -163,14 +163,15 @@ export function attachCalculationResult(root, selectBasis) {
     const section = root.querySelector('.cv2-price-line');
     const element = tag => root.ownerDocument.createElement(tag);
     const renderDiagram = attachSheetDiagram(byId('sheet-diagram'), local);
-    const cards = {COMMERCIAL: byId('commercial'), PRODUCTION: byId('production')};
+    const cards = {COMMERCIAL: byId('commercial'), PRODUCTION: byId('production'), FULL_YIELD: byId('full-yield')};
     for (const [basis, card] of Object.entries(cards)) {
         card.addEventListener('click', () => selectBasis(basis));
     }
 
-    function renderBranch(result, basis, selectedBasis, reference, sharedPrice) {
+    function renderBranch(result, basis, selectedBasis, reference, sharedPrice, full) {
         const card = cards[basis];
-        const branch = result?.[basis.toLowerCase()];
+        const branch = basis === 'FULL_YIELD' ? full && {...result.production, price: full.price}
+            : result?.[basis.toLowerCase()];
         card.disabled = !canViewBasis(result, basis);
         card.setAttribute('aria-pressed', String(Boolean(result && selectedBasis === basis)));
         const price = branch?.price.details;
@@ -270,23 +271,31 @@ export function attachCalculationResult(root, selectBasis) {
 
     return ({phase, response: result, error}, basis = 'PRODUCTION') => {
         section.setAttribute('aria-busy', String(phase === 'pending'));
-        const labels = collectDiagnostics(result).concat(error?.problem?.diagnostics ?? []);
+        const full = selectedFullYield(result, 'FULL_YIELD');
+        const selected = selectedFullYield(result, basis);
+        const order = selected ? {...result.order, quantity: selected.quantity} : result?.order;
+        const measurements = selected?.mass ?? result?.mass;
+        const labels = collectDiagnostics(result, measurements).concat(error?.problem?.diagnostics ?? [],
+            result?.production.fullYield?.diagnostics ?? [], selected?.price.diagnostics ?? []);
         const partial = result && (!result.selection.productionSelectable
             || result.commercial.status === 'NO_PLAN'
             || (result.commercial.status === 'PLANNED' && !result.selection.commercialSelectable)
-            || ['DATA_UNAVAILABLE', 'INVALID_INPUT'].includes(result.mass.total.status)
+            || selected?.price.status === 'UNAVAILABLE'
+            || ['DATA_UNAVAILABLE', 'INVALID_INPUT'].includes(measurements.total.status)
             || labels.some(item => item.level === 'ERROR'));
         status.textContent = result ? (partial ? 'Частичный результат.' : 'Расчёт выполнен.')
-            + ' Тираж ' + groupInteger(result.order.quantity) + ' шт.'
+            + ' Тираж ' + groupInteger(order.quantity) + ' шт.'
             : error ? errorText[error.kind] ?? httpText[error.status] ?? 'Не удалось выполнить расчёт.' : statusText[phase];
         const commercial = basis === 'COMMERCIAL';
         const reference = result?.commercial.status === 'PLANNED' && !result.selection.commercialSelectable;
-        const plan = commercial ? result?.commercial : result?.production;
-        const selectable = commercial ? result?.selection.commercialSelectable : result?.selection.productionSelectable;
+        const plan = selected ? {...result.production, price: selected.price}
+            : commercial ? result?.commercial : result?.production;
+        const selectable = selected ? selected.price.status === 'AVAILABLE'
+            : commercial ? result?.selection.commercialSelectable : result?.selection.productionSelectable;
         const price = selectable ? plan.price.details : null;
         const referenceSelected = commercial && reference;
         const presentation = pricePresentation(result, partial);
-        const sharedPrice = presentation === 'shared';
+        const sharedPrice = presentation === 'shared' && !full;
         const shownPrice = sharedPrice ? result.production.price.details : price;
         byId('price-label').textContent = sharedPrice ? 'Стоимость вариантов совпадает'
             : referenceSelected ? 'Справочный вариант' : 'Выбранная стоимость';
@@ -295,16 +304,34 @@ export function attachCalculationResult(root, selectBasis) {
         renderBranch(result, 'COMMERCIAL', basis, reference, sharedPrice);
         renderBranch(result, 'PRODUCTION', basis, false, sharedPrice);
         const hasCommercial = presentation !== 'single';
-        byId('bases').hidden = !hasCommercial;
+        cards.COMMERCIAL.hidden = !hasCommercial;
+        cards.PRODUCTION.querySelector('strong').textContent = full && !hasCommercial
+            ? 'Заказанный тираж' : 'Производственный';
+        cards.PRODUCTION.querySelector('[data-quantity]').textContent = full ? groupInteger(result.order.quantity) + ' шт.' : '';
+        cards.COMMERCIAL.querySelector('[data-quantity]').textContent = full && hasCommercial
+            ? groupInteger(result.order.quantity) + ' шт.' : '';
+        cards.FULL_YIELD.hidden = !full;
+        cards.FULL_YIELD.querySelector('strong').textContent = hasCommercial ? 'Полный производственный тираж' : 'Полный тираж';
+        cards.FULL_YIELD.querySelector('[data-quantity]').textContent = full
+            ? groupInteger(full.quantity) + ' шт. · +' + groupInteger(full.additionalQuantity) + ' изделий' : '';
+        renderBranch(result, 'FULL_YIELD', basis, false, false, full);
+        const bases = byId('bases');
+        bases.hidden = !hasCommercial && !full;
+        bases.toggleAttribute('data-three-variants', Boolean(full && hasCommercial));
+        const fullNote = byId('full-yield-note');
+        fullNote.hidden = !full;
+        fullNote.textContent = full ? 'На рассчитанных производственных листах можно изготовить '
+            + groupInteger(full.quantity) + ' изделий вместо ' + groupInteger(result.order.quantity)
+            + ' без увеличения количества листов.' : '';
         const single = byId('single-plan');
-        single.hidden = !result || hasCommercial;
+        single.hidden = !result || hasCommercial || Boolean(full);
         const productionLayout = result?.production.layout;
         const actualWidth = result?.production.lamination?.rollWidthMm;
         single.textContent = productionLayout ? groupInteger(productionLayout.requiredSheets) + ' лист. · '
             + groupInteger(productionLayout.capacity) + ' шт./лист'
             + (actualWidth == null ? '' : ' · рулон ' + local(actualWidth) + ' мм')
             : 'Производственный план недоступен.';
-        renderPriceNote(result);
+        renderPriceNote(selected ? undefined : result);
 
         const difference = result?.diagnostics.find(item => item.code === 'COMMERCIAL_ASSUMPTION');
         warning.hidden = !difference;
@@ -332,14 +359,18 @@ export function attachCalculationResult(root, selectBasis) {
         if (!result) planDetails.open = false;
         const basisLabel = byId('layout-basis');
         basisLabel.hidden = !result;
-        basisLabel.textContent = result ? variantNames[basis] + (referenceSelected ? ' · справочно' : '') : '';
-        renderPlan(result?.order, plan);
-        renderDiagram(phase, result?.order, plan);
-        mass.textContent = result ? massText(result.mass.total) : dash;
-        byId('mass-components').hidden = !result;
-        byId('paper-mass').textContent = result ? massText(result.mass.paper) : '';
-        byId('laminate-mass').textContent = result ? massText(result.mass.laminate) : '';
-        breakdownTable.setAttribute('data-basis', result ? basis : '');
-        renderBreakdown(result?.commercial.price.details, result?.production.price.details, hasCommercial);
+        basisLabel.textContent = selected ? cards.FULL_YIELD.querySelector('strong').textContent
+            : result ? variantNames[basis] + (referenceSelected ? ' · справочно' : '') : '';
+        renderPlan(order, plan);
+        renderDiagram(phase, order, plan);
+        mass.textContent = measurements ? massText(measurements.total) : dash;
+        byId('mass-components').hidden = !measurements;
+        byId('paper-mass').textContent = measurements ? massText(measurements.paper) : '';
+        byId('laminate-mass').textContent = measurements ? massText(measurements.laminate) : '';
+        byId('mass-accuracy').hidden = !['CONFIRMED', 'ESTIMATED'].includes(measurements?.total.status);
+        breakdownTable.setAttribute('data-basis', result ? (selected ? 'PRODUCTION' : basis) : '');
+        byId('breakdown-production').textContent = selected ? 'Полный тираж' : 'Произв.';
+        renderBreakdown(result?.commercial.price.details,
+            selected ? selected.price.details : result?.production.price.details, hasCommercial && !selected);
     };
 }

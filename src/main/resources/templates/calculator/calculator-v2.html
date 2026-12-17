@@ -272,14 +272,19 @@
                 </div>
                 <div class="cv2-bases" id="cv2-bases" hidden role="group" aria-label="Основание цены">
                     <button class="cv2-basis" id="cv2-commercial" type="button" aria-pressed="false" disabled>
-                        <strong>Коммерческий</strong><span class="cv2-basis-amount">—</span>
+                        <strong>Коммерческий</strong><span data-quantity></span><span class="cv2-basis-amount">—</span>
                         <span data-plan></span><span data-roll></span><span data-coefficient></span><span data-reference></span>
                     </button>
                     <button class="cv2-basis" id="cv2-production" type="button" aria-pressed="false" disabled>
-                        <strong>Производственный</strong><span class="cv2-basis-amount">—</span>
+                        <strong>Производственный</strong><span data-quantity></span><span class="cv2-basis-amount">—</span>
+                        <span data-plan></span><span data-roll></span><span data-coefficient></span><span data-reference></span>
+                    </button>
+                    <button class="cv2-basis" id="cv2-full-yield" type="button" aria-pressed="false" disabled hidden>
+                        <strong>Полный тираж</strong><span data-quantity></span><span class="cv2-basis-amount">—</span>
                         <span data-plan></span><span data-roll></span><span data-coefficient></span><span data-reference></span>
                     </button>
                 </div>
+                <p class="cv2-note" id="cv2-full-yield-note" hidden></p>
                 <p class="cv2-note" id="cv2-single-plan" hidden></p>
             </section>
             <p class="cv2-warning" id="cv2-roll-warning" role="status" hidden></p>
@@ -336,12 +341,13 @@
                     <div><dt>Ламинат</dt><dd id="cv2-laminate-mass"></dd></div>
                 </dl>
                 <p class="cv2-note">Без упаковки, тонера и отходов.</p>
+                <p class="cv2-note" id="cv2-mass-accuracy" hidden>Ориентировочная погрешность: 2–5%.</p>
             </section>
             <section class="cv2-section">
                 <details>
                     <summary>Детализация стоимости</summary>
                     <table class="cv2-breakdown" id="cv2-breakdown-table" aria-label="Детализация стоимости">
-                        <thead><tr><th scope="col">Операция</th><th scope="col" id="cv2-breakdown-commercial">Коммерч.</th><th scope="col">Произв.</th></tr></thead>
+                        <thead><tr><th scope="col">Операция</th><th scope="col" id="cv2-breakdown-commercial">Коммерч.</th><th scope="col" id="cv2-breakdown-production">Произв.</th></tr></thead>
                         <tbody id="cv2-breakdown"></tbody>
                     </table>
                 </details>

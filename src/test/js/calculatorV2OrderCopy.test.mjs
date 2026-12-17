@@ -247,3 +247,30 @@ test('one Clipboard write owns both buttons across card switches, order changes 
         });
     }
 });
+
+test('copy Full Yield uses its price and mass with the same physical production plan', () => {
+    const response = structuredClone(fixture);
+    response.production.fullYield = {status: 'CALCULATED', quantity: 81, additionalQuantity: 21,
+        price: {status: 'AVAILABLE', ...price('1.7', '137.7')},
+        mass: {total: {status: 'ESTIMATED', grams: '209.5875'}}, diagnostics: []};
+    const full = copyTexts(response, 'FULL_YIELD', command);
+    assert.match(full.client, /81 шт\./);
+    assert.match(full.client, /Цена изделия — 1,70 ₽\nСтоимость тиража — 137,70 ₽$/);
+    assert.doesNotMatch(full.client, /Печатный лист|Печатных листов|рулон — 305/);
+    assert.match(full.production, /81 шт\./);
+    assert.match(full.production, /Печатных листов — 3/);
+    assert.match(full.production, /Фактический рулон — 305 мм/);
+    assert.match(full.production, /209,59\sг/);
+    assert.match(full.production, /Биговка — 2 на изделие/);
+    assert.match(copyTexts(response, 'PRODUCTION', command).client, /60 шт\./);
+    assert.match(copyTexts(response, 'COMMERCIAL', command).production, /60 шт\./);
+    response.production.fullYield.price = {status: 'UNAVAILABLE', details: null, diagnostics: []};
+    assert.equal(copyTexts(response, 'FULL_YIELD', command).client, null);
+    assert.ok(copyTexts(response, 'FULL_YIELD', command).production);
+    response.production.fullYield.mass.total = {status: 'DATA_UNAVAILABLE'};
+    assert.doesNotMatch(copyTexts(response, 'FULL_YIELD', command).production, /масса/);
+    response.diagnostics.push({code: 'STALE_PAPER_SELECTION'});
+    assert.equal(copyTexts(response, 'FULL_YIELD', command).production, false);
+    response.production.status = 'NO_PLAN';
+    assert.deepEqual(copyTexts(response, 'FULL_YIELD', command), {});
+});

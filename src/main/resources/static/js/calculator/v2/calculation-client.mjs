@@ -12,15 +12,17 @@ const details = value => record(value) && ['longSheetMultiplier', 'paperRubles',
     'laminationRubles', 'rawTotalRubles', 'pricePerProductRubles', 'totalRubles'].every(key => decimal(value[key]))
     && record(value.finishingRubles) && Object.values(value.finishingRubles).every(decimal);
 
+function price(value) {
+    return diagnostics(value?.diagnostics) && (value.status === 'AVAILABLE' ? details(value.details)
+        : value.status === 'UNAVAILABLE' && value.details == null);
+}
+
 function branch(value, basis) {
-    if (value?.basis !== basis || !diagnostics(value.diagnostics) || !diagnostics(value.price?.diagnostics)) return false;
-    const {layout, lamination, price, status} = value;
-    if (price.status === 'AVAILABLE' ? !details(price.details) : price.status !== 'UNAVAILABLE' || price.details != null) {
-        return false;
-    }
+    if (value?.basis !== basis || !diagnostics(value.diagnostics) || !price(value.price)) return false;
+    const {layout, lamination, status} = value;
     if (status !== 'PLANNED') {
         return ['NO_PLAN', 'NOT_APPLICABLE'].includes(status) && layout == null && lamination == null
-            && price.status === 'UNAVAILABLE';
+            && value.price.status === 'UNAVAILABLE';
     }
     return positiveInt(layout?.columns) && positiveInt(layout.rows) && positiveInt(layout.requiredSheets)
         && typeof layout.capacity === 'string' && /^[1-9]\d*$/.test(layout.capacity)
@@ -35,6 +37,26 @@ function measurement(value) {
     if (!Array.isArray(value?.reasons) || !value.reasons.every(reason => typeof reason === 'string')) return false;
     if (['CONFIRMED', 'ESTIMATED'].includes(value.status)) return decimal(value.grams);
     return ['DATA_UNAVAILABLE', 'NOT_APPLICABLE', 'INVALID_INPUT'].includes(value.status) && value.grams == null;
+}
+
+function mass(value) {
+    return diagnostics(value?.diagnostics) && measurement(value.total)
+        && [value.paper, value.laminate].every(item => item == null || measurement(item));
+}
+
+function fullYield(production, ordered) {
+    const full = production.fullYield;
+    if (full == null) return true;
+    if (production.status !== 'PLANNED' || !diagnostics(full.diagnostics)) return false;
+    if (full.status === 'UNAVAILABLE') {
+        return full.diagnostics.length > 0 && full.quantity == null && full.additionalQuantity == null
+            && full.price == null && full.mass == null;
+    }
+    const {capacity, requiredSheets} = production.layout;
+    return full.status === 'CALCULATED' && positiveInt(full.quantity) && positiveInt(full.additionalQuantity)
+        && full.quantity - ordered === full.additionalQuantity && capacity.length <= 10
+        && BigInt(full.quantity) === BigInt(capacity) * BigInt(requiredSheets)
+        && price(full.price) && mass(full.mass);
 }
 
 function matchesDimension(expected, plain, allowZero = false) {
@@ -110,15 +132,15 @@ function matchesTechnology({order, production, commercial}, command) {
 }
 
 function isCalculation(value, command) {
-    const {order, production, commercial, selection, mass} = value ?? {};
+    const {order, production, commercial, selection} = value ?? {};
     if (order?.status !== 'CALCULATED' || order.currency !== 'RUB' || order.lengthUnit !== 'MM' || order.massUnit !== 'G'
         || !dimensions(order.productMm) || !dimensions(order.sheetMm) || !decimal(order.intervalMm)
         || !matchesDimension(command.productMm?.width, order.productMm.width)
         || !matchesDimension(command.productMm?.height, order.productMm.height)
         || !positiveInt(order.quantity) || order.quantity !== command.quantity || order.chroma !== command.chroma
         || !branch(production, 'PRODUCTION') || !branch(commercial, 'COMMERCIAL')
-        || !diagnostics(value.diagnostics) || !diagnostics(mass?.diagnostics) || !measurement(mass.total)
-        || [mass.paper, mass.laminate].some(item => item != null && !measurement(item))) return false;
+        || !diagnostics(value.diagnostics) || !mass(value.mass)
+        || commercial.fullYield != null || !fullYield(production, order.quantity)) return false;
 
     return command.priceBasis === 'PRODUCTION' && selection?.requestedBasis === command.priceBasis
         && typeof selection.productionSelectable === 'boolean' && typeof selection.commercialSelectable === 'boolean'

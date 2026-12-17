@@ -1011,3 +1011,141 @@ test('collapse only equivalent complete variants and share exact totals when the
         assert.deepEqual(displayed(separate), {cards: true, shared: false, amounts: [true, true], comparison: true});
     }
 });
+
+function yieldQuote(ordered, capacity, sheets, full, withCommercial = false) {
+    const response = structuredClone(fixture);
+    response.order.quantity = ordered;
+    response.production.layout = {...layout, columns: 3, rows: capacity / 3, capacity: String(capacity),
+        requiredSheets: sheets};
+    if (full > ordered) {
+        response.production.fullYield = {
+            status: 'CALCULATED', quantity: full, additionalQuantity: full - ordered,
+            price: { ...productionPrice, details: {...productionPrice.details, pricePerProductRubles: '1.7',
+                totalRubles: '183.6', rawTotalRubles: '188', finishingRubles: {CUTTING: '108'}} },
+            mass: {...response.mass, total: {status: 'ESTIMATED', grams: '279.45', reasons: []}},
+            diagnostics: []
+        };
+    }
+    if (withCommercial) {
+        response.commercial = {...response.production, basis: 'COMMERCIAL',
+            layout: {...response.production.layout, rows: 10, capacity: '30',
+                requiredSheets: Math.ceil(ordered / 30)}};
+        delete response.commercial.fullYield;
+        response.selection.commercialSelectable = true;
+    }
+    return response;
+}
+
+test('Full Yield belongs to production, has exact quantities and is additive to the old response', async t => {
+    for (const [ordered, capacity, sheets, full, withCommercial] of [
+        [300, 24, 13, 312, false], [100, 27, 4, 108, true], [90, 27, 4, 108, true],
+        [120, 27, 5, 135, true], [135, 27, 5, 135, true]
+    ]) {
+        await t.test(String(ordered), async () => {
+            const response = yieldQuote(ordered, capacity, sheets, full, withCommercial);
+            const input = {...command, quantity: ordered, mode: withCommercial ? 'PRO' : 'STANDARD',
+                priceList: withCommercial ? 'AGENCY' : 'STANDARD'};
+            assert.deepEqual(await client(() => json(response)).calculate(input, signal()), response);
+            assert.equal(response.production.fullYield?.quantity, full === ordered ? undefined : full);
+            if (full === ordered) return;
+            for (const corrupt of [
+                value => { value.production.fullYield.additionalQuantity++; },
+                value => { value.production.fullYield.quantity++; value.production.fullYield.additionalQuantity++; },
+                value => { value.commercial.fullYield = value.production.fullYield; },
+                value => { value.production.layout.capacity = '10000000200000001'; }
+            ]) {
+                const malformed = structuredClone(response);
+                corrupt(malformed);
+                await assert.rejects(client(() => json(malformed)).calculate(input, signal()), {kind: 'response'});
+            }
+        });
+    }
+});
+
+test('Full Yield cards share a result and switch all displayed values without changing the order or submitting', async () => {
+    const root = new Element();
+    root.ownerDocument = {createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag)};
+    const byId = id => root.querySelector('#cv2-' + id);
+    const render = attachCalculationResult(root, basis => calculation.selectBasis(basis));
+    let calls = 0;
+    const response = yieldQuote(100, 27, 4, 108, true);
+    const original = {...command, quantity: 100};
+    const calculation = createCalculation(client((url, options) => {
+        calls++;
+        assert.deepEqual(JSON.parse(options.body), original);
+        return json(response);
+    }), render, () => {});
+
+    submit(calculation, 1, original);
+    await calculation.submit();
+    assert.equal(byId('production').attributes.get('aria-pressed'), 'true');
+    assert.equal(byId('bases').attributes.has('data-three-variants'), true);
+    byId('full-yield').click();
+    assert.equal(byId('full-yield').attributes.get('aria-pressed'), 'true');
+    assert.equal(byId('total').textContent, '183,60 ₽');
+    assert.equal(byId('unit-price').textContent, '1,70 ₽/шт.');
+    assert.equal(byId('mass').textContent, '279,45\u00a0г (оценка)');
+    assert.equal(byId('mass-accuracy').hidden, false);
+    assert.equal(byId('spec-sheets').textContent, '4');
+    assert.equal(byId('spec-capacity').textContent, '27');
+    assert.equal(byId('breakdown-production').textContent, 'Полный тираж');
+    assert.equal(byId('breakdown-commercial').hidden, true);
+    assert.ok(byId('breakdown').children.some(row => row.children.at(-1).textContent === '108,00 ₽'));
+    assert.match(byId('result-status').textContent, /Тираж 108 шт\./);
+    assert.match(byId('full-yield-note').textContent, /108 изделий вместо 100/);
+    byId('commercial').click();
+    assert.equal(byId('commercial').attributes.get('aria-pressed'), 'true');
+    assert.equal(byId('mass').textContent, '37,42\u00a0г');
+    byId('production').click();
+    assert.equal(byId('production').attributes.get('aria-pressed'), 'true');
+    assert.equal(byId('total').textContent, '0,00 ₽');
+    assert.equal(calculation.currentResponse().order.quantity, 100);
+    assert.equal(calls, 1);
+    byId('full-yield').click();
+    await calculation.submit();
+    assert.equal(byId('production').attributes.get('aria-pressed'), 'true');
+    submit(calculation, 2, {...original, quantity: 101});
+    calculation.selectBasis('FULL_YIELD');
+    assert.equal(byId('full-yield').hidden, true);
+    assert.equal(byId('full-yield-note').hidden, true);
+    assert.equal(byId('mass-accuracy').hidden, true);
+    assert.equal(calls, 2);
+});
+
+test('Single production plan shows two quantities and full-yield failures remain distinct', async () => {
+    const root = new Element();
+    root.ownerDocument = {createElement: tag => new Element(tag), createElementNS: (_, tag) => new Element(tag)};
+    const byId = id => root.querySelector('#cv2-' + id);
+    const render = attachCalculationResult(root, () => {});
+    const response = yieldQuote(300, 24, 13, 312);
+    const input = {...command, quantity: 300};
+    const full = response.production.fullYield;
+    full.price = unpriced;
+    render({phase: 'result', response: await client(() => json(response)).calculate(input, signal())}, 'FULL_YIELD');
+    assert.equal(byId('commercial').hidden, true);
+    assert.equal(byId('production').querySelector('strong').textContent, 'Заказанный тираж');
+    assert.equal(byId('full-yield').querySelector('strong').textContent, 'Полный тираж');
+    assert.equal(byId('total').textContent, '—');
+    assert.equal(byId('mass').textContent, '279,45\u00a0г (оценка)');
+    full.price = productionPrice;
+    full.mass.total = {status: 'DATA_UNAVAILABLE', reasons: []};
+    render({phase: 'result', response: await client(() => json(response)).calculate(input, signal())}, 'FULL_YIELD');
+    assert.equal(byId('total').textContent, '0,00 ₽');
+    assert.equal(byId('mass-accuracy').hidden, true);
+
+    const limit = {...notice, code: 'FULL_YIELD_QUANTITY_LIMIT_EXCEEDED', level: 'WARNING',
+        message: 'Полный тираж превышает предел.'};
+    response.production.fullYield = {status: 'UNAVAILABLE', diagnostics: [limit]};
+    render({phase: 'result', response: await client(() => json(response)).calculate(input, signal())});
+    assert.equal(byId('bases').hidden, true);
+    assert.equal(byId('full-yield').hidden, true);
+    assert.equal(byId('total').textContent, '0,00 ₽');
+    assert.equal(byId('result-diagnostics').children[0].textContent, limit.message);
+
+    response.production = {...response.production, status: 'NO_PLAN', layout: null, price: unpriced};
+    response.selection = {...response.selection, productionSelectable: false, selectedTotalRubles: null};
+    await assert.rejects(client(() => json(response)).calculate(input, signal()), {kind: 'response'});
+    delete response.production.fullYield;
+    render({phase: 'result', response: await client(() => json(response)).calculate(input, signal())});
+    assert.equal(byId('full-yield').hidden, true);
+});

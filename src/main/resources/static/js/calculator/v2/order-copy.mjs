@@ -1,4 +1,5 @@
 import {formatMass, groupInteger, local, money, operations, orientations} from './calculation-result.mjs';
+import {selectedFullYield} from './calculation.mjs';
 import {detectProductFormat} from './standard-order.mjs';
 
 const dimensions = ({width, height}) => local(width) + ' × ' + local(height) + ' мм';
@@ -55,19 +56,24 @@ function productionText({order, production, mass, diagnostics}, lines) {
 
 export function copyTexts(result, basis, command) {
     if (!result || !command) return {};
+    const full = selectedFullYield(result, basis);
+    if (basis === 'FULL_YIELD' && !full) return {};
     const commercial = basis === 'COMMERCIAL';
-    const price = (commercial ? result.selection.commercialSelectable : result.selection.productionSelectable)
+    const selectable = commercial ? result.selection.commercialSelectable : result.selection.productionSelectable;
+    const price = full ? (full.price.status === 'AVAILABLE' ? full.price.details : null) : selectable
         ? (commercial ? result.commercial : result.production).price.details : null;
     const {production, commercial: estimate} = result;
     const paperIssues = [...result.diagnostics, ...production.diagnostics, ...production.price.diagnostics,
-        ...estimate.diagnostics, ...estimate.price.diagnostics];
+        ...estimate.diagnostics, ...estimate.price.diagnostics, ...(full?.price.diagnostics ?? []),
+        ...(full?.diagnostics ?? [])];
     const profileUnknown = paperIssues.some(issue => issue.code === 'PAPER_PROFILE_UNAVAILABLE');
     const paperStale = paperIssues.some(issue => issue.code === 'STALE_PAPER_SELECTION');
-    const lines = orderLines(result.order, command);
+    const order = full ? {...result.order, quantity: full.quantity} : result.order;
+    const lines = orderLines(order, command);
     return {
         client: price && [...lines, 'Цена изделия — ' + money(price.pricePerProductRubles),
             'Стоимость тиража — ' + money(price.totalRubles)].join('\n'),
-        production: production.status === 'PLANNED' && !profileUnknown && !paperStale && productionText(result, lines),
+        production: production.status === 'PLANNED' && !profileUnknown && !paperStale && productionText({...result, order, mass: full?.mass ?? result.mass}, lines),
         profileUnknown,
         paperStale
     };

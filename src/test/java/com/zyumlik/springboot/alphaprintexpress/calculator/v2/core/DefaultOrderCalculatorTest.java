@@ -418,6 +418,150 @@ class DefaultOrderCalculatorTest {
         availableMass(mass(result).total(), "100.17");
     }
 
+    @ParameterizedTest
+    @CsvSource({"300,24,13,312", "100,27,4,108", "90,27,4,108", "120,27,5,135",
+            "135,27,5,0", "270,27,10,0"})
+    void fullYieldUsesOnlyTheOriginalProductionSheets(int ordered, int capacity, int sheets, int full) {
+        var order = capacity == 24 ? ordinaryFullYieldOrder(ordered, "450", "0.5")
+                : cards(ordered, "487", rates(STANDARD, List.of(tier(1, "6"))));
+        var result = calculator(technology(DIRECT, ACTUAL_ROLL)).calculate(order);
+        var original = planned(result.production()).plan();
+        assertSame(order, result.request());
+        assertEquals(ordered, original.quantity());
+        assertEquals(capacity, original.layout().capacity());
+        assertEquals(sheets, original.requiredSheets());
+        if (ordered == 90) {
+            var commercial = planned(result.commercial().orElseThrow()).plan();
+            assertEquals(30, commercial.layout().capacity());
+            assertEquals(3, commercial.requiredSheets());
+        }
+        assertSame(result.fullYield(), result.withPriceBasis(COMMERCIAL).fullYield());
+        if (full == 0) {
+            assertTrue(result.fullYield().isEmpty());
+            return;
+        }
+
+        var quote = fullQuote(result);
+        var plan = quote.production().plan();
+        assertEquals(full, quote.quantity());
+        assertEquals(full - ordered, quote.additionalQuantity());
+        assertSame(original.layout(), plan.layout());
+        assertEquals(sheets, plan.requiredSheets());
+        assertEquals(original.productionMaterial(), plan.productionMaterial());
+        assertEquals(original.lamination().map(RollLaminationEngine.Plan::band),
+                plan.lamination().map(RollLaminationEngine.Plan::band));
+        assertSame(order.tariffs(), price(quote.production()).tariffs());
+        decimal(Integer.toString(full), price(quote.production()).breakdown().orElseThrow().finishingRubles().get(CUTTING));
+        if (capacity == 24) {
+            assertTrue(result.commercial().isEmpty());
+        } else {
+            var roll = plan.lamination().orElseThrow();
+            decimal("305", roll.roll().widthMm());
+            var coverage = roll.products().orElseThrow();
+            assertEquals(capacity, coverage.fullyCoveredPositionsPerSheet());
+            decimal(Integer.toString(full * 9000), coverage.finishedAreaBothSidesMm2().orElseThrow());
+        }
+    }
+
+    @Test
+    void fullYieldRepricesAndUsesExistingRoundingEvenWhenTheFinalTotalFalls() {
+        var result = calculator(UNKNOWN).calculate(ordinaryFullYieldOrder(300, "450", "5.77"));
+        var quote = fullQuote(result);
+        var original = price(planned(result.production()));
+        var expanded = price(quote.production());
+        amounts(original.totals(), "375.01", "1.3", "390");
+        amounts(expanded.totals(), "387.01", "1.2", "374.4");
+        decimal("75.01", expanded.breakdown().orElseThrow().paperRubles());
+        availableMass(mass(result).total(), "405");
+        availableMass(assertInstanceOf(FinishedOrderMass.Calculated.class, quote.mass()).total(), "421.2");
+        var other = calculator(UNKNOWN).calculate(result.request());
+        assertThrows(IllegalArgumentException.class, () -> new OrderCalculator.Result(result.request(),
+                other.production(), result.commercial(), result.rollWidthWarning(), result.fullYield()));
+    }
+
+    @Test
+    void fullYieldRejectsRepricedOriginalEvenWithTheSameProductionPlan() {
+        var order = ordinaryFullYieldOrder(100, "650", "10");
+        var twice = new PricingEngine.Settings(PricingEngine.Mode.PRO, PricingEngine.LongSheetProfile.DEFAULT,
+                Optional.of(d("2")));
+        var original = OrderCalculator.forContext(UNKNOWN, GEOMETRY, twice).calculate(order);
+        var production = planned(original.production());
+        assertEquals(3, production.plan().requiredSheets());
+        var full = fullQuote(original);
+        assertEquals(108, full.quantity());
+        decimal("2", price(full.production()).breakdown().orElseThrow().longSheetMultiplier());
+
+        var thrice = new PricingEngine.Settings(PricingEngine.Mode.PRO, PricingEngine.LongSheetProfile.DEFAULT,
+                Optional.of(d("3")));
+        var repriced = new PricingEngine().calculate(order, production.plan(), PRODUCTION, thrice).price();
+        var replacement = new OrderCalculator.Planned(production.plan(), repriced, production.warnings());
+        assertSame(production.plan(), replacement.plan());
+        assertSame(order.tariffs(), price(replacement).tariffs());
+        decimal("3", price(replacement).breakdown().orElseThrow().longSheetMultiplier());
+        assertThrows(IllegalArgumentException.class, () -> new OrderCalculator.Result(order, replacement,
+                original.commercial(), original.rollWidthWarning(), original.fullYield()));
+
+        var switched = original.withPriceBasis(COMMERCIAL);
+        assertSame(original.production(), switched.production());
+        assertSame(original.fullYield(), switched.fullYield());
+        assertSame(original.selectedTotals().orElseThrow(),
+                switched.withPriceBasis(PRODUCTION).selectedTotals().orElseThrow());
+    }
+
+    @Test
+    void massRejectsUnlaminatedPlanForLaminatedRequestEvenWithKnownMaterialDensity() {
+        var original = calculator(UNKNOWN).calculate(ordinaryFullYieldOrder(100, "487", "10"));
+        var confirmedRoll = new OrderCalculator.RollLamination(FILM, Optional.empty(), Optional.of(ACTUAL_ROLL));
+        var order = request(original.request().layout(), 100, confirmedRoll, rates(STANDARD, List.of(tier(1, "6"))),
+                PAPER_DENSITY, Pricing.Chroma.NO_PRINTING, Map.of(CUTTING, 1), PRODUCTION);
+        var unlaminated = new OrderCalculator.Planned(planned(original.production()).plan(),
+                new OrderCalculator.Unpriced(List.of(new CalculationIssue(MISSING_RATE, Optional.empty(), Map.of()))));
+        assertTrue(unlaminated.plan().lamination().isEmpty());
+
+        assertThrows(IllegalArgumentException.class, () -> OrderCalculator.massFor(order, unlaminated));
+    }
+
+    @Test
+    void fullYieldKeepsPlanAndMassWhenPriceIsUnavailableAndIgnoresCommercialOnlyPlans() {
+        var snapshot = new OrderCalculator.UnavailableTariffs(List.of(
+                new CalculationIssue(RATE_READ_FAILED, Optional.empty(), Map.of())));
+        var order = cards(100, "487", snapshot);
+        var result = calculator(technology(DIRECT, ACTUAL_ROLL)).calculate(order);
+        var quote = fullQuote(result);
+        assertEquals(108, quote.quantity());
+        unpriced(quote.production(), PricingEngine.Failure.DATA_UNAVAILABLE);
+        availableMass(assertInstanceOf(FinishedOrderMass.Calculated.class, quote.mass()).total(), "180.306");
+
+        var commercialOnly = calculator(technology(DIRECT)).calculate(order);
+        assertInstanceOf(OrderCalculator.NoPlan.class, commercialOnly.production());
+        assertInstanceOf(OrderCalculator.Planned.class, commercialOnly.commercial().orElseThrow());
+        assertTrue(commercialOnly.fullYield().isEmpty());
+    }
+
+    @Test
+    void fullYieldQuantityLimitLeavesOriginalQuoteIntact() {
+        var calculator = calculator(UNKNOWN);
+        var accepted = calculator.calculate(ordinaryFullYieldOrder(2147483617, "450", "1"));
+        assertEquals(2147483640, fullQuote(accepted).quantity());
+        var oversized = calculator.calculate(ordinaryFullYieldOrder(Integer.MAX_VALUE, "450", "1"));
+        assertEquals(FullYield.Unavailable.QUANTITY_LIMIT_EXCEEDED, oversized.fullYield().orElseThrow().outcome());
+        assertEquals(Integer.MAX_VALUE, oversized.request().quantity());
+        assertTrue(oversized.selectedTotals().isPresent());
+    }
+
+    private static OrderCalculator.Request ordinaryFullYieldOrder(int quantity, String height, String paper) {
+        var rates = new TariffContext(STANDARD, rate("paper", paper), Map.of(), List.of(),
+                Map.of(CUTTING, rate("cut", "1")),
+                Optional.of(new TariffContext.Selection(SELECTION.paper(), Optional.empty())));
+        return request(layout(height, "50", "90"), quantity, new OrderCalculator.NoLamination(),
+                new OrderCalculator.AvailableTariffs(rates, Optional.empty()), PAPER_DENSITY,
+                Pricing.Chroma.NO_PRINTING, Map.of(CUTTING, 1), PRODUCTION);
+    }
+
+    private static FullYield.Calculated fullQuote(OrderCalculator.Result result) {
+        return assertInstanceOf(FullYield.Calculated.class, result.fullYield().orElseThrow().outcome());
+    }
+
     private static OrderCalculator calculator(ProductionPlanner.Technology technology) {
         return OrderCalculator.forContext(technology, GEOMETRY, AUTO);
     }
