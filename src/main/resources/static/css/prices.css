@@ -76,6 +76,11 @@
     border-radius: 8px;
 }
 
+/* Keep the visually hidden action heading inside the scrolling container. */
+.prices-page .prices-card--agency .prices-scroll {
+    position: relative;
+}
+
 .prices-page .prices-scroll:focus-visible {
     outline-offset: -3px;
 }

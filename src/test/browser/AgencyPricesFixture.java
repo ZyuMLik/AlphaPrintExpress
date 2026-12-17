@@ -159,6 +159,8 @@ class AgencyPricesFixture {
             jdbc.update("INSERT INTO users (id,name,password,roles,account_instance_uuid) VALUES (?,?,?,?,?)",
                     i + 1, names[i], password, i < 2 || i == 4 ? "ROLE_ADMIN" : "ROLE_USER", instance(1, i + 1));
         }
+        jdbc.update("INSERT INTO users (id,name,password,roles,account_instance_uuid) VALUES (?,?,?,?,?)",
+                7, "super", password, "ROLE_SUPER_ADMIN", instance(1, 7));
         jdbc.execute("INSERT INTO offices(id,office) VALUES (1,'Крылова'),(2,'Маркса')");
         jdbc.update("INSERT INTO price_of_lamination_agency (id,name,microns,tariff_instance_uuid," + COLUMNS +
                 ") VALUES (11,?,125,?,40,26,24,21,19,16,14),(12,'Соседняя строка',75,?,45,29,25,22,20,17,15)",
