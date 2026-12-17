@@ -160,3 +160,69 @@ test('failure to persist a draft prevents a recovery button from reloading the p
     assert.equal(client.reloads(), 0);
     assert.match(message.textContent, /Черновик нельзя сохранить/);
 });
+
+test('optional body inspection preserves empty HTTP errors and checks JSON after media type', async () => {
+    const queue = [
+        new Response('', {status: 409, headers: {'Content-Type': 'application/problem+json'}}),
+        new Response('', {headers: {'Content-Type': 'application/json'}}),
+        new Response('<html>', {headers: {'Content-Type': 'text/html'}}),
+        new Response('invalid', {headers: {'Content-Type': 'application/json'}})
+    ];
+    const client = setup(async () => queue.shift());
+    const options = {inspectBody: true};
+    await assert.rejects(client.request('/ape/write', {}, options), {kind: 'http', status: 409});
+    assert.equal((await client.request('/ape/write', {}, options)).data, undefined);
+    await assert.rejects(client.request('/ape/write', {}, options), {kind: 'html', status: 200});
+    await assert.rejects(client.request('/ape/write', {}, options), {kind: 'invalid', status: 200});
+});
+
+test('Prices rejects a refreshed CSRF context from a replacement with the same numeric id', async () => {
+    const rejected = new Response(null, {status: 403, headers: {'X-APE-Request-Error': 'csrf'}});
+    const responses = [
+        rejected, json({accountId: '7', accountInstanceUuid: 'replacement', paperAdmin: true,
+            csrfHeader: 'X-CSRF-TOKEN', csrfToken: 'replacement-token'})
+    ];
+    const sent = [];
+    const client = setup(async (_url, init) => { sent.push(init); return responses.shift(); },
+        undefined, '/ape/api/session-context');
+    await assert.rejects(client.write('/ape/agency', {method: 'PUT'}, {jsonProblems: true},
+        {actor: '7', actorInstance: 'original', authority: 'paperAdmin'}), {kind: 'account-changed'});
+    assert.deepEqual(sent.map(options => options.method ?? 'GET'), ['PUT', 'GET']);
+});
+
+test('Prices skips cached CSRF for another instance and opts into JSON Problem Details', async () => {
+    const sent = [];
+    const rejected = new Response(null, {status: 403, headers: {'X-APE-Request-Error': 'csrf'}});
+    const problem = () => new Response('{"code":"OPERATION_CLOSED"}',
+        {status: 409, headers: {'Content-Type': 'application/json'}});
+    const responses = [
+        rejected, json({accountId: '7', accountInstanceUuid: 'first', paperAdmin: true,
+            csrfHeader: 'X-CSRF-TOKEN', csrfToken: 'fixture-first'}),
+        problem(), problem()
+    ];
+    const client = setup(async (_url, init) => { sent.push(init); return responses.shift(); },
+        undefined, '/ape/api/session-context');
+    await assert.rejects(client.write('/ape/agency', {method: 'PUT'}, undefined,
+        {actor: '7', actorInstance: 'first', authority: 'paperAdmin'}), {kind: 'refreshed-csrf'});
+    const options = {method: 'POST', headers: {'X-CSRF-TOKEN': 'fixture-second'}};
+    await assert.rejects(client.write('/ape/agency', options, {jsonProblems: true},
+        {actor: '7', actorInstance: 'second', authority: 'paperAdmin'}),
+        {kind: 'http', status: 409, problem: {code: 'OPERATION_CLOSED'}});
+    assert.equal(sent[2].headers['X-CSRF-TOKEN'], 'fixture-second');
+    assert.equal(sent[2].headers['X-APE-Expected-Account-Instance'], 'second');
+    await assert.rejects(client.write('/ape/papers', options, undefined, {actor: '7'}),
+        {kind: 'http', status: 409, problem: undefined});
+});
+
+test('draft inspection distinguishes an absent key, corruption and denied reads', () => {
+    const client = setup(() => assert.fail('Unexpected request'));
+    assert.equal(client.inspectDraft('draft').draft, null);
+    client.storage.setItem('draft', 'null');
+    assert.equal(client.inspectDraft('draft').corrupt, true);
+    client.storage.setItem('draft', '{"value":1}');
+    assert.equal(client.inspectDraft('draft').draft.value, 1);
+    const denied = setup(() => assert.fail('Unexpected request'), {
+        getItem() { throw new Error('Storage read denied'); }
+    });
+    assert.equal(denied.inspectDraft('draft').unavailable, true);
+});

@@ -75,12 +75,12 @@ class PapersMvcLab {
     ApplicationRunner seedLabAccount(JdbcTemplate jdbc, PasswordEncoder encoder) {
         return args -> {
             String password = encoder.encode(System.getenv("PAPERS_EDITOR_LAB_PASSWORD"));
-            jdbc.update("INSERT INTO users (id, name, password, roles) VALUES (?, ?, ?, ?)",
-                    7, "paper-lab", password, "ROLE_ADMIN");
-            jdbc.update("INSERT INTO users (id, name, password, roles) VALUES (?, ?, ?, ?)",
-                    8, "paper-lab-super", password, "ROLE_SUPER_ADMIN");
-            jdbc.update("INSERT INTO users (id, name, password, roles) VALUES (?, ?, ?, ?)",
-                    9, "paper-lab-other", password, "ROLE_ADMIN");
+            jdbc.update("INSERT INTO users (id, name, password, roles, account_instance_uuid) VALUES (?, ?, ?, ?, UNHEX(?))",
+                    7, "paper-lab", password, "ROLE_ADMIN", "00000000000040008000000000000007");
+            jdbc.update("INSERT INTO users (id, name, password, roles, account_instance_uuid) VALUES (?, ?, ?, ?, UNHEX(?))",
+                    8, "paper-lab-super", password, "ROLE_SUPER_ADMIN", "00000000000040008000000000000008");
+            jdbc.update("INSERT INTO users (id, name, password, roles, account_instance_uuid) VALUES (?, ?, ?, ?, UNHEX(?))",
+                    9, "paper-lab-other", password, "ROLE_ADMIN", "00000000000040008000000000000009");
         };
     }
 

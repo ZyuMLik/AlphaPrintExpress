@@ -17,9 +17,10 @@ public class SessionContextController {
     public ResponseEntity<Context> context(Authentication authentication,
                                            @RequestAttribute("_csrf") CsrfToken csrf) {
         var account = authentication != null && authentication.getPrincipal() instanceof MyUserDetails user
-                ? Integer.toString(user.getAccountId()) : null;
+                ? user : null;
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .body(new Context(account, hasAuthority(authentication, "ROLE_ADMIN"),
+                .body(new Context(account == null ? null : Integer.toString(account.getAccountId()),
+                        account == null ? null : account.getAccountInstanceUuid(), hasAuthority(authentication, "ROLE_ADMIN"),
                         hasAuthority(authentication, "ROLE_SUPER_ADMIN"), csrf.getHeaderName(), csrf.getToken()));
     }
 
@@ -28,5 +29,5 @@ public class SessionContextController {
                 authentication.getAuthorities().stream().anyMatch(role -> authority.equals(role.getAuthority()));
     }
 
-    public record Context(String accountId, boolean paperAdmin, boolean paperDelete, String csrfHeader, String csrfToken) {}
+    public record Context(String accountId, java.util.UUID accountInstanceUuid, boolean paperAdmin, boolean paperDelete, String csrfHeader, String csrfToken) {}
 }

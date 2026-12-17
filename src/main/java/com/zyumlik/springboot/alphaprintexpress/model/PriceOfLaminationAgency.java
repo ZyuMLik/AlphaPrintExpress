@@ -1,5 +1,12 @@
 package com.zyumlik.springboot.alphaprintexpress.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
@@ -12,6 +19,12 @@ public class PriceOfLaminationAgency {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private int id;
+
+    @JsonIgnore
+    @Setter(AccessLevel.NONE)
+    @JdbcTypeCode(SqlTypes.BINARY)
+    @Column(name = "tariff_instance_uuid", columnDefinition = "BINARY(16)", nullable = false, unique = true, updatable = false)
+    private UUID tariffInstanceUuid = UUID.randomUUID();
 
     @Column
     @NotEmpty(message = "Это обязательное поле!")

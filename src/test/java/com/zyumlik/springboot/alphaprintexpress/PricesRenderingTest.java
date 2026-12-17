@@ -107,7 +107,7 @@ class PricesRenderingTest {
                 .contains("<td>Ламинация " + escaped + "</td>",
                         "<td>Ламинация РА " + escaped + "</td>")
                 .containsPattern("<td><b>32</b></td>\\s*<td>51</td>")
-                .containsPattern("<td><b>75</b></td>\\s*<td>63</td>");
+                .containsPattern("<td><b>75</b></td>\\s*<td data-agency-price=\"from1\">63</td>");
         assertThat(html).contains("<td class=\"text-start\"><b>Левая " + escaped + "</b>, <span>Тип A "
                         + escaped + "</span></td>",
                 "<td class=\"text-start\"><b>Правая " + escaped + "</b>, <span>Тип B "
@@ -135,6 +135,12 @@ class PricesRenderingTest {
     void rendersTheSharedShellAndRoleAppropriateActions(String role) throws Exception {
         when(printingPrices.getAllPrice()).thenReturn(List.of(new PriceOfPrinting(), new PriceOfPrinting()));
 
+        var film = new PriceOfLaminationAgency();
+        film.setId(11);
+        film.setName("Агентская плёнка");
+        film.setMicrons(32);
+        when(agencyPrices.getAllPrice()).thenReturn(List.of(film));
+
         var request = get("/prices");
         if (!role.equals("GUEST")) {
             request.with(TestAccounts.login(userRepository, role));
@@ -161,6 +167,13 @@ class PricesRenderingTest {
         assertThat(html.contains("action=\"/logout\"")).isNotEqualTo(role.equals("GUEST"));
         assertThat(html.contains("window.location.href = 'addPaperPrices'")).isEqualTo(role.equals("ADMIN"));
         assertThat(html.contains("value=\"0\" class=\"prices-action\"")).isEqualTo(role.equals("ADMIN"));
+        boolean admin = role.equals("ADMIN");
+        assertThat(html.contains("data-agency-api=\"/api/prices/lamination/agency\" data-actor=\"1\"")).isEqualTo(admin);
+        assertThat(html.contains("data-agency-edit=\"11\"")).isEqualTo(admin);
+        assertThat(html.contains("src=\"/js/prices-agency-editor.mjs\"")).isEqualTo(admin);
+        String agencyHeader = html.substring(html.indexOf("table-header-laminations-agency"),
+                html.indexOf("</tr>", html.indexOf("table-header-laminations-agency")));
+        assertThat(Pattern.compile("<th ").matcher(agencyHeader).results().count()).isEqualTo(admin ? 10 : 9);
     }
 
     private static void assertEnvelopesHidden(String html) {

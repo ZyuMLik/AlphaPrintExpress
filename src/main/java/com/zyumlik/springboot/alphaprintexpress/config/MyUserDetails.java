@@ -6,16 +6,19 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Arrays;
+import java.util.UUID;
 import java.util.Collection;
 
 public class MyUserDetails implements UserDetails {
     private final int accountId;
+    private final UUID accountInstanceUuid;
     private final String username;
     private final String password;
     private final Collection<SimpleGrantedAuthority> authorities;
 
     public MyUserDetails(MyUser user){
         this.accountId = user.getId();
+        this.accountInstanceUuid = user.getAccountInstanceUuid();
         this.username = user.getName();
         this.password = user.getPassword();
         this.authorities = user.getRoles() == null ? java.util.List.of() :
@@ -38,6 +41,8 @@ public class MyUserDetails implements UserDetails {
     public String getUsername() {
         return username;
     }
+
+    public UUID getAccountInstanceUuid() { return accountInstanceUuid; }
 
     public int getAccountId() { return accountId; }
 

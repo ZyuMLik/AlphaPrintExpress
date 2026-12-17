@@ -183,11 +183,46 @@ class AccountStateMvcTest {
         mvc.perform(get("/adminPanel").cookie(rememberCookie())).andExpect(status().isServiceUnavailable());
         verify(repository, never()).findAll();
     }
+    @Test void reusedNumericIdCannotInheritSessionOrRememberMe() throws Exception {
+        var cookie = rememberCookie();
+        var replacement = TestAccounts.account(1, "actor", "ROLE_SUPER_ADMIN,ROLE_ADMIN");
+        when(repository.findById(1L)).thenReturn(Optional.of(replacement));
+        when(repository.findByName("actor")).thenReturn(Optional.of(replacement));
+        mvc.perform(get("/adminPanel").session(session)).andExpect(status().isUnauthorized());
+        assertThat(session.isInvalid()).isTrue();
+        mvc.perform(get("/adminPanel").cookie(cookie)).andExpect(status().is3xxRedirection());
+    }
+
+    @Test void loginIssuesInstanceBoundCookieAndPasswordChangeInvalidatesIt() throws Exception {
+        actor.setPassword(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode("synthetic-login-pass"));
+        when(repository.findByName("actor")).thenReturn(Optional.of(actor));
+        var loggedIn = mvc.perform(post("/login").with(csrf())
+                        .param("username", "actor").param("password", "synthetic-login-pass").param("remember-me", "on"))
+                .andExpect(status().is3xxRedirection()).andReturn();
+        var cookie = loggedIn.getResponse().getCookie("remember-me");
+        assertThat(cookie).isNotNull();
+        assertThat(new String(Base64.getDecoder().decode(cookie.getValue()), StandardCharsets.UTF_8))
+                .contains(":APE-INSTANCE-1:");
+        mvc.perform(get("/adminPanel").cookie(cookie)).andExpect(status().isOk());
+        actor.setPassword(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode("synthetic-changed-pass"));
+        mvc.perform(get("/adminPanel").cookie(cookie)).andExpect(status().is3xxRedirection());
+    }
+
+    @Test void oldRememberMeFormatIsRejected() throws Exception {
+        when(repository.findByName("actor")).thenReturn(Optional.of(actor));
+        long expiry = System.currentTimeMillis() + 60000;
+        String old = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(("actor:" + expiry + ":synthetic-hash:test-only").getBytes(StandardCharsets.UTF_8)));
+        var cookie = new Cookie("remember-me", Base64.getEncoder().encodeToString(
+                ("actor:" + expiry + ":SHA256:" + old).getBytes(StandardCharsets.UTF_8)));
+        mvc.perform(get("/adminPanel").cookie(cookie)).andExpect(status().is3xxRedirection());
+    }
+
     Cookie rememberCookie() throws Exception {
         long expiry = System.currentTimeMillis() + 60000;
         String signature = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                .digest(("actor:" + expiry + ":synthetic-hash:test-only").getBytes(StandardCharsets.UTF_8)));
-        String token = "actor:" + expiry + ":SHA256:" + signature;
+                .digest(("APE-INSTANCE-1:" + actor.getAccountInstanceUuid() + ":actor:" + expiry + ":synthetic-hash:test-only").getBytes(StandardCharsets.UTF_8)));
+        String token = "actor:" + expiry + ":APE-INSTANCE-1:" + signature;
         return new Cookie("remember-me", Base64.getEncoder().encodeToString(token.getBytes(StandardCharsets.UTF_8)));
     }
 }

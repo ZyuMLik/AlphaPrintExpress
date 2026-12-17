@@ -58,7 +58,7 @@ class LoginControllerRegistrationTest {
     }
 
     @Test
-    void clientRoleAndIdAreIgnored() throws Exception {
+    void clientRoleIdAndInstanceAreIgnored() throws Exception {
         when(userRepository.findByName("new-user")).thenReturn(Optional.empty());
 
         mockMvc.perform(post("/saveUser")
@@ -66,11 +66,15 @@ class LoginControllerRegistrationTest {
                         .param("name", "new-user")
                         .param("password", "secret")
                         .param("id", "42")
+                        .param("accountInstanceUuid", "00000000-0000-4000-8000-000000000042")
                         .param("roles", "ROLE_SUPER_ADMIN"))
                 .andExpect(status().is3xxRedirection());
 
         MyUser saved = capturedUser();
         assertThat(saved.getId()).isZero();
+        assertThat(saved.getAccountInstanceUuid().version()).isEqualTo(4);
+        assertThat(saved.getAccountInstanceUuid()).isNotEqualTo(
+                java.util.UUID.fromString("00000000-0000-4000-8000-000000000042"));
         assertThat(saved.getRoles()).isEqualTo("ROLE_USER");
     }
 

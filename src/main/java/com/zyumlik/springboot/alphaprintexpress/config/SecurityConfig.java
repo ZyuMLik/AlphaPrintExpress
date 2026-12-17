@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.web.CalculatorReferenceController;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.web.CalculatorV2Controller;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.web.CalculatorV2PageController;
-import com.zyumlik.springboot.alphaprintexpress.controller.REST.AgencyLaminationTariffController;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.PaperEditorController;
 import com.zyumlik.springboot.alphaprintexpress.controller.REST.SessionContextController;
 import com.zyumlik.springboot.alphaprintexpress.service.MyUserDetailService;
@@ -29,7 +28,6 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.RememberMeServices;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
-import org.springframework.security.web.authentication.rememberme.TokenBasedRememberMeServices;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -42,8 +40,6 @@ import org.springframework.security.web.util.matcher.DispatcherTypeRequestMatche
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
 
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
@@ -86,8 +82,7 @@ public class SecurityConfig {
         }
         var calculateV2 = PathPatternRequestMatcher.withDefaults()
                 .matcher(HttpMethod.POST, CalculatorV2Controller.PATH);
-        var editAgencyTariff = PathPatternRequestMatcher.withDefaults()
-                .matcher(HttpMethod.PUT, AgencyLaminationTariffController.PATH + "/{id}");
+        var editAgencyTariff = AgencyTariffHttp.ROUTES;
         var csrfTokens = new CsrfTokenRequestHandler() {
             private final XorCsrfTokenRequestAttributeHandler delegate = new XorCsrfTokenRequestAttributeHandler();
 
@@ -110,20 +105,17 @@ public class SecurityConfig {
                     boolean csrfFailure = failure instanceof CsrfException;
                     if (csrfFailure) response.setHeader("X-APE-Request-Error", "csrf");
                     if (editAgencyTariff.matches(request)) {
-                        var problem = ProblemDetail.forStatus(HttpStatus.FORBIDDEN);
-                        problem.setProperty("code", csrfFailure ? "INVALID_CSRF" : "ACCESS_DENIED");
-                        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-                        json.writeValue(response.getOutputStream(), problem);
+                        AgencyTariffHttp.reject(request, response, json, 403, csrfFailure ? "INVALID_CSRF" : "ACCESS_DENIED");
                         return;
                     }
                     denied.handle(request, response, failure);
                 }))
-                .addFilterBefore(new AccountLookupFailureFilter(),
+                .addFilterBefore(new AgencyTariffHttp(), org.springframework.security.web.csrf.CsrfFilter.class)
+                .addFilterBefore(new AccountLookupFailureFilter(json),
                         org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter.class)
-                .addFilterAfter(new AccountStateFilter(repository, rememberMeKey),
+                .addFilterAfter(new AccountStateFilter(repository, rememberMeKey, json),
                         org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter.class)
-                .addFilterAfter(new ExpectedAccountFilter(), AccountStateFilter.class)
+                .addFilterAfter(new ExpectedAccountFilter(json), AccountStateFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(new AndRequestMatcher(
                                 new DispatcherTypeRequestMatcher(DispatcherType.ERROR),
@@ -228,11 +220,7 @@ public class SecurityConfig {
 
     @Bean
     RememberMeServices rememberMeServices(UserDetailsService userDetailsService) {
-        return new TokenBasedRememberMeServices(
-                rememberMeKey,
-                userDetailsService,
-                TokenBasedRememberMeServices.RememberMeTokenAlgorithm.SHA256
-        );
+        return new InstanceRememberMeServices(rememberMeKey, userDetailsService);
     }
 
 

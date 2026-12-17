@@ -1,39 +1,34 @@
 "use strict";
 
-let laminations = document.querySelectorAll(".laminations");
-const tableHeaderLaminations = document.querySelector(".table-header-laminations");
-let laminationsAgency = document.querySelectorAll(".laminations-agency")
-const tableHeaderLaminationsAgency = document.querySelector(".table-header-laminations-agency")
-// console.log(laminations)
-// console.log(tableHeaderLaminations)
+const specializedFilms = new Set([
+    "Рулонная Silk Feel", "Рулонная Silk Feel Ultra Bond", "Рулонная голографическая"
+]);
 
-laminationsSort(laminations, tableHeaderLaminations);
-laminationsSort(laminationsAgency, tableHeaderLaminationsAgency);
+function addLaminationHeadings(rows, columns) {
+    let previousGroup;
+    let previousSubgroup;
+    for (const row of rows) {
+        const name = row.cells[0].textContent.trim();
+        const ordinary = /^(Глянцевая|Матовая) (рулонная|пакетная)$/.exec(name);
+        const group = ordinary ? ordinary[1].toUpperCase() + " ЛАМИНАЦИЯ" :
+            specializedFilms.has(name) ? "СПЕЦИАЛИЗИРОВАННАЯ ЛАМИНАЦИЯ" : null;
+        const subgroup = ordinary && (ordinary[2] === "рулонная" ? "Рулонная" : "Пакетная");
 
-
-function laminationsSort (laminations, tableHeaderLaminations) {
-    laminations = Array.from(laminations).reverse();
-    laminations.forEach(lamRow =>{
-        tableHeaderLaminations.insertAdjacentElement("afterend", lamRow)
-
-
-        if (lamRow.innerText.includes("Глянцевая рулонная\t32")) {
-            tableHeaderLaminations.insertAdjacentHTML("afterend", `<tr><th colspan="9"> ГЛЯНЦЕВАЯ ЛАМИНАЦИЯ</th></tr><tr><th> Рулонная</th><th colspan="9"></th></tr>`)
+        if (group && group !== previousGroup) {
+            row.insertAdjacentHTML("beforebegin", `<tr><th colspan="${columns}">${group}</th></tr>`);
         }
-        if (lamRow.innerText.includes("Матовая рулонная\t32")) {
-            tableHeaderLaminations.insertAdjacentHTML("afterend", `<tr><th colspan="9"> МАТОВАЯ ЛАМИНАЦИЯ</th></tr><tr><th> Рулонная</th><th colspan="9"></th></tr>`)
+        if (subgroup && (group !== previousGroup || subgroup !== previousSubgroup)) {
+            row.insertAdjacentHTML("beforebegin",
+                `<tr><th>${subgroup}</th><th colspan="${columns - 1}"></th></tr>`);
         }
-        if (lamRow.innerText.includes("Рулонная Silk Feel\t28")) {
-            tableHeaderLaminations.insertAdjacentHTML("afterend", `<tr><th colspan="9">СПЕЦИАЛИЗИРОВАННАЯ ЛАМИНАЦИЯ</th></tr>`)
-        }
-        if (lamRow.innerText.includes("Глянцевая пакетная\t75")) {
-            tableHeaderLaminations.insertAdjacentHTML("afterend", `<tr><th>Пакетная</th><th colspan="9"></th></tr>`)
-        }
-        if (lamRow.innerText.includes("Матовая пакетная\t75")) {
-            tableHeaderLaminations.insertAdjacentHTML("afterend", `<tr><th>Пакетная</th><th colspan="9"></th></tr>`)
-        }
+        previousGroup = group;
+        previousSubgroup = subgroup;
+    }
+}
 
-        // if (lamRow.innerText === "Глянцевая рулонная\t32\t40\t26\t24\t21\t19\t16\t14") console.log("lamRow.innerText")
-
-    })
+for (const suffix of ["", "-agency"]) {
+    const header = document.querySelector(".table-header-laminations" + suffix);
+    if (header) {
+        addLaminationHeadings(document.querySelectorAll(".laminations" + suffix), header.cells.length);
+    }
 }

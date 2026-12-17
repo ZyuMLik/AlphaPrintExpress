@@ -12,6 +12,9 @@
     <script defer th:src="@{/js/papers-v2/navigation.js}"></script>
     <script defer th:src="@{/js/prices.js}"></script>
     <script defer th:src="@{/js/prices-scroll.js}"></script>
+    <script sec:authorize="hasAuthority('ROLE_ADMIN')" defer th:src="@{/js/request-feedback.js}"
+            th:attr="data-login-url=@{/login},data-session-url=@{/api/session-context}"></script>
+    <script sec:authorize="hasAuthority('ROLE_ADMIN')" type="module" th:src="@{/js/prices-agency-editor.mjs}"></script>
 </head>
 <body class="prices-page" data-theme="base">
 <div class="pv2-app prices-header">
@@ -266,9 +269,31 @@
     </section>
 
     <section class="prices-card prices-card--agency" aria-labelledby="prices-agency">
+        <th:block sec:authorize="hasAuthority('ROLE_ADMIN')">
+            <div class="prices-edit-feedback"
+                 th:attr="data-agency-api=@{/api/prices/lamination/agency},data-actor=${#authentication.principal.accountId},
+                          data-actor-instance=${#authentication.principal.accountInstanceUuid}">
+                <p id="prices-agency-message" class="prices-agency-notice" role="status" aria-atomic="true">
+                    <span data-agency-icon aria-hidden="true" hidden></span><span data-agency-message></span>
+                </p>
+                <div data-agency-resolution hidden>
+                    <p data-agency-current></p>
+                    <p>Чтобы применить цены из черновика, продолжите редактирование и снова нажмите «Сохранить».</p>
+                    <button class="prices-action" type="button" data-agency-accept>Принять цены сервера</button>
+                    <button class="prices-action" type="button" data-agency-rebase>Продолжить редактирование</button>
+                </div>
+                <div data-agency-recovery></div>
+                <p data-agency-detached hidden></p>
+                <button class="prices-action" type="button" data-agency-reload hidden>Сверить сохранение</button>
+                <button class="prices-action" type="button" data-agency-discard hidden>Закрыть черновик</button>
+                <p id="prices-agency-storage" data-agency-storage role="status" hidden>Черновик нельзя сохранить в браузере. Скопируйте введённые значения перед обновлением.</p>
+            </div>
+        </th:block>
         <header class="prices-card-header">
             <h2 id="prices-agency">Ламинация для РА</h2>
         </header>
+        <p id="prices-agency-context" class="prices-agency-context" data-agency-context
+           sec:authorize="hasAuthority('ROLE_ADMIN')" hidden></p>
         <div class="prices-scroll" aria-labelledby="prices-agency">
             <table class="prices-table prices-table--rates">
                 <tr class="table-header-laminations-agency prices-columns">
@@ -281,17 +306,27 @@
                     <th scope="col">100</th>
                     <th scope="col">250</th>
                     <th scope="col">500...</th>
+                    <th scope="col" sec:authorize="hasAuthority('ROLE_ADMIN')"><span class="visually-hidden">Действия</span></th>
                 </tr>
                 <tr class="laminations-agency" th:each="priceOfLaminationAgency : ${allPriceOfLaminationsAgency}">
                     <td th:text="${priceOfLaminationAgency.name}"></td>
                     <td><b th:text="${priceOfLaminationAgency.microns}"></b></td>
-                    <td th:text="${priceOfLaminationAgency.circulationUpTo1}"></td>
-                    <td th:text="${priceOfLaminationAgency.circulationUpTo10}"></td>
-                    <td th:text="${priceOfLaminationAgency.circulationUpTo25}"></td>
-                    <td th:text="${priceOfLaminationAgency.circulationUpTo50}"></td>
-                    <td th:text="${priceOfLaminationAgency.circulationUpTo100}"></td>
-                    <td th:text="${priceOfLaminationAgency.circulationUpTo250}"></td>
-                    <td th:text="${priceOfLaminationAgency.circulationUpTo500}"></td>
+                    <td data-agency-price="from1" th:text="${priceOfLaminationAgency.circulationUpTo1}"></td>
+                    <td data-agency-price="from10" th:text="${priceOfLaminationAgency.circulationUpTo10}"></td>
+                    <td data-agency-price="from25" th:text="${priceOfLaminationAgency.circulationUpTo25}"></td>
+                    <td data-agency-price="from50" th:text="${priceOfLaminationAgency.circulationUpTo50}"></td>
+                    <td data-agency-price="from100" th:text="${priceOfLaminationAgency.circulationUpTo100}"></td>
+                    <td data-agency-price="from250" th:text="${priceOfLaminationAgency.circulationUpTo250}"></td>
+                    <td data-agency-price="from500" th:text="${priceOfLaminationAgency.circulationUpTo500}"></td>
+                    <td class="prices-action-cell" sec:authorize="hasAuthority('ROLE_ADMIN')">
+                        <button class="prices-action prices-agency-pencil" type="button"
+                                th:attr="data-agency-edit=${priceOfLaminationAgency.id},
+                                         data-agency-tariff-instance=${priceOfLaminationAgency.tariffInstanceUuid},
+                                         aria-label=|Изменить тарифы: ${priceOfLaminationAgency.name}, ${priceOfLaminationAgency.microns} мкн|"
+                                title="Изменить тарифы">
+                            <svg th:replace="~{papers/v2/editor :: editIcon}"></svg>
+                        </button>
+                    </td>
                 </tr>
             </table>
         </div>

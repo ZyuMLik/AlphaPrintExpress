@@ -435,7 +435,7 @@ class SuperAdminMySqlIT {
         authenticate(a);
         assertThatThrownBy(() -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
             service.editUser(b.getId(), demotion("b"));
-            jdbc.update("insert into users (id, name, password, roles) values (?, ?, ?, ?)",
+            jdbc.update("insert into users (id, name, password, roles, account_instance_uuid) values (?, ?, ?, ?, UNHEX('00000000000040008000000000001000'))",
                     b.getId(), "duplicate", "synthetic-hash", "ROLE_USER");
         })).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class)
                 .satisfies(error -> assertThat(sqlErrorCode(error)).isEqualTo(1062));

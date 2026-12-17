@@ -1,6 +1,5 @@
 package com.zyumlik.springboot.alphaprintexpress.service.PricesService;
 
-import com.zyumlik.springboot.alphaprintexpress.dto.AgencyLaminationTariffRow;
 import com.zyumlik.springboot.alphaprintexpress.dto.AgencyLaminationTariffUpdate;
 import com.zyumlik.springboot.alphaprintexpress.dto.AgencyLaminationTariffUpdate.Prices;
 import com.zyumlik.springboot.alphaprintexpress.model.PriceOfLaminationAgency;
@@ -8,7 +7,7 @@ import com.zyumlik.springboot.alphaprintexpress.repository.PriceOfLaminationAgen
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class AgencyLaminationTariffEditor {
@@ -18,9 +17,15 @@ public class AgencyLaminationTariffEditor {
         this.repository = repository;
     }
 
-    @Transactional
-    public Optional<Outcome> update(int id, AgencyLaminationTariffUpdate update) {
-        return repository.findByIdForUpdate(id).map(row -> updateLockedRow(row, update));
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Outcome update(int id, UUID instance, AgencyLaminationTariffUpdate update) {
+        return repository.findByIdForUpdate(id)
+                .filter(row -> instance.equals(row.getTariffInstanceUuid()))
+                .map(row -> updateLockedRow(row, update)).orElse(null);
+    }
+
+    public void flush() {
+        repository.flush();
     }
 
     private static Outcome updateLockedRow(PriceOfLaminationAgency row, AgencyLaminationTariffUpdate update) {
@@ -28,7 +33,7 @@ public class AgencyLaminationTariffEditor {
                 row.getCirculationUpTo25(), row.getCirculationUpTo50(), row.getCirculationUpTo100(),
                 row.getCirculationUpTo250(), row.getCirculationUpTo500());
         if (!current.equals(update.original())) {
-            return new Outcome(true, new AgencyLaminationTariffRow(row.getId(), row.getName(), row.getMicrons(), current));
+            return new Outcome(true, current);
         }
 
         Prices updated = update.updated();
@@ -39,9 +44,9 @@ public class AgencyLaminationTariffEditor {
         row.setCirculationUpTo100(updated.from100());
         row.setCirculationUpTo250(updated.from250());
         row.setCirculationUpTo500(updated.from500());
-        return new Outcome(false, new AgencyLaminationTariffRow(row.getId(), row.getName(), row.getMicrons(), updated));
+        return new Outcome(false, updated);
     }
 
-    public record Outcome(boolean conflict, AgencyLaminationTariffRow row) {
+    public record Outcome(boolean conflict, Prices prices) {
     }
 }

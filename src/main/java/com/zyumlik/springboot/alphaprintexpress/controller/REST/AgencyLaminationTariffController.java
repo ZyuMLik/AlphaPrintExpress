@@ -1,125 +1,113 @@
 package com.zyumlik.springboot.alphaprintexpress.controller.REST;
 
+import com.zyumlik.springboot.alphaprintexpress.config.AgencyTariffHttp;
+import com.zyumlik.springboot.alphaprintexpress.config.MyUserDetails;
 import com.zyumlik.springboot.alphaprintexpress.dto.AgencyLaminationTariffUpdate;
-import com.zyumlik.springboot.alphaprintexpress.service.PricesService.AgencyLaminationTariffEditor;
+import com.zyumlik.springboot.alphaprintexpress.service.PricesService.AgencyTariffOperations;
 import jakarta.persistence.PersistenceException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.DataAccessException;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.TransactionException;
-import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
-
-import java.util.Collections;
-import java.util.List;
-import java.util.regex.Pattern;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 public class AgencyLaminationTariffController {
-    public static final String PATH = "/api/prices/lamination/agency";
-    private static final Pattern CANONICAL_ID = Pattern.compile("[1-9][0-9]{0,9}");
-    private final AgencyLaminationTariffEditor editor;
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AgencyLaminationTariffController.class);
+    public static final String PATH = AgencyTariffHttp.PATH;
+    private final AgencyTariffOperations operations;
 
-    public AgencyLaminationTariffController(AgencyLaminationTariffEditor editor) {
-        this.editor = editor;
+    public AgencyLaminationTariffController(AgencyTariffOperations operations) {
+        this.operations = operations;
     }
 
-    @PutMapping(path = PATH + "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE)
+    @PutMapping(path = PATH + "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<?> update(@PathVariable String id, @RequestBody AgencyLaminationTariffUpdate request,
-                                    HttpServletRequest http) {
-        var accepted = acceptedTypes(http);
-        if (qualityFor(accepted, MediaType.APPLICATION_JSON) == 0) {
-            return ResponseEntity.status(HttpStatus.NOT_ACCEPTABLE).build();
-        }
-
-        if (!CANONICAL_ID.matcher(id).matches()) {
-            return invalidRequest(http);
-        }
-        int rowId;
-        try {
-            rowId = Integer.parseInt(id);
-        } catch (NumberFormatException overflow) {
-            return invalidRequest(http);
-        }
-
-        var result = editor.update(rowId, request);
-        if (result.isEmpty()) {
-            return problemResponse(accepted, problem(HttpStatus.NOT_FOUND, "AGENCY_LAMINATION_NOT_FOUND",
-                    "Тарифная строка не найдена."));
-        }
-        var outcome = result.get();
-        if (outcome.conflict()) {
-            var conflict = problem(HttpStatus.CONFLICT, "AGENCY_LAMINATION_CONFLICT", "Тарифы уже изменились.");
-            conflict.setProperty("current", outcome.row());
-            return problemResponse(accepted, conflict);
-        }
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(outcome.row());
+                                    HttpServletRequest http, @AuthenticationPrincipal MyUserDetails account) {
+        return execute(id, request, http, account, false);
     }
 
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    ResponseEntity<ProblemDetail> invalidRequest(HttpServletRequest request) {
-        return problemResponse(acceptedTypes(request), problem(HttpStatus.BAD_REQUEST, "INVALID_AGENCY_LAMINATION_REQUEST",
-                "Проверьте идентификатор и оба набора тарифов."));
+    @PostMapping(path = PATH + AgencyTariffHttp.RECONCILE, consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<?> reconcile(@PathVariable String id, @RequestBody AgencyLaminationTariffUpdate request,
+                                       HttpServletRequest http, @AuthenticationPrincipal MyUserDetails account) {
+        return execute(id, request, http, account, true);
     }
 
-    @ExceptionHandler({DataAccessException.class, TransactionException.class, PersistenceException.class})
-    ResponseEntity<ProblemDetail> persistenceFailure(HttpServletRequest request) {
-        return problemResponse(acceptedTypes(request), problem(HttpStatus.INTERNAL_SERVER_ERROR,
-                "AGENCY_LAMINATION_WRITE_FAILED", "Сохранить тарифы не удалось."));
-    }
-
-    private static List<MediaType> acceptedTypes(HttpServletRequest request) {
-        return MediaType.parseMediaTypes(Collections.list(request.getHeaders(HttpHeaders.ACCEPT)));
-    }
-
-    private static double qualityFor(List<MediaType> accepted, MediaType representation) {
-        if (accepted.isEmpty()) {
-            return 1;
+    private ResponseEntity<?> execute(String id, AgencyLaminationTariffUpdate request, HttpServletRequest http,
+                                      MyUserDetails account, boolean reconcile) {
+        if (AgencyTariffHttp.quality(AgencyTariffHttp.accept(http), MediaType.APPLICATION_JSON) == 0) {
+            return problem(http, 406, "NOT_ACCEPTABLE", null);
         }
-        int specificity = -1;
-        double quality = 0;
-        for (var range : accepted) {
-            if (!range.includes(representation)
-                    || !range.getParameters().keySet().stream().allMatch("q"::equalsIgnoreCase)) {
-                continue;
-            }
-            int current = range.isWildcardType() ? 0 : range.getSubtype().equals("*") ? 1
-                    : range.isWildcardSubtype() ? 2 : 3;
-            // A more specific range controls the quality, including an explicit q=0.
-            if (current > specificity) {
-                specificity = current;
-                quality = range.getQualityValue();
-            } else if (current == specificity) {
-                quality = Math.max(quality, range.getQualityValue());
-            }
+        int expected = AgencyTariffHttp.id(AgencyTariffHttp.header(http, AgencyTariffHttp.EXPECTED));
+        var instance = AgencyTariffHttp.uuid(AgencyTariffHttp.header(http, AgencyTariffHttp.ACCOUNT_INSTANCE));
+        var tariff = AgencyTariffHttp.uuid(AgencyTariffHttp.header(http, AgencyTariffHttp.TARIFF_INSTANCE));
+        var key = AgencyTariffHttp.uuid(AgencyTariffHttp.header(http, AgencyTariffHttp.KEY));
+        if (!"1".equals(AgencyTariffHttp.header(http, AgencyTariffHttp.OPERATION_FORMAT))) {
+            return problem(http, 400, "UNSUPPORTED_OPERATION_FORMAT", null);
         }
-        return quality;
+        if (account == null) return problem(http, 401, "AUTHENTICATION_REQUIRED", null);
+        if (account.getAccountId() != expected || !instance.equals(account.getAccountInstanceUuid())) {
+            return problem(http, 403, "ACCOUNT_CHANGED", null);
+        }
+        var result = operations.execute(new AgencyTariffOperations.Command(key, expected, instance,
+                AgencyTariffHttp.id(id), tariff, request), reconcile);
+        if (reconcile || result.operation().state() == AgencyTariffOperations.State.APPLIED) {
+            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(result);
+        }
+        int status = result.operation().state() == AgencyTariffOperations.State.FAILED ? 404 : 409;
+        return problem(http, status, result.operation().code(), result);
     }
 
-    private static ResponseEntity<ProblemDetail> problemResponse(List<MediaType> accepted, ProblemDetail problem) {
-        double json = qualityFor(accepted, MediaType.APPLICATION_JSON);
-        double problemJson = qualityFor(accepted, MediaType.APPLICATION_PROBLEM_JSON);
-        if (json == 0 && problemJson == 0) {
-            return ResponseEntity.status(problem.getStatus()).build();
-        }
-        MediaType type = problemJson >= json ? MediaType.APPLICATION_PROBLEM_JSON : MediaType.APPLICATION_JSON;
-        return ResponseEntity.status(problem.getStatus()).contentType(type).body(problem);
+    @ExceptionHandler(AgencyTariffHttp.HeaderException.class)
+    ResponseEntity<?> invalidHeader(AgencyTariffHttp.HeaderException failure, HttpServletRequest request) {
+        return problem(request, failure.status(), "INVALID_OPERATION_HEADER", null);
     }
 
-    private static ProblemDetail problem(HttpStatus status, String code, String detail) {
-        var result = ProblemDetail.forStatusAndDetail(status, detail);
-        result.setProperty("code", code);
-        return result;
+    @ExceptionHandler({HttpMessageNotReadableException.class, IllegalArgumentException.class})
+    ResponseEntity<?> invalidRequest(HttpServletRequest request) {
+        return problem(request, 400, "INVALID_AGENCY_LAMINATION_REQUEST", null);
+    }
+
+    @ExceptionHandler(AgencyTariffOperations.BindingException.class)
+    ResponseEntity<?> binding(AgencyTariffOperations.BindingException failure, HttpServletRequest request) {
+        int status = failure.reason() == AgencyTariffOperations.Rejection.OPERATION_NOT_FOUND ? 404 : 409;
+        return problem(request, status, failure.reason().name(), null);
+    }
+
+    @ExceptionHandler({DataAccessException.class, TransactionException.class, PersistenceException.class, IllegalStateException.class,
+            jakarta.validation.ConstraintViolationException.class})
+    ResponseEntity<?> persistenceFailure(RuntimeException failure, HttpServletRequest request) {
+        var diagnosticId = java.util.UUID.randomUUID();
+        log.warn("Agency tariff operation unresolved, diagnostic={}, reason={}", diagnosticId,
+                failure.getClass().getSimpleName());
+        var type = AgencyTariffHttp.problemType(request);
+        if (type == null) return ResponseEntity.status(503).build();
+        var body = ProblemDetail.forStatus(HttpStatusCode.valueOf(503));
+        body.setProperty("code", "OPERATION_UNRESOLVED");
+        body.setProperty("diagnosticId", diagnosticId);
+        return ResponseEntity.status(503).contentType(type).body(body);
+    }
+
+    private static ResponseEntity<?> problem(HttpServletRequest request, int status, String code,
+                                             AgencyTariffOperations.Reply reply) {
+        var response = ResponseEntity.status(status);
+        if ("ACCOUNT_CHANGED".equals(code)) response.header("X-APE-Request-Error", "account-changed");
+        var type = AgencyTariffHttp.problemType(request);
+        if (type == null) return response.build();
+        var body = ProblemDetail.forStatus(HttpStatusCode.valueOf(status));
+        body.setProperty("code", code);
+        if (reply != null) {
+            body.setProperty("operation", reply.operation());
+            body.setProperty("current", reply.current());
+        }
+        return response.contentType(type).body(body);
     }
 }

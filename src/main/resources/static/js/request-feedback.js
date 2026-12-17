@@ -2,6 +2,7 @@
     const loginUrl = document.currentScript?.dataset.loginUrl ?? '/login';
     const contextUrl = document.currentScript?.dataset.sessionUrl;
     let refreshedContext;
+    let scopedContext;
     const messages = {
         unauthorized: 'Для продолжения войдите снова.',
         forbidden: contextUrl ? 'У текущей учётной записи недостаточно прав для этой операции.' :
@@ -27,7 +28,7 @@
         }
     }
 
-    async function request(url, options = {}, {timeout = 15000, empty = false} = {}) {
+    async function request(url, options = {}, {timeout = 15000, empty = false, inspectBody = false, jsonProblems = false} = {}) {
         const deadline = AbortSignal.timeout(timeout);
         const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
         let response;
@@ -49,10 +50,15 @@
                 throw new RequestError(kind, response.status);
             }
             const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+            const readJson = async () => {
+                if (!inspectBody) return response.json();
+                const body = await response.text();
+                return body.trim() ? JSON.parse(body) : undefined;
+            };
             if (!response.ok) {
                 let problem;
-                if (type === 'application/problem+json') {
-                    problem = await response.json();
+                if (type === 'application/problem+json' || (jsonProblems && type === 'application/json')) {
+                    problem = await readJson();
                 }
                 signal.throwIfAborted();
                 throw new RequestError('http', response.status, problem);
@@ -61,7 +67,7 @@
             if (type !== 'application/json') {
                 throw new RequestError(type === 'text/html' ? 'html' : 'invalid', response.status);
             }
-            const data = await response.json();
+            const data = await readJson();
             signal.throwIfAborted();
             return {status: response.status, data};
         } catch (error) {
@@ -73,7 +79,7 @@
         }
     }
 
-    async function refreshSession({actor, authority}) {
+    async function refreshSession({actor, actorInstance, authority}) {
         const context = new URL(contextUrl, document.baseURI);
         if (!contextUrl || context.origin !== location.origin) throw new RequestError('invalid');
         const {data} = await request(context, {
@@ -82,23 +88,30 @@
         if (typeof data?.csrfHeader !== 'string' || typeof data.csrfToken !== 'string' ||
             !(data.accountId === null || typeof data.accountId === 'string')) throw new RequestError('invalid');
         if (actor && data.accountId === null) throw new RequestError('unauthorized');
-        if (actor && data.accountId !== actor) throw new RequestError('account-changed');
+        if ((actor && data.accountId !== actor) || (actorInstance && data.accountInstanceUuid !== actorInstance)) {
+            throw new RequestError('account-changed');
+        }
         if (authority && data[authority] !== true) throw new RequestError('forbidden');
-        refreshedContext = data;
+        if (actorInstance) scopedContext = data;
+        else refreshedContext = data;
     }
 
     async function write(url, options, requestOptions, scope = {}) {
-        const {actor} = scope;
+        const {actor, actorInstance} = scope;
         const headers = {...options.headers};
         if (actor) headers['X-APE-Expected-Account'] = actor;
-        if (refreshedContext && (!actor || refreshedContext.accountId === actor)) {
-            headers[refreshedContext.csrfHeader] = refreshedContext.csrfToken;
+        if (actorInstance) headers['X-APE-Expected-Account-Instance'] = actorInstance;
+        const cached = actorInstance ? scopedContext : refreshedContext;
+        if (cached && (!actor || cached.accountId === actor) &&
+                (!actorInstance || cached.accountInstanceUuid === actorInstance)) {
+            headers[cached.csrfHeader] = cached.csrfToken;
         }
         try {
             return await request(url, {...options, headers}, requestOptions);
         } catch (error) {
             if (error.kind !== 'stale-csrf' || !contextUrl) throw error;
-            refreshedContext = undefined;
+            if (actorInstance) scopedContext = undefined;
+            else refreshedContext = undefined;
             try {
                 await refreshSession(scope);
             } catch (failure) {
@@ -161,8 +174,25 @@
     function clearDraft(key) {
         try {
             sessionStorage.removeItem(key);
+            return true;
         } catch {
-            // Storage can be unavailable in this tab.
+            return false;
+        }
+    }
+
+    function inspectDraft(key) {
+        let raw;
+        try {
+            raw = sessionStorage.getItem(key);
+        } catch {
+            return {unavailable: true};
+        }
+        try {
+            if (raw === null) return {draft: null};
+            const draft = JSON.parse(raw);
+            return draft && typeof draft === 'object' && !Array.isArray(draft) ? {draft} : {corrupt: true};
+        } catch {
+            return {corrupt: true};
         }
     }
 
@@ -189,5 +219,5 @@
     }
 
     window.apeRequest = {request, write, refreshSession, needsRecovery, showActions, RequestError,
-        saveDraft, readDraft, takeDraft, clearDraft, captureFields, restoreFields, preserveBeforeReload};
+        saveDraft, readDraft, takeDraft, clearDraft, inspectDraft, captureFields, restoreFields, preserveBeforeReload};
 })();
