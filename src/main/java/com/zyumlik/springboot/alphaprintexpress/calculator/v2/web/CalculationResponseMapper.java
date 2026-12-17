@@ -2,6 +2,9 @@ package com.zyumlik.springboot.alphaprintexpress.calculator.v2.web;
 
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.CalculateOrderResult;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.FinishedOrderMass;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.FullYield.Calculated;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.FullYield.Outcome;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.FullYield.Unavailable;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.LayoutInput;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.OrderCalculator;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.Pricing;
@@ -34,8 +37,10 @@ public final class CalculationResponseMapper {
                 ParameterSource.valueOf(calculated.sheetSource().name()),
                 ParameterSource.valueOf(calculated.intervalSource().name()), Currency.RUB, LengthUnit.MM, MassUnit.G);
 
-        var production = branch(result.production(), PriceBasis.PRODUCTION);
-        var commercial = result.commercial().map(variant -> branch(variant, PriceBasis.COMMERCIAL))
+        var fullYield = result.fullYield().map(value -> fullYield(value.outcome(),
+                request.lamination() instanceof OrderCalculator.NoLamination)).orElse(null);
+        var production = branch(result.production(), PriceBasis.PRODUCTION, fullYield);
+        var commercial = result.commercial().map(variant -> branch(variant, PriceBasis.COMMERCIAL, null))
                 .orElseGet(() -> new Branch(PriceBasis.COMMERCIAL, PlanStatus.NOT_APPLICABLE,
                         null, null, unavailable(List.of()), List.of()));
 
@@ -60,7 +65,17 @@ public final class CalculationResponseMapper {
                 mass(result.mass(), request.lamination() instanceof OrderCalculator.NoLamination), diagnostics);
     }
 
-    private static Branch branch(OrderCalculator.Variant variant, PriceBasis basis) {
+    private static FullYield fullYield(Outcome outcome, boolean unlaminated) {
+        if (outcome instanceof Calculated quote) {
+            return new FullYield(FullYieldStatus.CALCULATED, quote.quantity(), quote.additionalQuantity(),
+                    price(quote.production().price(), PriceBasis.PRODUCTION), mass(quote.mass(), unlaminated), List.of());
+        }
+        var failure = (Unavailable) outcome;
+        return new FullYield(FullYieldStatus.UNAVAILABLE, null, null, null, null,
+                List.of(DiagnosticMapper.fullYieldUnavailable(failure)));
+    }
+
+    private static Branch branch(OrderCalculator.Variant variant, PriceBasis basis, FullYield fullYield) {
         if (variant instanceof OrderCalculator.NoPlan failed) {
             return new Branch(basis, PlanStatus.NO_PLAN, null, null, unavailable(List.of()),
                     DiagnosticMapper.failure(failed.issues(), failed.failureKind()
@@ -80,7 +95,7 @@ public final class CalculationResponseMapper {
                     new CoverageBand(axis, decimal(band.startMm()), decimal(band.widthMm())));
         }).orElse(null);
         return new Branch(basis, PlanStatus.PLANNED, layout, lamination, price(planned.price(), basis),
-                DiagnosticMapper.issues(planned.warnings(), WARNING, PLANNING, basis));
+                DiagnosticMapper.issues(planned.warnings(), WARNING, PLANNING, basis), fullYield);
     }
 
     private static Price price(OrderCalculator.Price price, PriceBasis basis) {

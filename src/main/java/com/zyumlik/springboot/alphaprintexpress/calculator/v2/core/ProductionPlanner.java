@@ -189,6 +189,12 @@ public final class ProductionPlanner {
             return basis == requestedBasis && context.order().matchesCalculation(request);
         }
 
+        PlanApproval forFullYield(OrderCalculator.Plan full) {
+            var order = context.order().withQuantity(full.quantity());
+            return new PlanApproval(new PlanningContext(order, context.technology(), context.profile(),
+                    context.rollWidthWarning()), basis, full);
+        }
+
         boolean matchesContext(PlanApproval other) {
             return context.matches(other.context);
         }

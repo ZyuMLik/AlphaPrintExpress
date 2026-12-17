@@ -425,6 +425,81 @@ class CalculatorV2ControllerTest {
         assertNoInternalFields(result);
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = {125, 250})
+    void projectsProductionFullYieldFromOneReadWithoutReplacingTheOriginalQuote(int thickness) throws Exception {
+        var film = standardFilm.findAll().get(0);
+        film.setMicrons(thickness);
+        clearInvocations(standardFilm);
+        var result = quote(CARDS.replace("\"quantity\":60", "\"quantity\":100")
+                .replace("\"thicknessMicrons\":125", "\"thicknessMicrons\":" + thickness));
+        assertEquals(100, result.at("/order/quantity").intValue());
+        assertBranch(result, "production", "27", 4, "180", "1.8", "180");
+        assertText(result, "/selection/selectedTotalRubles", "180.0");
+        assertDecimalText(result, "/mass/paper/grams", "135");
+        assertText(result, "/production/lamination/rollWidthMm", "305");
+        assertTrue(result.at("/commercial/fullYield").isMissingNode());
+        var full = result.at("/production/fullYield");
+        assertText(full, "/status", "CALCULATED");
+        assertEquals(108, full.at("/quantity").intValue());
+        assertEquals(8, full.at("/additionalQuantity").intValue());
+        assertText(full, "/price/status", "AVAILABLE");
+        assertDecimalText(full, "/price/details/finishingRubles/CUTTING", "108");
+        assertDecimalText(full, "/price/details/rawTotalRubles", "188");
+        assertDecimalText(full, "/price/details/pricePerProductRubles", "1.7");
+        assertDecimalText(full, "/price/details/totalRubles", "183.6");
+        assertGrams(full, "/mass/paper", "145.8", "CONFIRMED");
+        assertGrams(full, "/mass/total", thickness == 125 ? "279.45" : "413.1", "ESTIMATED");
+        assertSingleRead();
+        verify(printing).findAll();
+        verify(standardFilm).findAll();
+        verify(finishing).findAll();
+        verifyNoInteractions(agencyFilm);
+    }
+
+    @Test
+    void fullYieldKeepsProSheetAndAgencyRates() throws Exception {
+        var agency = new PriceOfLaminationAgency();
+        agency.setId(42);
+        agency.setName("Матовая рулонная");
+        agency.setMicrons(125);
+        agency.setCirculationUpTo1(5);
+        when(agencyFilm.findAll()).thenReturn(List.of(agency));
+
+        var result = quote(manualSheet(CARDS.replace("\"quantity\":60", "\"quantity\":100")
+                .replace("\"priceList\":\"STANDARD\"", "\"priceList\":\"AGENCY\""), "324", "487"));
+        assertText(result, "/order/sheetSource", "MANUAL");
+        assertText(result, "/production/layout/capacity", "27");
+        assertEquals(4, result.at("/production/layout/requiredSheets").intValue());
+        assertEquals(108, result.at("/production/fullYield/quantity").intValue());
+        assertDecimalText(result, "/production/fullYield/price/details/laminationRubles", "20");
+        assertSingleRead();
+        verify(agencyFilm).findAll();
+        verifyNoInteractions(standardFilm);
+    }
+
+    @Test
+    void fullestOriginalOrderOmitsTheOptionalFullYieldProperty() throws Exception {
+        var result = quote(CARDS.replace("\"quantity\":60", "\"quantity\":135"));
+        assertTrue(result.at("/production/fullYield").isMissingNode());
+        assertTrue(result.at("/commercial/fullYield").isMissingNode());
+        assertSingleRead();
+    }
+
+    @Test
+    void fullYieldWithMissingRateKeepsProductionTechnologyAndMass() throws Exception {
+        when(finishing.findAll()).thenReturn(List.of());
+        var result = quote(CARDS.replace("\"quantity\":60", "\"quantity\":100"));
+        var full = result.at("/production/fullYield");
+        assertText(result, "/production/status", "PLANNED");
+        assertText(result, "/production/price/status", "UNAVAILABLE");
+        assertText(full, "/status", "CALCULATED");
+        assertEquals(108, full.at("/quantity").intValue());
+        assertText(full, "/price/status", "UNAVAILABLE");
+        assertText(full, "/mass/total/status", "ESTIMATED");
+        assertSingleRead();
+    }
+
     @Test
     void unprintedLaminatedCardsReturnCommercialSelectionWithoutReadingPrinting() throws Exception {
         var result = quote(CARDS.replace("4+0", "0+0").replace("\"priceBasis\":\"PRODUCTION\"", "\"priceBasis\":\"COMMERCIAL\""));
@@ -479,6 +554,8 @@ class CalculatorV2ControllerTest {
         when(technology.snapshot()).thenReturn(withPhysicalRolls(List.of()));
         var result = quote(CARDS.replace("\"priceBasis\":\"PRODUCTION\"", "\"priceBasis\":\"COMMERCIAL\""));
         assertText(result, "/production/status", "NO_PLAN");
+        assertTrue(result.at("/production/fullYield").isMissingNode());
+        assertTrue(result.at("/commercial/fullYield").isMissingNode());
         assertCodes(result.at("/production/diagnostics"), "NO_COMPATIBLE_ROLL", "INFEASIBLE");
         assertText(result, "/commercial/price/details/totalRubles", "102.0");
         assertFalse(result.at("/selection/commercialSelectable").booleanValue());
@@ -751,6 +828,13 @@ class CalculatorV2ControllerTest {
         assertEquals(100_000_001, result.at("/production/layout/rows").intValue());
         assertEquals(100_000_001, result.at("/production/layout/columns").intValue());
         assertEquals(1, result.at("/production/layout/requiredSheets").intValue());
+        assertText(result, "/production/price/status", "AVAILABLE");
+        var full = result.at("/production/fullYield");
+        assertText(full, "/status", "UNAVAILABLE");
+        assertTrue(full.at("/quantity").isMissingNode());
+        assertTrue(full.at("/price").isMissingNode());
+        assertText(full, "/diagnostics/0/code", "FULL_YIELD_QUANTITY_LIMIT_EXCEEDED");
+        assertText(full, "/diagnostics/0/parameters/LIMIT", "2147483647");
         assertTrue(result.toString().length() < 5000);
     }
 

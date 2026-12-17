@@ -580,6 +580,10 @@
     margin-block-start: .375rem;
 }
 
+.ape-calculator-v2 .cv2-bases[data-three-variants] #cv2-full-yield {
+    grid-column: 1 / -1;
+}
+
 .ape-calculator-v2 .cv2-basis {
     min-inline-size: 0;
     padding: .25rem .375rem;

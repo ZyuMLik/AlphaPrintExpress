@@ -24,7 +24,9 @@ final class DefaultOrderCalculator implements OrderCalculator {
         var production = priceVariant(request, planning.production(), Pricing.PriceBasis.PRODUCTION, warning);
         var commercial = planning.commercial()
                 .map(outcome -> priceVariant(request, outcome, Pricing.PriceBasis.COMMERCIAL, warning));
-        return new Result(request, production, commercial, warning);
+        var fullYield = production instanceof Planned actual
+                ? FullYield.calculate(request, actual, pricing, pricingSettings) : Optional.<FullYield>empty();
+        return new Result(request, production, commercial, warning, fullYield);
     }
 
     private Variant priceVariant(Request request, ProductionPlanner.Outcome outcome, Pricing.PriceBasis basis,

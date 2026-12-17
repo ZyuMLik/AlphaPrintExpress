@@ -3,6 +3,7 @@ package com.zyumlik.springboot.alphaprintexpress.calculator.v2.web;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.CalculateOrderResult;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.application.TariffCatalog;
 import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.CalculationIssue;
+import com.zyumlik.springboot.alphaprintexpress.calculator.v2.core.FullYield;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -74,6 +75,17 @@ final class DiagnosticMapper {
         return diagnostic("SRA3_SHEET_OVERRIDE", WARNING, TECHNOLOGY, "sheetMm", null, Map.of(),
                 "Выбранный материал поставляется в формате SRA3 (320×450 мм). Указанный вручную размер листа "
                         + "отличается от стандартного формата материала. Проверьте возможность производства.");
+    }
+
+    static DiagnosticDto fullYieldUnavailable(FullYield.Unavailable failure) {
+        if (failure == FullYield.Unavailable.QUANTITY_LIMIT_EXCEEDED) {
+            return diagnostic("FULL_YIELD_QUANTITY_LIMIT_EXCEEDED", WARNING, PLANNING, "fullYield.quantity",
+                    CalculationRequestDto.PriceBasis.PRODUCTION, Map.of(LIMIT, Integer.toString(Integer.MAX_VALUE)),
+                    "Полный тираж превышает максимально допустимое количество изделий.");
+        }
+        return diagnostic("FULL_YIELD_PLAN_UNAVAILABLE", WARNING, PLANNING, null,
+                CalculationRequestDto.PriceBasis.PRODUCTION, Map.of(),
+                "Не удалось подтвердить производственный план для полного тиража.");
     }
 
     static DiagnosticDto rollWarning(CalculationIssue issue) {

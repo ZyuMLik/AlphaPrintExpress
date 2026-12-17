@@ -26,6 +26,7 @@ public record CalculationResponseDto(
     public enum LengthUnit { MM }
     public enum MassUnit { G }
     public enum PlanStatus { PLANNED, NO_PLAN, NOT_APPLICABLE }
+    public enum FullYieldStatus { CALCULATED, UNAVAILABLE }
     public enum PriceStatus { AVAILABLE, UNAVAILABLE }
     public enum PrintSide { COLOR, MONOCHROME }
     public enum MassStatus { CONFIRMED, ESTIMATED, DATA_UNAVAILABLE, NOT_APPLICABLE, INVALID_INPUT }
@@ -40,15 +41,43 @@ public record CalculationResponseDto(
     public record Dimensions(String width, String height) {}
 
     public record Branch(PriceBasis basis, PlanStatus status, Layout layout, Lamination lamination, Price price,
-                         List<DiagnosticDto> diagnostics) {
+                         List<DiagnosticDto> diagnostics,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) FullYield fullYield) {
+        public Branch(PriceBasis basis, PlanStatus status, Layout layout, Lamination lamination, Price price,
+                      List<DiagnosticDto> diagnostics) {
+            this(basis, status, layout, lamination, price, diagnostics, null);
+        }
+
         public Branch {
             Objects.requireNonNull(status, "status");
             Objects.requireNonNull(price, "price");
             diagnostics = List.copyOf(diagnostics);
             boolean planned = status == PlanStatus.PLANNED;
+            if (fullYield != null && (!planned || basis != PriceBasis.PRODUCTION)) {
+                throw new IllegalArgumentException("Full yield requires the planned production branch");
+            }
             if (planned != (layout != null)
                     || (!planned && (lamination != null || price.status() == PriceStatus.AVAILABLE))) {
                 throw new IllegalArgumentException("An available price and lamination require a layout");
+            }
+        }
+    }
+
+    /** Quantities and layout refer to the same physical sheets as the parent production branch. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record FullYield(FullYieldStatus status, Integer quantity, Integer additionalQuantity,
+                            Price price, Mass mass, List<DiagnosticDto> diagnostics) {
+        public FullYield {
+            Objects.requireNonNull(status, "status");
+            diagnostics = List.copyOf(diagnostics);
+            if (status == FullYieldStatus.CALCULATED) {
+                if (quantity == null || additionalQuantity == null || additionalQuantity <= 0
+                        || quantity <= additionalQuantity || price == null || mass == null) {
+                    throw new IllegalArgumentException("A calculated full yield requires quantities, price outcome and mass");
+                }
+            } else if (quantity != null || additionalQuantity != null || price != null || mass != null
+                    || diagnostics.isEmpty()) {
+                throw new IllegalArgumentException("An unavailable full yield carries diagnostics only");
             }
         }
     }
