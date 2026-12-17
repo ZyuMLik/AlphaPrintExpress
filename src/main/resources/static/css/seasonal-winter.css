@@ -48,43 +48,23 @@
 :where(body.papers-v2) .pv2-shakti-hat {
   display: none;
 }
-/* Шакти: колпак вне CSS Grid */
-:where(body.papers-v2.ape-winter) .pv2-fact {
-  position: relative;
-}
 
-:where(body.papers-v2.ape-winter) .pv2-fact > .pv2-shakti-hat {
+:where(body.papers-v2.ape-winter) .pv2-shakti-portrait > .pv2-shakti-hat {
   display: block;
   position: absolute;
-  grid-area: auto;
-  top: -9px;
-  left: calc(var(--fact-padding) + var(--portrait-width) * .29);
-  width: 52px;
-  height: 44px;
-  margin: 0;
+  top: 1.4%;
+  left: 31%;
+  width: 30%;
+  aspect-ratio: 52 / 48;
   background: url("/img/papers-v2/santa-hat.svg") center / contain no-repeat;
   transform: rotate(-14deg);
   pointer-events: none;
   z-index: 5;
 }
 
-/* На узких экранах пока скрываем до отдельной приладки */
-@media (max-width: 38rem) {
-  :where(body.papers-v2.ape-winter) .pv2-fact > .pv2-shakti-hat {
-    display: none;
-  }
-}
-
-/* APE winter: wide-screen hat alignment */
+/* APE winter: wide-screen logo hat alignment */
 @media (min-width: 76.01rem) {
   :is(body.papers-v2, body.calculator-v2-page, body.prices-page).ape-winter .pv2-brand-logo::after {
     left: 37%;
-  }
-
-  :where(body.papers-v2.ape-winter) .pv2-fact > .pv2-shakti-hat {
-    left: calc(var(--fact-padding) + var(--portrait-width) * .31);
-    width: 52px;
-    height: 48px;
-    aspect-ratio: auto;
   }
 }

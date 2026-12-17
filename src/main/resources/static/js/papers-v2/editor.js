@@ -532,6 +532,10 @@
             updateTable(state, paper);
             saved.textContent = 'Изменения сохранены.';
             state.busy = false;
+            const {opener} = state;
+            if (Object.hasOwn(opener.dataset, 'editPaper') && opener.isConnected && !opener.closest('[hidden]')) {
+                opener.classList.add('pv2-edit-paper-save-return');
+            }
             dialog.close();
             return;
         }
@@ -677,6 +681,18 @@
         const target = opener.isConnected && !opener.closest('[hidden]') ? opener :
             (replacement ?? document.querySelector('#paperSearch'));
         target.focus({preventScroll: true});
+    });
+    stock.addEventListener('focusout', event => {
+        event.target.classList.remove('pv2-edit-paper-save-return');
+    });
+    stock.addEventListener('keydown', event => {
+        if (!event.target.classList.contains('pv2-edit-paper-save-return')) return;
+        // A held Enter can repeat after the save completes and focus returns.
+        if (event.key === 'Enter' && event.repeat) {
+            event.preventDefault();
+            return;
+        }
+        event.target.classList.remove('pv2-edit-paper-save-return');
     });
     for (const button of stock.querySelectorAll('[data-edit-paper]')) {
         button.prepend(button.nextElementSibling);

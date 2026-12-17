@@ -5,8 +5,10 @@
          th:attr="data-shakti-module=${shaktiFactsLab == true} ? @{/js/papers-v2/shakti-lab/rotation.mjs} : @{/js/papers-v2/shakti/rotation.mjs},
                   data-shakti-ordinary=${shaktiFactsLab == true} ? @{/js/papers-v2/shakti-lab/ordinary.json} : @{/js/papers-v2/shakti/ordinary.v2.json},
                   data-shakti-special=${shaktiFactsLab == true} ? @{/js/papers-v2/shakti-lab/special.json} : @{/js/papers-v2/shakti/special.v2.json}">
-  <img class="pv2-shakti-image" th:src="@{/img/papers-v2/shakti-professor.png}" width="1122" height="1402" alt="Профессор Шакти в очках и белом халате">
-  <span class="pv2-shakti-hat" aria-hidden="true"></span>
+  <div class="pv2-shakti-portrait">
+    <img class="pv2-shakti-image" th:src="@{/img/papers-v2/shakti-professor.png}" width="1122" height="1402" alt="Профессор Шакти в очках и белом халате">
+    <span class="pv2-shakti-hat" aria-hidden="true"></span>
+  </div>
   <div class="pv2-factsbody">
     <div class="pv2-fact-copy" aria-live="polite" aria-atomic="true">
       <h2 class="pv2-facts-title" id="factTitle"><span aria-hidden="true">🐾</span> <span data-fact-heading>Факт от Шакти</span></h2>

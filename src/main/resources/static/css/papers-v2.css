@@ -283,7 +283,8 @@ body.papers-v2, body.calculator-v2-page, body.prices-page {
   height: auto;
 }
 
-:where(body.papers-v2) .pv2-fact > .pv2-shakti-image {
+:where(body.papers-v2) .pv2-fact > .pv2-shakti-portrait {
+  position: relative;
   align-self: end;
   margin-block-start: calc(-1 * var(--fact-padding) - .75rem);
   /* The coat ends 131 source pixels above the PNG's bottom edge. */
@@ -1170,7 +1171,7 @@ body.papers-v2, body.calculator-v2-page, body.prices-page {
   :where(body.papers-v2) .pv2-factsbody { display: contents; }
   :where(body.papers-v2) .pv2-fact-copy { grid-area: copy; }
   :where(body.papers-v2) .pv2-facts-text { min-block-size: 5.6em; }
-  :where(body.papers-v2) .pv2-fact > .pv2-shakti-image { grid-area: portrait; margin-block-start: 0; }
+  :where(body.papers-v2) .pv2-fact > .pv2-shakti-portrait { grid-area: portrait; margin-block-start: 0; }
 
   :where(body.papers-v2) .pv2-factfooter {
     grid-area: footer;
@@ -1206,6 +1207,7 @@ body.papers-v2, body.calculator-v2-page, body.prices-page {
 }
 
 :where(body.papers-v2) .pv2-edit-paper:hover { color: var(--action-text); }
+:where(body.papers-v2) .pv2-edit-paper-save-return:focus-visible { outline: none; }
 :where(body.papers-v2) .pv2-edit-paper[hidden],
 :where(body.papers-v2) .pv2-editor-recovery[hidden] { display: none; }
 :where(body.papers-v2) .pv2-edit-paper .pv2-icon-svg { flex: 0 0 1rem; color: var(--action-text); }
