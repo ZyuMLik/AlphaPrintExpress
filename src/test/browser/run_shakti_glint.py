@@ -11,7 +11,19 @@ from run_shakti_ui import seed_threshold, wait_ready, in_page, snapshot
 
 RESOURCES = Path(__file__).resolve().parents[2] / "main/resources"
 fragments = (RESOURCES / "templates/papers/v2/fragments.html").read_text(encoding="utf-8")
-card = fragments[fragments.index('<section class="pv2-fact"'):fragments.index('<th:block th:fragment="filters"')]
+
+
+def fragment(name):
+    match = re.search(
+        rf'<(?P<tag>[a-z][\w-]*)\b[^>]*\bth:fragment="{name}"[^>]*>.*?</(?P=tag)>',
+        fragments, re.DOTALL,
+    )
+    assert match, f"Missing Papers fragment: {name}"
+    return match.group()
+
+
+card = fragment("shaktiFact") + fragment("shaktiDialog")
+card = card.replace('th:src="@{/img/papers-v2/shakti-professor.png}"', 'src="/professor.png"')
 card = re.sub(r'\bth:[\w-]+="[^"]*"', '', card)
 card = card.replace('data-fact-kind="loading"',
                     'data-fact-kind="loading" data-shakti-module="/rotation.mjs" '
@@ -30,12 +42,16 @@ class CardFixture(Fixture):
             "/card.mjs": ("text/javascript", "static/js/papers-v2/shakti-card.mjs"),
             "/ui.js": ("text/javascript", "static/js/papers-v2/ui.js"),
             "/papers.css": ("text/css", "static/css/papers-v2.css"),
+            "/winter.css": ("text/css", "static/css/seasonal-winter.css"),
+            "/professor.png": ("image/png", "static/img/papers-v2/shakti-professor.png"),
+            "/img/papers-v2/santa-hat.svg": ("image/svg+xml", "static/img/papers-v2/santa-hat.svg"),
         }
         if self.path in ("/card", "/missing-card"):
             mime = "text/html; charset=utf-8"
             module = "/card.mjs" if self.path == "/card" else "/missing.mjs"
             body = (f"""<!doctype html><meta charset="utf-8"><title>Shakti lab</title>
-                <link rel="stylesheet" href="/papers.css"><script defer src="/ui.js"></script>
+                <link rel="stylesheet" href="/papers.css"><link rel="stylesheet" href="/winter.css">
+                <script defer src="/ui.js"></script>
                 <script id="shaktiCardModule" type="module" src="{module}"></script>
                 <body class="papers-v2" data-theme="base">
                 <nav class="pv2-nav"><button id="menuToggle" hidden></button><div id="sectionLinks"></div></nav>
@@ -151,6 +167,31 @@ def check(browser, origin, reduced, server):
           "PASS one glint, replay, biography, network budget and 320/420 CSS px", flush=True)
 
 
+def check_hat(browser):
+    assert browser.script("""
+        const portrait = document.querySelector('.pv2-shakti-portrait');
+        const hat = portrait.querySelector('.pv2-shakti-hat');
+        const fact = document.querySelector('.pv2-fact');
+        const text = document.querySelector('#factText');
+        const sample = () => {
+            const p = portrait.getBoundingClientRect();
+            const h = hat.getBoundingClientRect();
+            return [(h.x-p.x)/p.width, (h.y-p.y)/p.height, h.width/p.width, h.height/p.height];
+        };
+        if (getComputedStyle(hat).display !== 'none') return false;
+        document.body.classList.add('ape-winter');
+        text.textContent = 'Короткий факт.';
+        const shortHeight = fact.getBoundingClientRect().height;
+        const short = sample();
+        text.textContent = ('Длинный многострочный факт о любимых животных. ').repeat(40);
+        const longHeight = fact.getBoundingClientRect().height;
+        const long = sample();
+        return hat.offsetParent === portrait && longHeight > shortHeight && short[2] > 0 &&
+            long.every((value, i) => Math.abs(value-short[i]) < 0.001);
+    """), "Winter hat should stay fixed relative to the portrait as the fact grows"
+    print("PASS winter hat on short and long cards, hidden in the ordinary theme", flush=True)
+
+
 if __name__ == "__main__":
     with ThreadingHTTPServer(("127.0.0.1", 0), CardFixture) as server:
         thread = Thread(target=server.serve_forever, daemon=True)
@@ -163,6 +204,7 @@ if __name__ == "__main__":
                     origin = f"http://127.0.0.1:{server.server_port}"
                     check(browser, origin, reduced, server)
                     if not reduced:
+                        check_hat(browser)
                         navigate(browser, origin, "/missing-card")
                         browser.wait_for("return document.querySelector('.pv2-fact').dataset.factKind === 'fallback';")
                         assert browser.script("""
