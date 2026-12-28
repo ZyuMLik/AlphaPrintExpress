@@ -424,6 +424,15 @@ body.papers-v2, body.calculator-v2-page, body.prices-page {
   pointer-events: none;
 }
 
+/* Keep the catalogue controls above the scrolling table, outside its overflow container. */
+:where(body.papers-v2) .pv2-filters {
+  display: flow-root;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: var(--page-bg) fixed;
+}
+
 :where(body.papers-v2) .pv2-tabs {
   display: flex;
   flex-wrap: wrap;
