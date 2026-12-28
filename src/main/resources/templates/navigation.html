@@ -21,9 +21,6 @@
         <th:block th:replace="~{navigation :: calculators(${section}, null)}"></th:block>
       </ul>
     </details>
-    <a class="pv2-navlink" th:href="@{/aboutCompany}">
-      <svg class="pv2-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7h.01"/></svg> <span>О компании</span>
-    </a>
   </nav>
   <div class="pv2-navright">
     <a class="pv2-brand-logo" th:href="${paperBrandPath != null} ? @{${paperBrandPath}} : @{/}">

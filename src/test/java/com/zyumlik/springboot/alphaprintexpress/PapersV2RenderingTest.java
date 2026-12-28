@@ -81,7 +81,7 @@ class PapersV2RenderingTest {
                 "src=\"/img/papers-v2/ape-logo.svg\"",
                 "src=\"/img/papers-v2/shakti-professor.png\"",
                 "src=\"/img/papers-v2/shakti-professor-full.png\"",
-                "href=\"/login\"", "href=\"/addUser\"", "href=\"/prices\"", "href=\"/aboutCompany\"",
+                "href=\"/login\"", "href=\"/addUser\"", "href=\"/prices\"",
                 "href=\"/calculatorCutting\"", "href=\"/plotterCircles\"",
                 "href=\"/calculator/v2\"", "href=\"/calculatorPrices\"", "href=\"/calculatorPricesBrochures\"",
                 "href=\"/papersKrilova\"", "href=\"/papersMarksa\"",
@@ -94,7 +94,7 @@ class PapersV2RenderingTest {
                 "data-shakti-ordinary=\"/js/papers-v2/shakti/ordinary.v2.json\"",
                 "data-shakti-special=\"/js/papers-v2/shakti/special.v2.json\"",
                 "Семь раз отмерь, один раз напечатай. А потом дай коту проверить!")
-                .doesNotContain("action=\"/logout\"", "href=\"/adminPanel\"",
+                .doesNotContain("action=\"/logout\"", "href=\"/adminPanel\"", "href=\"/aboutCompany\"",
                         "/css/bootstrap.css", "/js/blocks.js", "th:fragment=", "th:each=",
                         "shakti-lab/");
         assertThat(html).contains("href=\"/papers\" aria-current=\"page\"")

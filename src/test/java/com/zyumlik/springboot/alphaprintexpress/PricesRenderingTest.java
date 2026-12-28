@@ -153,8 +153,9 @@ class PricesRenderingTest {
         assertThat(html.contains("<header class=\"pv2-nav\">")).isTrue();
         assertThat(html.contains("href=\"/prices\" aria-current=\"page\"")).isTrue();
         assertThat(html.contains("src=\"/img/papers-v2/ape-logo.svg\"")).isTrue();
-        assertThat(List.of("/papers", "/calculator/v2", "/aboutCompany").stream()
+        assertThat(List.of("/papers", "/calculator/v2").stream()
                 .allMatch(link -> html.contains("href=\"" + link + "\""))).isTrue();
+        assertThat(html).doesNotContain("href=\"/aboutCompany\"");
         assertThat(List.of("/css/papers-v2.css", "/css/seasonal-winter.css", "/css/prices.css",
                         "/js/papers-v2/navigation.js", "/js/papers-v2/seasonal-winter.js", "/js/prices.js", "/js/prices-scroll.js").stream()
                 .allMatch(html::contains)).isTrue();
