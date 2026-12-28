@@ -76,7 +76,7 @@ def in_page(browser, source):
     """, source)
 
 
-def seed_threshold(browser, count=99):
+def seed_threshold(browser, count=24):
     assert browser.script("""
         const [count, done] = arguments;
         sessionStorage.removeItem('ape.shakti.manual-view');
@@ -104,7 +104,7 @@ def check_threshold_and_biography(browser):
     wait_ready(browser)
     daily = shown(browser)
     state = snapshot(browser)
-    assert daily["kind"] == "ordinary" and state["ordinaryCount"] == 100
+    assert daily["kind"] == "ordinary" and state["ordinaryCount"] == 25
     assert state["daily"]["id"] == daily["id"]
     assert browser.script("""
         const source = document.querySelector('[data-fact-source]');

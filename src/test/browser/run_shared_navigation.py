@@ -148,7 +148,7 @@ def geometry(browser):
 
 def check_controls(browser, narrow, *, links_open=False, check_hits=True):
     visible = geometry(browser)
-    assert len(visible) == 2 + narrow + (4 if not narrow or links_open else 0), visible
+    assert len(visible) == 2 + narrow + (3 if not narrow or links_open else 0), visible
     assert all(rect["inViewport"] and (rect["hit"] or not check_hits) for rect in visible), visible
     for i, a in enumerate(visible):
         for b in visible[i + 1:]:
@@ -197,6 +197,10 @@ def check(browser, page, user, width, winter):
     assert browser.script("return matchMedia('(max-width: 56rem)').matches;") == narrow
     assert browser.script("return document.body.classList.contains('ape-winter');") == winter
     check_controls(browser, narrow)
+    assert browser.script("""
+        return !document.querySelector('.pv2-nav a[href$="/aboutCompany"]') &&
+            [...document.querySelectorAll('#sectionLinks > a')].length === 2;
+    """)
     if page == "/prices":
         assert browser.script("return !!document.querySelector('[onclick*=addPaperPrices]');") == USERS.get(user, False)
     if narrow:

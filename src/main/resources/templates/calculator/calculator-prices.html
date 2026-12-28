@@ -6,7 +6,6 @@
 
     <th:block th:replace="~{blocks :: bootstrap}"></th:block>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
     <script defer th:src="@{/js/request-feedback.js}" th:attr="data-login-url=@{/login},data-session-url=@{/api/session-context}"></script>
     <script defer th:src="@{/js/calculator/calculatorPrices.js}"></script>
 
@@ -285,38 +284,38 @@
 
 
 <script>
-    $("#dimensionsProduct").change(function(e) {
-        $("input[name='widthProduct']").val(e.target.value.split("x").at(0));
-        $("input[name='heightProduct']").val(e.target.value.split("x").at(1));
+    document.querySelector("#dimensionsProduct").addEventListener("change", function(e) {
+        const [width, height = ""] = e.target.value.split("x");
+        document.querySelector("input[name='widthProduct']").value = width;
+        document.querySelector("input[name='heightProduct']").value = height;
         if (e.target.value == "90x50") {
-            $("input[name='cutMarksDistance']").val("2.5")
+            document.querySelector("input[name='cutMarksDistance']").value = "2.5";
+        } else {
+            document.querySelector("input[name='cutMarksDistance']").value = "3";
         }
-        else {$("input[name='cutMarksDistance']").val("3")}
     });
 
-    $("#dimensionsPaper").change(function(e) {
-        $("input[name='widthPaper']").val(e.target.value.split("x").at(0));
-        $("input[name='heightPaper']").val(e.target.value.split("x").at(1));
-        if ((e.target.value == "324x470" && (dimensionsProduct.value == "90x50")) ||
-            (e.target.value == "324x487" && (dimensionsProduct.value == "90x50"))) {
-            $("input[name='cutMarksDistance']").val("2.5")
+    document.querySelector("#dimensionsPaper").addEventListener("change", function(e) {
+        const [width, height = ""] = e.target.value.split("x");
+        document.querySelector("input[name='widthPaper']").value = width;
+        document.querySelector("input[name='heightPaper']").value = height;
+        const productFormat = document.querySelector("#dimensionsProduct").value;
+        if ((e.target.value == "324x470" || e.target.value == "324x487") && productFormat == "90x50") {
+            document.querySelector("input[name='cutMarksDistance']").value = "2.5";
+        } else {
+            document.querySelector("input[name='cutMarksDistance']").value = "3";
         }
-        else {$("input[name='cutMarksDistance']").val("3")}
     });
 
-    $("#namePaper").change(function(e) {
-        // $("input[name='widthProduct']").val(e.target.value.split("x").at(0));
-        // $("input[name='heightProduct']").val(e.target.value.split("x").at(1));
+    document.querySelector("#namePaper").addEventListener("change", function(e) {
         if (e.target.value == "Color Copy/Colotech" || e.target.value == "С/к плёнка белая и прозрачная"
                 || e.target.value == "Пластик белый Синк" || e.target.value == "Пластик прозрачный Кернау") {
-            $("input[name='widthPaper']").val("320")
-            $("input[name='heightPaper']").val("450")
+            document.querySelector("input[name='widthPaper']").value = "320";
+            document.querySelector("input[name='heightPaper']").value = "450";
         } else {
-            $("input[name='widthPaper']").val("324")
-            $("input[name='heightPaper']").val("487")
+            document.querySelector("input[name='widthPaper']").value = "324";
+            document.querySelector("input[name='heightPaper']").value = "487";
         }
-
-
     });
 
 

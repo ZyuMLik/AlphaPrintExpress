@@ -38,7 +38,7 @@ class CardFixture(Fixture):
                 <link rel="stylesheet" href="/papers.css"><script defer src="/ui.js"></script>
                 <script id="shaktiCardModule" type="module" src="{module}"></script>
                 <body class="papers-v2" data-theme="base">
-                <button id="menuToggle" hidden></button><div id="sectionLinks"></div>
+                <nav class="pv2-nav"><button id="menuToggle" hidden></button><div id="sectionLinks"></div></nav>
                 <main class="pv2-app">""" + card +
                     '<div id="stockScroll"><table></table></div><div id="scrollHint"></div></main>').encode()
         elif self.path in files:

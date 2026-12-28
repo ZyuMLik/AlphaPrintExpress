@@ -6,7 +6,6 @@
 
     <th:block th:replace="~{blocks :: bootstrap}"></th:block>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
 
 </head>
 <body>
@@ -285,38 +284,31 @@
 
 <script>
 
-    $("#dimensionsProduct").change(function(e) {
-        $("input[name='widthProduct']").val(e.target.value.split("x").at(0));
-        $("input[name='heightProduct']").val(e.target.value.split("x").at(1));
+    document.querySelector("#dimensionsProduct").addEventListener("change", function(e) {
+        const [width, height = ""] = e.target.value.split("x");
+        document.querySelector("input[name='widthProduct']").value = width;
+        document.querySelector("input[name='heightProduct']").value = height;
     });
 
-    $("#paperCover").change(function(e) {
-        // $("input[name='widthProduct']").val(e.target.value.split("x").at(0));
-        // $("input[name='heightProduct']").val(e.target.value.split("x").at(1));
+    document.querySelector("#paperCover").addEventListener("change", function(e) {
         if (e.target.value == "Color Copy/Colotech" || e.target.value == "С/к плёнка белая и прозрачная"
             || e.target.value == "Пластик белый Синк" || e.target.value == "Пластик прозрачный Кернау") {
-            $("input[name='widthPaperCover']").val("320")
-            $("input[name='heightPaperCover']").val("450")
+            document.querySelector("input[name='widthPaperCover']").value = "320";
+            document.querySelector("input[name='heightPaperCover']").value = "450";
         } else {
-            $("input[name='widthPaperCover']").val("324")
-            $("input[name='heightPaperCover']").val("487")
+            document.querySelector("input[name='widthPaperCover']").value = "324";
+            document.querySelector("input[name='heightPaperCover']").value = "487";
         }
-
-
     });
-    $("#paperBlock").change(function(e) {
-        // $("input[name='widthProduct']").val(e.target.value.split("x").at(0));
-        // $("input[name='heightProduct']").val(e.target.value.split("x").at(1));
+    document.querySelector("#paperBlock").addEventListener("change", function(e) {
         if (e.target.value == "Color Copy/Colotech" || e.target.value == "С/к плёнка белая и прозрачная"
             || e.target.value == "Пластик белый Синк" || e.target.value == "Пластик прозрачный Кернау") {
-            $("input[name='widthPaperBlock']").val("320")
-            $("input[name='heightPaperBlock']").val("450")
+            document.querySelector("input[name='widthPaperBlock']").value = "320";
+            document.querySelector("input[name='heightPaperBlock']").value = "450";
         } else {
-            $("input[name='widthPaperBlock']").val("324")
-            $("input[name='heightPaperBlock']").val("487")
+            document.querySelector("input[name='widthPaperBlock']").value = "324";
+            document.querySelector("input[name='heightPaperBlock']").value = "487";
         }
-
-
     });
 
 </script>
