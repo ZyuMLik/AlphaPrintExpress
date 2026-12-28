@@ -465,6 +465,13 @@ def check_stock_toolbar(browser, screenshots):
         const toolbar = document.querySelector('.pv2-stock-toolbar').getBoundingClientRect();
         return [x - toolbar.x, y - toolbar.y, width, height];
     """
+    def assert_button_bounds(width, phase, baseline):
+        actual = browser.script(button_bounds)
+        # Relative y subtracts two DOMRects. Firefox differed by 0.00003052 CSS px.
+        # Keep x and both dimensions exact and allow less than 1/10000 CSS px on y.
+        assert (actual[0] == baseline[0] and actual[2:] == baseline[2:] and
+                abs(actual[1] - baseline[1]) < 0.0001), (width, phase, baseline, actual)
+
     for width in (390, 1440):
         browser.script("document.querySelector('iframe').style.width = arguments[0] + 'px';", width)
         browser.command("WebDriver:SwitchToFrame", {"id": 0})
@@ -513,8 +520,7 @@ def check_stock_toolbar(browser, screenshots):
                 time.getBoundingClientRect().right <= button.left && Math.abs(button.right - sync.right) < 1 &&
                 document.activeElement.matches('[data-catalogue-refresh]');
         """), width
-        after = browser.script(button_bounds)
-        assert after == baseline, (width, "success", baseline, after)
+        assert_button_bounds(width, "success", baseline)
         if screenshots:
             browser.screenshot_frame(screenshots / f"stock-toolbar-{width}.png")
 
@@ -526,7 +532,7 @@ def check_stock_toolbar(browser, screenshots):
                 getComputedStyle(document.querySelector('[data-catalogue-updated]')).visibility === 'hidden' &&
                 document.querySelector('[data-catalogue-message]').textContent.includes('Обновляем');
         """)
-        assert browser.script(button_bounds) == baseline, (width, "loading", baseline)
+        assert_button_bounds(width, "loading", baseline)
         if screenshots:
             browser.screenshot_frame(screenshots / f"stock-toolbar-loading-{width}.png")
 
@@ -538,13 +544,13 @@ def check_stock_toolbar(browser, screenshots):
                 !toolbar.contains(message) && message.getBoundingClientRect().top >= toolbar.getBoundingClientRect().bottom &&
                 getComputedStyle(document.querySelector('[data-catalogue-updated]')).visibility === 'visible';
         """)
-        assert browser.script(button_bounds) == baseline, (width, "error", baseline)
+        assert_button_bounds(width, "error", baseline)
         if screenshots:
             browser.screenshot_frame(screenshots / f"stock-toolbar-error-{width}.png")
 
         browser.press_key("\ue007")
         browser.wait_for("return !document.querySelector('[data-catalogue-message]').textContent;")
-        assert browser.script(button_bounds) == baseline, (width, "recovered", baseline)
+        assert_button_bounds(width, "recovered", baseline)
         browser.command("WebDriver:SwitchToFrame", {"id": None})
         print(f"OK {width}px, положение и размер кнопки при успехе, загрузке, ошибке и повторном обновлении", flush=True)
 
