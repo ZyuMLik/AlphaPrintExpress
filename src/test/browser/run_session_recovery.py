@@ -1,9 +1,13 @@
-"""Check a short-lived Papers v2 session on the synthetic MVC lab in Firefox."""
+"""Check a short-lived Papers v2 session in Firefox. Start the MVC lab with
+PAPERS_EDITOR_LAB_SYNC_INTERVAL_MS=300000.
+"""
 
 from contextlib import closing
 from http.client import HTTPConnection
+from html.parser import HTMLParser
 import os
 from pathlib import Path
+from urllib.parse import urlencode
 import tempfile
 import time
 
@@ -12,6 +16,11 @@ from run_shakti_ui import PORT, in_page, navigate
 
 PAPER = '#stock [data-paper-id="21"]'
 RETRY = '[data-editor-retry]'
+FILTERED_CATALOGUE = "/papersMarksa?" + urlencode({"name": "Мелованная", "cell": "Б-01", "sort": 3})
+FILTER_STATE = """
+    return [location.pathname, location.search, document.querySelector('#paperSearch').value,
+        document.querySelector('#cellSearch').value];
+"""
 
 
 def login(browser, account, remember=False):
@@ -68,14 +77,39 @@ def sheets(browser):
     """, asynchronous=True)
 
 
+class CatalogueInterval(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.values = []
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if "data-catalogue-url" in attributes:
+            self.values.append(attributes.get("data-catalogue-interval"))
+
+
+def check_lab_interval(html, timeout):
+    parser = CatalogueInterval()
+    parser.feed(html)
+    if parser.values != ["300000"]:
+        raise SystemExit(
+            f"Incompatible session lab: timeout {timeout}s, rendered catalogue interval "
+            f"{parser.values!r}. Start the lab with PAPERS_EDITOR_LAB_SYNC_INTERVAL_MS=300000."
+        )
+
+
 def main():
     timeout = int(os.environ["PAPERS_EDITOR_LAB_SESSION_SECONDS"])
     assert 0 < timeout <= 15, "Use an explicitly shortened, synthetic lab session"
     with closing(HTTPConnection("127.0.0.1", PORT, timeout=5)) as server:
         server.request("GET", "/papers")
-        assert server.getresponse().getheader("X-APE-Papers-Editor-Lab") == "synthetic"
+        response = server.getresponse()
+        assert response.status == 200 and response.getheader("X-APE-Papers-Editor-Lab") == "synthetic"
+        check_lab_interval(response.read().decode("utf-8"), timeout)
     with tempfile.TemporaryDirectory(prefix="ape-session-firefox-") as folder, firefox(Path(folder)) as browser:
         login(browser, "paper-lab")
+        navigate(browser, FILTERED_CATALOGUE)
+        filters = browser.script(FILTER_STATE)
         editor(browser, "2")
         observe_writes(browser)
         before = sheets(browser)
@@ -85,11 +119,15 @@ def main():
         refused = browser.script("return window.appliedCommands[0];")
         assert refused[2] == 403 and sheets(browser) == before
         assert browser.script("return document.querySelector('#paperDelta').value;") == "2"
+        assert browser.script(FILTER_STATE) == filters
 
         login(browser, "paper-lab-other")
         assert browser.script("return document.querySelector('#paperEditorRecovery').hidden;")
         assert sheets(browser) == before
         login(browser, "paper-lab")
+        navigate(browser, FILTERED_CATALOGUE)
+        assert browser.script(FILTER_STATE) == filters
+        assert sheets(browser) == before
         observe_writes(browser)
         browser.script("document.querySelector('#paperEditorRecovery button').click();")
         browser.wait_for("""
