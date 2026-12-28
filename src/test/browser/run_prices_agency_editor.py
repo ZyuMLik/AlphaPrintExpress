@@ -440,7 +440,7 @@ class Fixture:
 
 
 @contextmanager
-def start_fixture(directory, marker, password, initial, legacy_classes=None):
+def start_fixture(directory, marker, password, initial, legacy_classes=None, *, classic_calculators=False):
     report = next(Path('target/surefire-reports').glob('TEST-*AlphaPrintExpressApplicationTests*.xml'), None)
     if not report:
         raise RuntimeError('Run the isolated Maven context test first')
@@ -453,7 +453,8 @@ def start_fixture(directory, marker, password, initial, legacy_classes=None):
     with log.open('wb') as output:
         process = subprocess.Popen(['/usr/bin/java', '-Xmx320m', '-XX:+UseSerialGC', '-XX:ActiveProcessorCount=2',
                                     '-Dspring.devtools.restart.enabled=false', '-cp', cp, str(source),
-                                    str(directory), marker], stdout=output, stderr=subprocess.STDOUT,
+                                    str(directory), marker, *(['classic-calculators'] if classic_calculators else [])],
+                                   stdout=output, stderr=subprocess.STDOUT,
                                    env={'PATH': os.defpath, 'HOME': str(directory), 'LANG': 'C.UTF-8',
                                         'APE_AGENCY_FIXTURE_PASSWORD': password, 'APE_AGENCY_FIXTURE_PROBE': probe})
         try:

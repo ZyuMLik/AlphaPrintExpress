@@ -69,7 +69,10 @@ class AgencyPricesFixture {
         }
 
         var jdbc = new JdbcTemplate(datasource);
-        if (!restart) init(jdbc, marker, password, app);
+        if (!restart) {
+            init(jdbc, marker, password, app);
+            if (args.length == 3 && args[2].equals("classic-calculators")) seedClassicCalculators(jdbc);
+        }
         String tag = jdbc.queryForObject("SELECT marker FROM agency_fixture_marker", String.class);
         if (!marker.equals(tag)) throw new IllegalStateException("Browser fixture marker mismatch");
         String identity = fingerprint;
@@ -174,6 +177,22 @@ class AgencyPricesFixture {
                 VALUES (1,'4+0',60,52,48,41,38,33,28,25,23,21,19),
                        (2,'1+0',34,30,27,25,23,21,18,16,14,13,12)
                 """);
+    }
+
+    private static void seedClassicCalculators(JdbcTemplate jdbc) {
+        jdbc.execute("""
+            INSERT INTO paper_prices (id,name,density,format,price,price_agency) VALUES
+            (1,'Titan, мел. TITAN',300,'324x487',12,10),
+            (2,'Color Copy/Colotech',300,'320x450',13,11),
+            (3,'Пластик белый Синк',300,'320x450',14,12),
+            (4,'Пластик прозрачный Кернау',300,'320x450',15,13),
+            (5,'С/к плёнка белая и прозрачная',300,'320x450',16,14)
+            """);
+        jdbc.execute("""
+            INSERT INTO post_printing_processing (id,name,service_type,price) VALUES
+            (1,'Резка','synthetic',2),(2,'Биговка','synthetic',3),(3,'Переплет скобой','synthetic',4),
+            (4,'Фальцовка','synthetic',2),(5,'Перфорация','synthetic',3),(6,'Сверление','synthetic',4)
+            """);
     }
 
     private static byte[] instance(int domain, int id) {
