@@ -5,14 +5,21 @@ import com.zyumlik.springboot.alphaprintexpress.model.Paper;
 import com.zyumlik.springboot.alphaprintexpress.service.OfficeService;
 import com.zyumlik.springboot.alphaprintexpress.service.PaperService;
 import jakarta.persistence.EntityManagerFactory;
+import java.io.IOException;
+import java.io.StringReader;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import javax.sql.DataSource;
+import javax.swing.text.MutableAttributeSet;
+import javax.swing.text.html.HTML;
+import javax.swing.text.html.HTMLEditorKit;
+import javax.swing.text.html.parser.ParserDelegator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -62,7 +69,6 @@ class PapersV2LabMvcTest {
     private static final Pattern PAPER_ID = Pattern.compile("data-paper-id=\"(\\d+)\"");
     private static final Pattern TABLE_CELL = Pattern.compile("<td\\b[^>]*>(.*?)</td>", Pattern.DOTALL);
     private static final Pattern STOCK_BADGE = Pattern.compile("<span class=\"([^\"]+)\"");
-    private static final Pattern OFFICE_TAB = Pattern.compile("<a class=\"pv2-tab\" href=\"([^\"]+)\"");
 
     @Autowired MockMvc mvc;
     @Autowired ApplicationContext context;
@@ -226,8 +232,7 @@ class PapersV2LabMvcTest {
                 "class=\"pv2-search-submit\" type=\"submit\"",
                 "type=\"button\" data-clear-search=\"name\" hidden", "type=\"button\" data-clear-search=\"cell\" hidden")
                 .doesNotContain("disabled=\"disabled\"");
-        List<String> tabs = OFFICE_TAB.matcher(html).results()
-                .map(tab -> HtmlUtils.htmlUnescape(tab.group(1))).toList();
+        List<String> tabs = officeTabHrefs(html);
         assertThat(tabs).containsExactly(saved.toString(), PREVIEW + "?officeId=2&" + query, PREVIEW + "?" + query);
         assertInventory(get(URI.create(tabs.get(1))), List.of(marksaPaper));
         assertInventory(get(URI.create(tabs.get(2))), List.of(krilovaPaper, marksaPaper));
@@ -312,6 +317,19 @@ class PapersV2LabMvcTest {
         assertThat(renderedRows).as("rendered rows by Paper ID and field values in expected order")
                 .containsExactlyElementsOf(expectedRows);
         return html;
+    }
+
+    private static List<String> officeTabHrefs(String html) throws IOException {
+        List<String> hrefs = new ArrayList<>();
+        new ParserDelegator().parse(new StringReader(html), new HTMLEditorKit.ParserCallback() {
+            @Override
+            public void handleStartTag(HTML.Tag tag, MutableAttributeSet attributes, int position) {
+                if (tag == HTML.Tag.A && "pv2-tab".equals(attributes.getAttribute(HTML.Attribute.CLASS))) {
+                    hrefs.add((String) attributes.getAttribute(HTML.Attribute.HREF));
+                }
+            }
+        }, true);
+        return hrefs;
     }
 
     private static String html(MvcResult result) {
