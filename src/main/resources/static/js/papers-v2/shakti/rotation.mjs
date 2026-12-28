@@ -1,4 +1,5 @@
-const ORDINARY_LIMIT = 100;
+const ORDINARY_LIMIT = 25;
+const LEGACY_ORDINARY_LIMIT = 100;
 const STATE_VERSION = 2;
 const DATABASE_VERSION = 2; // A still-open version 1 client must not overwrite the migrated state.
 const RESERVATION_MS = 30_000;
@@ -127,11 +128,13 @@ function restoreState(state) {
     }
     if ((state?.version !== 1 && state?.version !== STATE_VERSION) ||
         !Number.isInteger(state.ordinaryCount) || state.ordinaryCount < 0 ||
-        state.ordinaryCount > ORDINARY_LIMIT) {
+        state.ordinaryCount > LEGACY_ORDINARY_LIMIT) {
         throw new Error('Unsupported or invalid fact state');
     }
+    // Carry forward one earned special, without turning the old count into a backlog.
+    const ordinaryCount = Math.min(state.ordinaryCount, ORDINARY_LIMIT);
     if (state.version === 1) {
-        return {...freshState(), ordinaryCount: state.ordinaryCount,
+        return {...freshState(), ordinaryCount,
             ordinary: migrateDeck(state.ordinary, 'ordinary'), special: migrateDeck(state.special, 'special'),
             daily: validDaily(state.daily) ? state.daily : null};
     }
@@ -142,7 +145,7 @@ function restoreState(state) {
         (state.confirmedToken !== null && !hasText(state.confirmedToken))) {
         throw new Error('Invalid saved fact selection');
     }
-    return state;
+    return ordinaryCount === state.ordinaryCount ? state : {...state, ordinaryCount};
 }
 
 function usableCollection(deck, collection) {

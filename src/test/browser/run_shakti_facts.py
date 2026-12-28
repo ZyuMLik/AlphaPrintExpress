@@ -213,23 +213,23 @@ def check_two_tabs(browser, origin):
     daily_id = daily["fact"]["id"]
     confirms = concurrent(browser, tabs, "daily-confirm", "confirm", daily["token"])
     assert sorted(item["status"] for item in confirms) == ["already-confirmed", "confirmed"]
-    counted = shows(browser, 98)
+    counted = shows(browser, 23)
     assert all(selection["kind"] == "ordinary" for selection in counted)
     switch(browser, tabs[0])
     navigate(browser, origin + "/?suite=threshold&office=marksa")
     replay = result(browser, "reserveDaily")
     assert replay["fact"]["id"] == daily_id and replay["status"] == "replay"
 
-    hundredth = winner(concurrent(browser, tabs, "hundredth", "reserveNext"))
-    assert hundredth["kind"] == "ordinary"
-    assert result(browser, "confirm", hundredth["token"])["status"] == "confirmed"
+    twenty_fifth = winner(concurrent(browser, tabs, "twenty_fifth", "reserveNext"))
+    assert twenty_fifth["kind"] == "ordinary"
+    assert result(browser, "confirm", twenty_fifth["token"])["status"] == "confirmed"
     special = winner(concurrent(browser, tabs, "special", "reserveNext"))
     assert special["kind"] == "special"
     assert special["fact"]["id"] == "SHK-SP-001" and special["fact"]["shakti_comment"]
     assert result(browser, "confirm", special["token"])["status"] == "confirmed"
-    ordinary_ids = {daily_id, *(item["fact"]["id"] for item in counted), hundredth["fact"]["id"]}
-    assert len(ordinary_ids) == 100
-    print("PASS two tabs reserve, deduplicate confirmation, and serialize confirmed displays 100 and 101",
+    ordinary_ids = {daily_id, *(item["fact"]["id"] for item in counted), twenty_fifth["fact"]["id"]}
+    assert len(ordinary_ids) == 25
+    print("PASS two tabs reserve, deduplicate confirmation, and serialize confirmed displays 25 and 26",
           flush=True)
     return daily_id, ordinary_ids
 
@@ -257,7 +257,7 @@ def check_reopened_profile(browser, origin, daily_id, seen_ordinary):
     navigate(browser, origin + "/?suite=threshold")
     daily = result(browser, "reserveDaily")
     assert daily["fact"]["id"] == daily_id and daily["status"] == "replay"
-    first, *rest = shows(browser, 100)
+    first, *rest = shows(browser, 25)
     assert first["kind"] == "ordinary" and first["fact"]["id"] not in seen_ordinary
     assert all(selection["kind"] == "ordinary" for selection in rest)
     next_special = shows(browser, 1)[0]
@@ -302,7 +302,7 @@ def check_native_migration(browser, origin):
             db.onversionchange = () => db.close();
             const tx = db.transaction('rotation', 'readwrite');
             tx.objectStore('rotation').put({
-                version: 1, ordinaryCount: 99,
+                version: 1, ordinaryCount: 24,
                 daily: {day: '2099-01-01', kind: 'ordinary', id: 'SHK-001'},
                 ordinary: {known: ['SHK-001', 'SHK-002'], seen: ['SHK-001'], last: 'SHK-001'},
                 special: {known: ['SHK-SP-001', 'SHK-SP-002'], seen: ['SHK-SP-001'], last: 'SHK-SP-001'}
