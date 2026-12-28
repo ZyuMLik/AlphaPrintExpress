@@ -133,20 +133,25 @@ test('bundled drafts keep 175 unique IDs and all 15 original comments', () => {
     assert.ok(special.facts.every(fact => fact.shakti_comment.trim()));
 });
 
-test('the native loader accepts both approved revision 2 collections with the original IDs', async () => {
+test('the native loader accepts revision 3 with all original records and 299 additions', async () => {
     const {engine, collections, store} = fixture();
     collections[ordinaryUrl] = publishedOrdinary;
     collections[specialUrl] = publishedSpecial;
 
     const loaded = await engine.load();
-    for (const [kind, document, ids] of [
-        ['ordinary', publishedOrdinary, ordinaryIds], ['special', publishedSpecial, specialIds]
+    const ids = [];
+    for (const [kind, document, original, count] of [
+        ['ordinary', publishedOrdinary, ordinary, 417], ['special', publishedSpecial, special, 57]
     ]) {
         assert.equal(document.status, 'approved');
-        assert.equal(loaded[kind]?.revision, 2);
-        assert.deepEqual([...loaded[kind].facts.keys()], ids);
+        assert.equal(loaded[kind]?.revision, 3);
+        assert.equal(loaded[kind].facts.size, count);
+        ids.push(...loaded[kind].facts.keys());
+        assert.deepEqual(document.facts.slice(0, original.facts.length).map(({id}) => id),
+            original.facts.map(({id}) => id));
         assert.deepEqual([...loaded[kind].facts.values()], document.facts);
     }
+    assert.equal(new Set(ids).size, 474);
     assert.equal(store.opens, 0);
 });
 
@@ -229,23 +234,56 @@ test('daily rotation uses Novosibirsk midnight and an earlier daily token expire
     assert.equal(store.saved().ordinaryCount, 2);
 });
 
-test('only confirmed displays advance 100 ordinary to one special and keep the ordinary history', async () => {
+test('only confirmed displays advance 25 ordinary to one special and keep the ordinary history', async () => {
     const {engine, store} = fixture();
-    const ids = await ordinaryDisplays(engine, 99);
-    const hundredth = await engine.reserveNext();
-    assert.equal(hundredth.kind, 'ordinary');
-    assert.equal(store.saved().ordinaryCount, 99);
-    assert.equal((await engine.confirm(hundredth.token)).status, 'confirmed');
+    const ids = await ordinaryDisplays(engine, 24);
+    const twentyFifth = await engine.reserveNext();
+    assert.equal(twentyFifth.kind, 'ordinary');
+    assert.equal(store.saved().ordinaryCount, 24);
+    assert.equal((await engine.confirm(twentyFifth.token)).status, 'confirmed');
     const rare = await engine.reserveDaily();
     assert.equal(rare.kind, 'special');
-    assert.equal(store.saved().ordinaryCount, 100);
+    assert.equal(store.saved().ordinaryCount, 25);
     assert.deepEqual(rare.fact, special.facts[0]);
     assert.equal((await engine.confirm(rare.token)).status, 'confirmed');
     assert.equal(store.saved().ordinaryCount, 0);
-    assert.equal(store.saved().ordinary.seen.length, 100);
+    assert.equal(store.saved().ordinary.seen.length, 25);
     const resumed = await show(engine);
-    assert.ok(![...ids, hundredth.fact.id].includes(resumed.fact.id));
+    assert.ok(![...ids, twentyFifth.fact.id].includes(resumed.fact.id));
     assert.deepEqual(await engine.reserveDaily(), {status: 'replay', kind: 'special', fact: rare.fact});
+});
+
+test('an installed revision 2 keeps its history and carries at most one special into revision 3', async () => {
+    for (const oldCount of [24, 25, 26, 100]) {
+        const previous = fixture();
+        previous.collections[ordinaryUrl] = revise(ordinary, 2, ordinary.facts);
+        previous.collections[specialUrl] = revise(special, 2, special.facts);
+        const first = await show(previous.engine, 'reserveDaily');
+        const saved = {...previous.store.saved(), ordinaryCount: oldCount};
+        saved.special.seen = [specialIds[0]];
+        saved.special.last = specialIds[0];
+        const store = storage(saved);
+        const {engine, collections} = fixture({store});
+        collections[ordinaryUrl] = publishedOrdinary;
+        collections[specialUrl] = publishedSpecial;
+
+        assert.equal((await engine.reserveDaily()).fact.id, first.fact.id);
+        assert.equal(store.saved().ordinaryCount, Math.min(oldCount, 25));
+        assert.deepEqual(store.saved().ordinary.seen, [first.fact.id]);
+        assert.deepEqual(store.saved().special.seen, [specialIds[0]]);
+        if (oldCount === 24) assert.equal((await show(engine)).kind, 'ordinary');
+        const selected = await engine.reserveNext();
+        assert.equal(selected.kind, 'special');
+        assert.equal(selected.fact.id, specialIds[1]);
+        assert.equal((await engine.cancel(selected.token)).status, 'cancelled');
+        assert.equal(store.saved().ordinaryCount, 25);
+        assert.equal((await show(engine)).fact.id, selected.fact.id);
+        assert.equal(store.saved().ordinaryCount, 0);
+        const ordinarySeen = await ordinaryDisplays(engine, 25);
+        assert.equal(new Set(ordinarySeen).size, 25);
+        assert.ok(!ordinarySeen.includes(first.fact.id));
+        assert.equal((await show(engine)).fact.id, specialIds[2]);
+    }
 });
 
 test('ordinary cycle reset waits for a confirmation and avoids a boundary repeat', async () => {
@@ -260,8 +298,35 @@ test('ordinary cycle reset waits for a confirmation and avoids a boundary repeat
     assert.deepEqual(store.saved().ordinary.seen, [ordinaryIds[0]]);
 });
 
+test('the expanded decks each complete a full cycle without repeating an ID', async () => {
+    const {engine, collections} = fixture();
+    collections[ordinaryUrl] = publishedOrdinary;
+    collections[specialUrl] = publishedSpecial;
+    const remaining = {
+        ordinary: new Set(publishedOrdinary.facts.map(({id}) => id)),
+        special: new Set(publishedSpecial.facts.map(({id}) => id))
+    };
+    const last = {};
+    let display = 0;
+    while (remaining.special.size > 0) {
+        const {kind, fact: {id}} = await show(engine);
+        assert.equal(kind, ++display % 26 === 0 ? 'special' : 'ordinary');
+        if (remaining[kind].size > 0) {
+            assert.ok(remaining[kind].delete(id), `Repeated ${id} before the ${kind} cycle ended`);
+        }
+        assert.notEqual(id, last[kind]);
+        last[kind] = id;
+    }
+    assert.equal(remaining.ordinary.size, 0);
+    const previousSpecial = last.special;
+    await ordinaryDisplays(engine, 25);
+    const next = await show(engine);
+    assert.equal(next.kind, 'special');
+    assert.notEqual(next.fact.id, previousSpecial);
+});
+
 test('special cycle resets independently and skips its most recent ID at a boundary', async () => {
-    const store = storage(legacy({ordinaryCount: 100, specialSeen: specialIds}));
+    const store = storage(legacy({ordinaryCount: 25, specialSeen: specialIds}));
     const {engine} = fixture({store, random: () => .999});
     const rare = await show(engine);
     assert.equal(rare.kind, 'special');
@@ -271,14 +336,14 @@ test('special cycle resets independently and skips its most recent ID at a bound
 });
 
 test('unavailable or empty special data preserves the entitlement and can recover', async () => {
-    const store = storage(legacy({ordinaryCount: 100}));
+    const store = storage(legacy({ordinaryCount: 25}));
     const {engine, collections} = fixture({store});
     collections[specialUrl] = null;
     assert.equal((await show(engine)).kind, 'ordinary');
-    assert.equal(store.saved().ordinaryCount, 100);
+    assert.equal(store.saved().ordinaryCount, 25);
     collections[specialUrl] = revise(special, 1, []);
     assert.equal((await show(engine)).kind, 'ordinary');
-    assert.equal(store.saved().ordinaryCount, 100);
+    assert.equal(store.saved().ordinaryCount, 25);
     const newSpecial = {...special.facts[0], id: 'SHK-SP-099'};
     collections[specialUrl] = revise(special, 2, [newSpecial]);
     assert.equal((await show(engine)).kind, 'special');
@@ -321,14 +386,14 @@ test('a bad special comment and malformed JSON are rejected', async () => {
 });
 
 test('confirming a reserved ordinary fact after special recovery leaves the entitlement pending', async () => {
-    const store = storage(legacy({ordinaryCount: 100}));
+    const store = storage(legacy({ordinaryCount: 25}));
     const {engine, collections} = fixture({store});
     collections[specialUrl] = null;
     const lateOrdinary = await engine.reserveNext();
     assert.equal(lateOrdinary.kind, 'ordinary');
     collections[specialUrl] = special;
     assert.deepEqual(await engine.confirm(lateOrdinary.token), {status: 'confirmed'});
-    assert.equal(store.saved().ordinaryCount, 100);
+    assert.equal(store.saved().ordinaryCount, 25);
     assert.deepEqual(store.saved().ordinary.seen, [lateOrdinary.fact.id]);
     assert.equal((await show(engine)).kind, 'special');
 });
@@ -425,7 +490,7 @@ test('a known withdrawn SHK-042 is also suppressed as fallback while storage is 
 
 test('a future daily date is cleared while counters and both histories survive migration', async () => {
     const store = storage(legacy({
-        ordinaryCount: 99, seen: [ordinaryIds[0]], specialSeen: [specialIds[0]],
+        ordinaryCount: 24, seen: [ordinaryIds[0]], specialSeen: [specialIds[0]],
         daily: {day: '2099-01-01', kind: 'ordinary', id: ordinaryIds[0]}
     }));
     const {engine} = fixture({store});
@@ -433,7 +498,7 @@ test('a future daily date is cleared while counters and both histories survive m
     assert.equal(reserved.fact.id, ordinaryIds[1]);
     const migrated = store.saved();
     assert.equal(migrated.version, 2);
-    assert.equal(migrated.ordinaryCount, 99);
+    assert.equal(migrated.ordinaryCount, 24);
     assert.equal(migrated.daily, null);
     assert.deepEqual(migrated.ordinary.seen, [ordinaryIds[0]]);
     assert.deepEqual(migrated.special.seen, [specialIds[0]]);
