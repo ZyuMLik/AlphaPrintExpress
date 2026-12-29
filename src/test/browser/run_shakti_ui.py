@@ -76,9 +76,9 @@ def in_page(browser, source):
     """, source)
 
 
-def seed_threshold(browser, count=24):
+def seed_threshold(browser, count=24, previous=None):
     assert browser.script("""
-        const [count, done] = arguments;
+        const [count, previous, done] = arguments;
         sessionStorage.removeItem('ape.shakti.manual-view');
         const open = indexedDB.open('ape-shakti-facts', 2);
         open.onupgradeneeded = () => open.result.createObjectStore('rotation');
@@ -87,14 +87,17 @@ def seed_threshold(browser, count=24):
             const db = open.result;
             const tx = db.transaction('rotation', 'readwrite');
             tx.objectStore('rotation').put({
-                version: 1, ordinaryCount: count, daily: null,
-                ordinary: {known: ['SHK-001'], seen: ['SHK-001'], last: 'SHK-001'},
+                version: 1, ordinaryCount: count,
+                daily: previous ? {kind: 'ordinary', id: previous, day: new Intl.DateTimeFormat('sv-SE', {
+                    timeZone: 'Asia/Novosibirsk', year: 'numeric', month: '2-digit', day: '2-digit'
+                }).format(new Date())} : null,
+                ordinary: {known: [previous || 'SHK-001'], seen: [previous || 'SHK-001'], last: previous || 'SHK-001'},
                 special: {known: [], seen: [], last: null}
             }, 'state');
             tx.oncomplete = () => { done(true); db.close(); };
             tx.onabort = () => { done(false); db.close(); };
         };
-    """, count, asynchronous=True)
+    """, count, previous, asynchronous=True)
 
 
 def check_threshold_and_biography(browser):
@@ -403,10 +406,11 @@ def advance_day(browser):
 
 def check_clipped_daily(browser):
     navigate(browser, "/login")
-    seed_threshold(browser, 4)
+    seed_threshold(browser, 4, previous="SHK-042")
     navigate(browser, "/papers")
     wait_ready(browser)
     old = shown(browser)
+    assert old["id"] == "SHK-042"
     before = snapshot(browser)
     in_page(browser, """
         const fetchReal = fetch.bind(window);
@@ -424,15 +428,29 @@ def check_clipped_daily(browser):
     advance_day(browser)
     browser.wait_for("return window.longLoads === 1;")
     wait_ready(browser)
+    assert wait_idle_record(browser)["pending"] is None
     time.sleep(1.2)
     assert browser.script("return window.longLoads;") == 1
     assert shown(browser) == old
     assert snapshot(browser)["ordinaryCount"] == before["ordinaryCount"]
-    in_page(browser, "window.restoreFactsFetch(); document.querySelector('.pv2-fact').style.marginTop = '3px';")
-    wait_ready(browser)
-    browser.wait_for("return document.querySelector('.pv2-fact').dataset.factId !== " + json.dumps(old["id"]) + ";")
-    wait_ready(browser)
-    assert snapshot(browser)["daily"]["day"] > before["daily"]["day"]
+    measure = """
+        const {x, y, width, height} = document.querySelector('#factText').getBoundingClientRect();
+        return [x, y, width, height];
+    """
+    before_box = browser.script(measure)
+    in_page(browser, "window.restoreFactsFetch();")
+    window_rect = browser.command("WebDriver:GetWindowRect")
+    try:
+        browser.command("WebDriver:SetWindowRect", {"width": 1120, "height": 700})
+        assert browser.script(measure) != before_box, "The fact text geometry must change before retry"
+        browser.wait_for("return document.querySelector('.pv2-fact').dataset.factId !== " + json.dumps(old["id"]) + ";")
+        wait_ready(browser)
+        confirmed = wait_idle_record(browser)
+        assert confirmed["daily"]["day"] > before["daily"]["day"]
+        assert confirmed["daily"]["id"] == shown(browser)["id"]
+        assert confirmed["ordinaryCount"] == before["ordinaryCount"] + 1
+    finally:
+        browser.command("WebDriver:SetWindowRect", window_rect)
     print("PASS clipped long daily candidate is restored once and waits for layout change", flush=True)
 
 
