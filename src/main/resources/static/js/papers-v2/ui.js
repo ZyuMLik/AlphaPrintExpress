@@ -88,6 +88,7 @@
             if (!panel.hasAttribute('data-sticky') || !target ||
                 !(panel.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) ||
                 panel.contains(target) || target.closest('dialog')) return;
+            if (onlyCovered && target === tableScroll) return;
             const panelBounds = panel.getBoundingClientRect();
             const bounds = target.getBoundingClientRect();
             const top = bounds.top;

@@ -177,6 +177,13 @@ def refocus_after_resize(engine, open_page, js, wait, resize):
     wait("resizeProbe.panel.hasAttribute('data-sticky')")
     assert js("return scrollY === visibleScroll;")
     assert js(FOCUS_VISIBLE)
+    panel_measured = ("Math.ceil(resizeProbe.panel.getBoundingClientRect().height) + 8 === "
+                      "parseFloat(document.documentElement.style.getPropertyValue('--pv2-scroll-padding'))")
+    js("resizeProbe.panel.style.paddingBlockEnd = '50px';")
+    wait(panel_measured)
+    assert js("return scrollY === visibleScroll;") and js(FOCUS_VISIBLE)
+    js("resizeProbe.panel.style.paddingBlockEnd = '';")
+    wait(panel_measured)
     js("""
         const panel = resizeProbe.panel;
         const oldHeight = panel.getBoundingClientRect().height;
@@ -192,6 +199,98 @@ def refocus_after_resize(engine, open_page, js, wait, resize):
             JSON.stringify(resizeProbe.transitions) === '[true,false,true]';
     """)
     print(engine, "PASS sticky reactivation, growth, focus, scroll axes, stable mode", flush=True)
+
+
+def preserve_position_after_resize(engine, open_page, js, wait, resize, press):
+    open_page(390, 340, "/papers?sort=3")
+    sticky = "document.querySelector('.pv2-filters').hasAttribute('data-sticky')"
+    wait("!" + sticky + " && document.querySelector('#stockScroll').tabIndex === 0")
+    js("""
+        document.documentElement.style.overflowAnchor = 'none';
+        document.querySelector('#cellSearch').focus();
+    """)
+    for _ in range(5):
+        press("Tab")
+        if js("return document.activeElement.id === 'stockScroll';"):
+            break
+    assert js("return document.activeElement.id === 'stockScroll';")
+    js("""
+        const table = document.querySelector('#stockScroll');
+        // Keep the five page steps away from the bottom clamp at the taller viewport.
+        const tbody = table.querySelector('tbody');
+        for (const row of Array.from(tbody.rows).slice(0, 10)) {
+            const extra = row.cloneNode(true);
+            extra.removeAttribute('id');
+            tbody.append(extra);
+        }
+    """)
+    # Firefox does not dispatch scrollend for keyboard scrolling in this iframe fixture.
+    for step in range(1, 6):
+        start = js("window.keyTime = performance.now(); return scrollY;")
+        press("PageDown")
+        try:
+            wait(f"scrollY - {start} > innerHeight * 0.8 && performance.now() - keyTime > 750")
+        except RuntimeError as error:
+            position = js("return [scrollY, document.activeElement.id];")
+            raise AssertionError((engine, "PageDown", step, start, position)) from error
+    js("window.keyTime = performance.now();")
+    press("ArrowRight")
+    wait("document.querySelector('#stockScroll').scrollLeft > 0 && performance.now() - keyTime > 750")
+    assert js("return scrollY > innerHeight;")
+
+    def snapshot():
+        return js("""
+            window.resizePosition = [document.activeElement, scrollX, scrollY,
+                document.querySelector('#stockScroll').scrollLeft];
+            return resizePosition.slice(1);
+        """)
+
+    def verify_position(category, mode, before):
+        after = js("""
+            return [document.activeElement === resizePosition[0], scrollX, scrollY,
+                document.querySelector('#stockScroll').scrollLeft];
+        """)
+        assert after == [True, *before], (engine, category, mode, before, after)
+
+    before = snapshot()
+    resize(390, 760)
+    wait(sticky)
+    verify_position("#stockScroll", "reactivation after PageDown × 5 and ArrowRight", before)
+
+    js("""
+        const panel = document.querySelector('.pv2-filters');
+        window.modeChanges = [];
+        new MutationObserver(records => records.forEach(record =>
+            modeChanges.push(record.oldValue === null)
+        )).observe(panel, {attributes:true, attributeFilter:['data-sticky'], attributeOldValue:true});
+    """)
+    for selector in ("#stockScroll", "#paperSearch", "#cellSearch", "#about", "body"):
+        assert js("""
+            const target = document.querySelector(""" + repr(selector) + """);
+            if (target === document.body) document.activeElement.blur();
+            else target.focus({preventScroll:true});
+            modeChanges.length = 0;
+            return document.activeElement === target;
+        """)
+        before = snapshot()
+        resize(390, 340)
+        wait("!" + sticky)
+        verify_position(selector, "disable", before)
+        resize(390, 760)
+        wait(sticky)
+        verify_position(selector, "reactivate", before)
+        js("""
+            const panel = document.querySelector('.pv2-filters');
+            window.oldPadding = document.documentElement.style.getPropertyValue('--pv2-scroll-padding');
+            panel.style.paddingBlockEnd = '50px';
+        """)
+        wait("document.documentElement.style.getPropertyValue('--pv2-scroll-padding') !== oldPadding")
+        assert js("return " + sticky + ";")
+        verify_position(selector, "growth", before)
+        js("document.querySelector('.pv2-filters').style.paddingBlockEnd = '';")
+        wait("document.documentElement.style.getPropertyValue('--pv2-scroll-padding') === oldPadding")
+        assert js("return JSON.stringify(modeChanges) === '[false,true]';")
+        print(engine, "PASS preserved focus and scroll axes:", selector, flush=True)
 
 
 def keyboard(engine, go, js, wait, press, click_element):
@@ -289,11 +388,12 @@ def run_chrome(origin, password, screenshots):
                 browser.command("Input.dispatchKeyEvent", type="keyUp", key="Enter", code="Enter",
                                 windowsVirtualKeyCode=13)
             else:
-                browser.key(key, {"Tab": 9, "Escape": 27}[key])
+                browser.key(key, {"Tab": 9, "Escape": 27, "PageDown": 34, "ArrowRight": 39}[key])
 
         js = lambda code: browser.evaluate("(()=>{" + code + "})()")
         matrix("Chrome", open_page, js, browser.wait, resize, press, capture if screenshots else None)
         refocus_after_resize("Chrome", open_page, js, browser.wait, resize)
+        preserve_position_after_resize("Chrome", open_page, js, browser.wait, resize, press)
         open_page(390, 760, "/papers")
         browser.command("Emulation.setPageScaleFactor", pageScaleFactor=2.5)
         browser.wait("visualViewport.scale>2 && !document.querySelector('.pv2-filters').hasAttribute('data-sticky')")
@@ -339,12 +439,14 @@ def run_firefox(port, origin, password):
                     ],
                 }]})
             else:
-                browser.press_key({"Tab": "\ue004", "Enter": "\ue007", "Escape": "\ue00c"}[key])
+                browser.press_key({"Tab": "\ue004", "Enter": "\ue007", "Escape": "\ue00c",
+                                   "PageDown": "\ue00f", "ArrowRight": "\ue014"}[key])
 
         wait = lambda expr: browser.wait_for("return " + expr + ";")
         browser.command("WebDriver:SetWindowRect", {"width": 1360, "height": 900})
         matrix("Firefox", frame, browser.script, wait, resize, press)
         refocus_after_resize("Firefox", frame, browser.script, wait, resize)
+        preserve_position_after_resize("Firefox", frame, browser.script, wait, resize, press)
         frame(390, 420, "/papers")
         wait("document.querySelector('.pv2-filters').hasAttribute('data-sticky')")
         browser.script("document.querySelector('.pv2-filters').style.zoom='1.5';")
