@@ -56,9 +56,59 @@
     observer.observe(tableScroll);
     observer.observe(tableScroll.querySelector('table'));
 
+    const filters = page.querySelector('.pv2-filters');
+    if (filters) {
+        keepCatalogueVisible(filters);
+    }
+
     const form = page.querySelector('[data-live-search]');
     if (form) {
         enableLiveStock(form, tableScroll, page.querySelector('.pv2-empty'), page.querySelectorAll('.pv2-tab'));
+    }
+
+    function keepCatalogueVisible(panel) {
+        const root = document.documentElement;
+        // Leave room for several stock rows, even when the controls wrap or the page is zoomed.
+        const catalogueSpace = 120;
+        const focusGap = 8;
+
+        function update() {
+            const height = Math.ceil(panel.getBoundingClientRect().height);
+            const viewportHeight = Math.min(root.clientHeight, window.visualViewport?.height ?? root.clientHeight);
+            const sticky = height + catalogueSpace <= viewportHeight;
+            panel.toggleAttribute('data-sticky', sticky);
+            root.style.setProperty('--pv2-scroll-padding', sticky ? `${height + focusGap}px` : '0px');
+        }
+
+        function reveal(target) {
+            if (!panel.hasAttribute('data-sticky') || !target ||
+                !(panel.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) ||
+                panel.contains(target) || target.closest('dialog')) return;
+            const panelBounds = panel.getBoundingClientRect();
+            const top = target.getBoundingClientRect().top;
+            if (panelBounds.top <= 0.5 && top < panelBounds.bottom + focusGap) {
+                window.scrollBy({top: top - panelBounds.bottom - focusGap, behavior: 'instant'});
+            }
+        }
+
+        function revealAnchor() {
+            let id;
+            try {
+                id = decodeURIComponent(location.hash.slice(1));
+            } catch {
+                return;
+            }
+            const target = document.getElementById(id);
+            if (target?.matches('#stock tr')) reveal(target);
+        }
+
+        new ResizeObserver(update).observe(panel);
+        window.addEventListener('resize', update);
+        window.visualViewport?.addEventListener('resize', update);
+        page.addEventListener('focusin', event => reveal(event.target));
+        window.addEventListener('hashchange', revealAnchor);
+        window.addEventListener('load', revealAnchor, {once: true});
+        update();
     }
 
     function enableLiveStock(form, tableScroll, emptyMessage, officeTabs) {

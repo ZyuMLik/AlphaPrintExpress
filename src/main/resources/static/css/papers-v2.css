@@ -428,10 +428,17 @@ body.papers-v2, body.calculator-v2-page, body.prices-page {
 /* Keep the catalogue controls above the scrolling table, outside its overflow container. */
 :where(body.papers-v2) .pv2-filters {
   display: flow-root;
+  background: var(--page-bg) fixed;
+}
+
+:where(body.papers-v2) .pv2-filters[data-sticky] {
   position: sticky;
   inset-block-start: 0;
   z-index: 2;
-  background: var(--page-bg) fixed;
+}
+
+html:has(body.papers-v2) {
+  scroll-padding-block-start: var(--pv2-scroll-padding, 0px);
 }
 
 :where(body.papers-v2) .pv2-tabs {
