@@ -141,6 +141,59 @@ def matrix(engine, open_page, js, wait, resize, press, screenshot=None):
     """)
 
 
+def refocus_after_resize(engine, open_page, js, wait, resize):
+    open_page(390, 340, "/papers?sort=3")
+    js("""
+        document.documentElement.style.overflowAnchor = 'none';
+        const panel = document.querySelector('.pv2-filters');
+        const table = document.querySelector('#stockScroll');
+        const button = document.createElement('button');
+        button.textContent = 'Проверка фокуса';
+        document.querySelectorAll('#stock tr')[14].cells[1].prepend(button);
+        table.scrollLeft = 48;
+        button.focus({preventScroll: true});
+        window.resizeProbe = {
+            button, table, panel, left: table.scrollLeft,
+            transitions: [],
+            place(top) {
+                window.scrollBy({top: button.getBoundingClientRect().top - top, behavior: 'instant'});
+            }
+        };
+        new MutationObserver(records => records.forEach(record =>
+            resizeProbe.transitions.push(record.oldValue === null)
+        )).observe(panel, {attributes:true, attributeFilter:['data-sticky'], attributeOldValue:true});
+        resizeProbe.place(60);
+    """)
+    assert js("return !resizeProbe.panel.hasAttribute('data-sticky') && resizeProbe.left > 0;")
+    assert js(FOCUS_VISIBLE)
+    resize(390, 760)
+    wait("resizeProbe.panel.hasAttribute('data-sticky') && (()=>{" + FOCUS_VISIBLE + "})()")
+    assert js("return resizeProbe.button.getBoundingClientRect().top >= resizeProbe.panel.getBoundingClientRect().bottom;")
+    resize(390, 340)
+    wait("!resizeProbe.panel.hasAttribute('data-sticky')")
+    js("resizeProbe.place(310); window.visibleScroll = scrollY;")
+    assert js(FOCUS_VISIBLE)
+    resize(390, 760)
+    wait("resizeProbe.panel.hasAttribute('data-sticky')")
+    assert js("return scrollY === visibleScroll;")
+    assert js(FOCUS_VISIBLE)
+    js("""
+        const panel = resizeProbe.panel;
+        const oldHeight = panel.getBoundingClientRect().height;
+        resizeProbe.place(oldHeight + 3);
+        panel.style.paddingBlockEnd = '50px';
+        // Compensate for normal-flow movement so the growing sticky panel covers the same button.
+        resizeProbe.place(oldHeight + 3);
+    """)
+    wait("(()=>{" + FOCUS_VISIBLE + "})() && resizeProbe.button.getBoundingClientRect().top >= resizeProbe.panel.getBoundingClientRect().bottom")
+    assert js("""
+        return document.activeElement === resizeProbe.button &&
+            resizeProbe.table.scrollLeft === resizeProbe.left &&
+            JSON.stringify(resizeProbe.transitions) === '[true,false,true]';
+    """)
+    print(engine, "PASS sticky reactivation, growth, focus, scroll axes, stable mode", flush=True)
+
+
 def keyboard(engine, go, js, wait, press, click_element):
     go("/papersMarksa?sort=3")
     wait("document.querySelector('.pv2-filters').hasAttribute('data-sticky')")
@@ -240,6 +293,7 @@ def run_chrome(origin, password, screenshots):
 
         js = lambda code: browser.evaluate("(()=>{" + code + "})()")
         matrix("Chrome", open_page, js, browser.wait, resize, press, capture if screenshots else None)
+        refocus_after_resize("Chrome", open_page, js, browser.wait, resize)
         open_page(390, 760, "/papers")
         browser.command("Emulation.setPageScaleFactor", pageScaleFactor=2.5)
         browser.wait("visualViewport.scale>2 && !document.querySelector('.pv2-filters').hasAttribute('data-sticky')")
@@ -290,6 +344,7 @@ def run_firefox(port, origin, password):
         wait = lambda expr: browser.wait_for("return " + expr + ";")
         browser.command("WebDriver:SetWindowRect", {"width": 1360, "height": 900})
         matrix("Firefox", frame, browser.script, wait, resize, press)
+        refocus_after_resize("Firefox", frame, browser.script, wait, resize)
         frame(390, 420, "/papers")
         wait("document.querySelector('.pv2-filters').hasAttribute('data-sticky')")
         browser.script("document.querySelector('.pv2-filters').style.zoom='1.5';")

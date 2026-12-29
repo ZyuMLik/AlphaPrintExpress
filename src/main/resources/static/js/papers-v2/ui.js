@@ -71,6 +71,7 @@
         // Leave room for several stock rows, even when the controls wrap or the page is zoomed.
         const catalogueSpace = 120;
         const focusGap = 8;
+        let stickyHeight = 0;
 
         function update() {
             const height = Math.ceil(panel.getBoundingClientRect().height);
@@ -78,14 +79,20 @@
             const sticky = height + catalogueSpace <= viewportHeight;
             panel.toggleAttribute('data-sticky', sticky);
             root.style.setProperty('--pv2-scroll-padding', sticky ? `${height + focusGap}px` : '0px');
+            const grew = sticky && height > stickyHeight;
+            stickyHeight = sticky ? height : 0;
+            if (grew) reveal(document.activeElement, true);
         }
 
-        function reveal(target) {
+        function reveal(target, onlyCovered = false) {
             if (!panel.hasAttribute('data-sticky') || !target ||
                 !(panel.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) ||
                 panel.contains(target) || target.closest('dialog')) return;
             const panelBounds = panel.getBoundingClientRect();
-            const top = target.getBoundingClientRect().top;
+            const bounds = target.getBoundingClientRect();
+            const top = bounds.top;
+            if (onlyCovered && (top >= panelBounds.bottom || bounds.bottom <= panelBounds.top ||
+                bounds.left >= panelBounds.right || bounds.right <= panelBounds.left)) return;
             if (panelBounds.top <= 0.5 && top < panelBounds.bottom + focusGap) {
                 window.scrollBy({top: top - panelBounds.bottom - focusGap, behavior: 'instant'});
             }
@@ -102,7 +109,7 @@
             if (target?.matches('#stock tr')) reveal(target);
         }
 
-        new ResizeObserver(update).observe(panel);
+        new ResizeObserver(update).observe(panel, {box: 'border-box'});
         window.addEventListener('resize', update);
         window.visualViewport?.addEventListener('resize', update);
         page.addEventListener('focusin', event => reveal(event.target));
